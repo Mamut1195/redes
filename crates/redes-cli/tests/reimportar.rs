@@ -201,7 +201,7 @@ fn el_esquema_lista_reimportar_y_su_codigo() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The model stored for `codigo` in the project file, as `biblioteca aplicar` saved it.
+/// The model stored for `codigo` in the project file, as `biblioteca hornear` saved it.
 fn modelo_guardado(dir: &Path, codigo: &str) -> Option<String> {
     let doc: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(dir.join("p.redes")).unwrap()).unwrap();
@@ -213,13 +213,90 @@ fn modelo_guardado(dir: &Path, codigo: &str) -> Option<String> {
         .map(|n| n["modelo"].as_str().unwrap_or_default().to_string())
 }
 
-/// F18-10: reimporting keeps the library model of every object that stays; a link code is told
-/// apart from an unknown one when a model is assigned by hand (D64).
+/// A manhole of the plan with the data the manhole recipe needs to bake it.
+fn pozo_completo(codigo: &str, e: f64) -> String {
+    format!(
+        r#"{{ "tipo": "nodo", "codigo": "{codigo}", "familia": "saneamiento.pozo", "subtipo": "inspeccion",
+  "e": {e}, "n": 9797010.0, "cota": 2497.9, "cota_tapa": 2499.8, "cota_terreno": 2499.8,
+  "diametro": 1.2, "attrs": {{ "espesor_pared": 0.15, "material": "hormigon" }} }}"#
+    )
+}
+
+/// The manhole recipe's contract.
+fn receta_de_pozo() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/blender/build_manhole.receta.json")
+}
+
+/// A breakdown that follows the manhole contract, as `build_manhole.py` writes it (D24).
+fn despiece_de_pozo() -> String {
+    let receta = redes_core::bake::LoadedRecipe::load(&receta_de_pozo()).unwrap();
+    let motivo = receta.recipe.breakdown["anillos"].reason.clone();
+    let fila = |nombre: &str, cantidad: serde_json::Value, unidad: &str| {
+        serde_json::json!({
+            "componente": nombre, "descripcion": nombre, "cantidad": cantidad, "unidad": unidad,
+            "material": "hormigon", "dn_mm": null, "clase": null, "fuente": "receta",
+            "motivo": if cantidad.is_null() { serde_json::json!(motivo) } else { serde_json::Value::Null },
+        })
+    };
+    serde_json::json!({
+        "schema": "redes.despiece/1",
+        "receta": "build_manhole",
+        "componentes": [
+            fila("losa_fondo", serde_json::json!(0.45), "m3"),
+            fila("cuerpo", serde_json::json!(1.08), "m3"),
+            fila("losa_superior", serde_json::json!(0.28), "m3"),
+            fila("marco", serde_json::json!(1), "u"),
+            fila("tapa", serde_json::json!(1), "u"),
+            fila("anillos", serde_json::Value::Null, "u"),
+        ],
+    })
+    .to_string()
+}
+
+/// Puts in the cache of `biblioteca` a piece for every manhole of `proyecto` the recipe bakes,
+/// so `hornear` needs no Blender.
+fn piezas_en_cache(proyecto: &Path, biblioteca: &Path) {
+    use redes_core::bake;
+    let receta = bake::LoadedRecipe::load(&receta_de_pozo()).unwrap();
+    let p = redes_core::project_io::load(proyecto).unwrap();
+    // One triangle is enough: the test looks at the model each object cites, not at its shape.
+    let triangulo = [[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+        .map(|pos| redes_core::gltf::Vertice {
+            pos,
+            normal: [0.0, 0.0, 1.0],
+            color: [0.6, 0.6, 0.6],
+        })
+        .to_vec();
+    let pieza = redes_core::gltf::glb_desde_vertices(&std::collections::BTreeMap::from([(
+        "modelo".to_string(),
+        triangulo,
+    )]))
+    .unwrap();
+    for n in p.nodes.iter().filter(|n| receta.recipe.applies_to(n)) {
+        let clave = receta.key(&receta.recipe.params_for_node(&p, n).unwrap());
+        let glb = bake::cached_glb(biblioteca, &clave);
+        std::fs::create_dir_all(glb.parent().unwrap()).unwrap();
+        std::fs::write(&glb, &pieza).unwrap();
+        std::fs::write(
+            bake::cached_breakdown(biblioteca, &clave),
+            despiece_de_pozo(),
+        )
+        .unwrap();
+    }
+}
+
+/// F18-10: reimporting keeps the baked piece of every object that stays (D64; since F25-06 a
+/// piece is no longer given by hand with `biblioteca aplicar`); pinning an element by hand tells a
+/// link code apart from an unknown one.
 #[test]
 fn reimportar_conserva_el_modelo_de_biblioteca() {
     let dir = scratch_dir("reimportar-modelo");
-    std::fs::write(dir.join("v1.json"), plan(&[PZ1, PZ2, &cl1(2498.4)])).unwrap();
-    std::fs::write(dir.join("v2.json"), plan(&[PZ2])).unwrap();
+    let (pz1, pz2) = (
+        pozo_completo("PZ-1", 758010.0),
+        pozo_completo("PZ-2", 758040.0),
+    );
+    std::fs::write(dir.join("v1.json"), plan(&[&pz1, &pz2, &cl1(2498.4)])).unwrap();
+    std::fs::write(dir.join("v2.json"), plan(&[&pz2])).unwrap();
     let p = |extra: &[&str]| {
         let args: Vec<&str> = ["-p", "p.redes"].iter().chain(extra).copied().collect();
         corre(&args, &dir)
@@ -236,31 +313,35 @@ fn reimportar_conserva_el_modelo_de_biblioteca() {
     ];
     assert_eq!(corre(&nuevo, &dir).0, 0);
     assert_eq!(p(&["importar", "plan", "--archivo", "v1.json"]).0, 0);
-    let pozo = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tools/blender/piloto/b386f193f8810ef07b0b4cf409d939d6.glb");
-    let (c, v) = corre(
-        &[
-            "biblioteca",
-            "importar",
-            "--glb",
-            pozo.to_str().unwrap(),
-            "--familia",
-            "saneamiento.pozo",
-            "--nombre",
-            "pozo_piloto",
-            "--carpeta",
-            dir.to_str().unwrap(),
-        ],
-        &dir,
-    );
+    piezas_en_cache(&dir.join("p.redes"), &dir.join("piezas"));
+    let receta = receta_de_pozo();
+    let (c, v) = p(&[
+        "biblioteca",
+        "hornear",
+        "--receta",
+        receta.to_str().unwrap(),
+        "--carpeta",
+        "piezas",
+        "--blender",
+        "Z:/no-blender-here/blender.exe",
+        "--sin-blend",
+        "--sin-compartida",
+    ]);
     assert_eq!(c, 0, "{v}");
-    let id = v["data"]["id"].as_str().unwrap().to_string();
-    let aplicar = |codigo: &str| p(&["biblioteca", "aplicar", "--modelo", &id, "--codigo", codigo]);
-    for codigo in ["PZ-1", "PZ-2"] {
-        let (c, v) = aplicar(codigo);
-        assert_eq!(c, 0, "{v}");
-    }
-    let (c, v) = aplicar("CL-1");
+    let horneada = modelo_guardado(&dir, "PZ-2").expect("PZ-2 has its baked piece");
+    assert!(modelo_guardado(&dir, "PZ-1").is_some(), "PZ-1 too");
+
+    let fijar = |codigo: &str| {
+        p(&[
+            "biblioteca",
+            "fijar",
+            "--elemento",
+            "usuario/saneamiento-pozo/pozo@1.0",
+            "--codigo",
+            codigo,
+        ])
+    };
+    let (c, v) = fijar("CL-1");
     assert_eq!(v["diagnostics"][0]["code"], "E_ARG_INVALID", "{v}");
     assert_ne!(c, 0);
     assert!(
@@ -270,13 +351,13 @@ fn reimportar_conserva_el_modelo_de_biblioteca() {
         "{v}"
     );
     assert_eq!(
-        aplicar("NO-EXISTE").1["diagnostics"][0]["code"],
+        fijar("NO-EXISTE").1["diagnostics"][0]["code"],
         "E_STATE_NOT_FOUND"
     );
 
     let (c, v) = p(&["importar", "reimportar", "--archivo", "v2.json"]);
     assert_eq!(c, 0, "{v}");
-    assert_eq!(modelo_guardado(&dir, "PZ-2").as_deref(), Some(id.as_str()));
+    assert_eq!(modelo_guardado(&dir, "PZ-2"), Some(horneada));
     assert_eq!(modelo_guardado(&dir, "PZ-1"), None, "what leaves, leaves");
     let _ = std::fs::remove_dir_all(&dir);
 }

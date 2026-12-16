@@ -366,6 +366,45 @@ fn an_absolute_library_folder_inside_the_project_is_recorded_relative() {
     assert_eq!(p.biblioteca.as_deref(), Some("piezas/biblioteca.json"));
 }
 
+/// Revision of SEG-02 (UX-11), since F25-06 on `hornear` alone (`biblioteca aplicar` left): a
+/// library outside the project's folder is refused with a hint that says where it must be.
+#[test]
+fn a_library_outside_the_project_says_it_must_be_inside() {
+    let dir = scratch_dir("carpeta-fuera");
+    project_with_manholes(&dir);
+    let keys = expected_keys(&dir.join("h.redes"));
+    let library = std::path::absolute(scratch_dir("carpeta-fuera-biblioteca")).unwrap();
+    for key in &keys {
+        let cached = bake::cached_glb(&library, key);
+        std::fs::create_dir_all(cached.parent().unwrap()).unwrap();
+        std::fs::write(&cached, cube_glb()).unwrap();
+        std::fs::write(bake::cached_breakdown(&library, key), manhole_breakdown()).unwrap();
+    }
+    let before = std::fs::read(dir.join("h.redes")).unwrap();
+    let recipe = recipe_path();
+    let (code, v) = run(
+        &[
+            "-p",
+            "h.redes",
+            "biblioteca",
+            "hornear",
+            "--receta",
+            recipe.to_str().unwrap(),
+            "--carpeta",
+            library.to_str().unwrap(),
+            "--blender",
+            NO_BLENDER,
+            "--sin-blend",
+        ],
+        &dir,
+    );
+    assert_ne!(code, 0, "{v}");
+    assert_eq!(v["error"]["code"], "E_PROJ_RUTA_FUERA", "{v}");
+    let hint = v["error"]["hint"].as_str().unwrap_or_default();
+    assert!(hint.contains("dentro de la carpeta del proyecto"), "{hint}");
+    assert_eq!(std::fs::read(dir.join("h.redes")).unwrap(), before);
+}
+
 #[test]
 fn a_breakdown_that_breaks_its_contract_is_refused() {
     let dir = scratch_dir("despiece");

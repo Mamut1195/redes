@@ -314,6 +314,8 @@ pub struct ElementWarning {
     pub code: &'static str,
     pub field: String,
     pub message: String,
+    /// The finding alone, without the file it is in: what a project may keep of it.
+    pub text: String,
 }
 
 /// What validating an element found.
@@ -401,6 +403,7 @@ impl<'a> Findings<'a> {
             code,
             field: field.to_string(),
             message,
+            text: text.as_ref().to_string(),
         });
     }
 

@@ -470,7 +470,7 @@ $mutaciones = @(
         Reemplazo = 'n.modelo = n.modelo.take();'
         Destino = "reimportar"
         Prueba = "reimportar_conserva_el_modelo_de_biblioteca_de_lo_que_sigue"
-        Que = "perder al reimportar el modelo de biblioteca aplicar de un nodo que sigue (F18-10, D64)"
+        Que = "perder al reimportar la pieza horneada de un nodo que sigue (F18-10, D64)"
     },
     @{
         Nombre = "reimportar-modelo-solo-nodos"
@@ -2409,7 +2409,7 @@ $mutaciones = @(
         Archivo = "crates/redes-cli/src/main.rs"
         Patron = 'breakdown: user_breakdown\.rows\.clone\(\),'
         Reemplazo = 'breakdown: Vec::new(),'
-        Prueba = "a_piece_modelled_with_the_skill_enters_with_its_breakdown_and_adds_up"
+        Prueba = "without_a_layer_the_piece_enters_the_project_library_with_its_breakdown"
         Paquete = "redes-cli"
         Destino = "pieza_propia"
         Que = "no guardar en el manifiesto el despiece valido de una pieza propia (F20-15)"
@@ -5514,22 +5514,6 @@ $mutaciones = @(
         Que = "leer una densidad en kg/m3 como t/m3 (F15-11b)"
     }
     @{
-        Nombre = "aplicar-escribe-cero"
-        Archivo = "crates/redes-core/src/biblioteca.rs"
-        Patron = 'n\.datos\.remove\(clave\);'
-        Reemplazo = 'n.datos.insert(clave.to_string(), crate::model::Dato { valor: 0.0, unidad: unidad.to_string(), fuente: fuente.clone() });'
-        Prueba = "a_model_writes_no_datum_its_glb_does_not_carry"
-        Que = "escribir 0 m3 cuando el .glb no mide el volumen (F15-11b, D26)"
-    }
-    @{
-        Nombre = "aplicar-conserva-otro-modelo"
-        Archivo = "crates/redes-core/src/biblioteca.rs"
-        Patron = '\.retain\(\|_, d\| !d\.fuente\.starts_with\(MODEL_SOURCE_PREFIX\) \|\| d\.fuente == fuente\);'
-        Reemplazo = '.retain(|_, _| true);'
-        Prueba = "a_model_writes_no_datum_its_glb_does_not_carry"
-        Que = "dejar datos con fuente modelo de otro modelo, como el peso viejo (F15-11b)"
-    }
-    @{
         Nombre = "inspector-peso-sin-fuente"
         Archivo = "crates/redes-app/src/main.rs"
         Patron = 'w\.tonnes, w\.density_t_m3, w\.density_source'
@@ -6483,45 +6467,6 @@ $mutaciones = @(
         Que = "no publicar en redes esquema los op del lote y sus campos (F15-14f)"
     },
     @{
-        Nombre = "modelo-codigos-y-subtipo"
-        Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = '\(false, None\) if subtipo\.is_none\(\) =>'
-        Reemplazo = '(false, None) =>'
-        Prueba = "a_refused_assignment_leaves_the_project_as_it_was"
-        Que = "aceptar un modelo por codigos con un subtipo que nadie aplica (F15-14e)"
-    },
-    @{
-        Nombre = "modelo-de-otra-familia-por-codigo"
-        Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = 'if n\.family != piece\.familia \{'
-        Reemplazo = 'if false {'
-        Prueba = "a_refused_assignment_leaves_the_project_as_it_was"
-        Que = "poner a un objeto la pieza de otra familia desde el inspector (F15-14e)"
-    },    @{
-        Nombre = "aplicar-modelo-tramo"
-        Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = 'Some\(l\) => redes_err!\(\s*ArgInvalid,'
-        Reemplazo = 'Some(l) => redes_err!(StateNotFound,'
-        Prueba = "a_link_code_is_told_apart_from_a_code_that_names_nothing"
-        Que = "decir que no existe un tramo al que se pide un modelo de biblioteca (F18-10, D64)"
-    },
-    @{
-        Nombre = "modelo-sin-biblioteca-en-el-proyecto"
-        Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = 'p\.biblioteca = Some\(biblioteca\.clone\(\)\);\s*let by_code'
-        Reemplazo = 'let by_code'
-        Prueba = "a_model_by_code_writes_its_data_journals_the_canonical_code_and_moves_no_vertex"
-        Que = "asignar un modelo sin que el proyecto recuerde su biblioteca: el visor no sabria que .glb cargar (F15-14e)"
-    },
-    @{
-        Nombre = "modelo-journal-con-el-codigo-tecleado"
-        Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = 'codigos: if by_code \{ codes\.clone\(\) \}'
-        Reemplazo = 'codigos: if by_code { codigos.iter().map(|c| c.to_lowercase()).collect() }'
-        Prueba = "a_model_by_code_writes_its_data_journals_the_canonical_code_and_moves_no_vertex"
-        Que = "anotar el codigo como se tecleo y no el canonico (F15-14e, D49 c)"
-    },
-    @{
         Nombre = "horneadas-conserva-pieza-vieja"
         Archivo = "crates/redes-core/src/session/presentation.rs"
         Patron = '\.is_some_and\(\|m\| m\.starts_with\(&stale_prefix\)\)'
@@ -6558,8 +6503,8 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/undo.rs"
         Patron = 'p\.biblioteca = self\.library\.clone\(\);'
         Reemplazo = ''
-        Prueba = "assigning_a_model_in_a_session_is_undone_exactly"
-        Que = "deshacer un modelo sin devolver la biblioteca que el proyecto nombraba (F15-14e)"
+        Prueba = "baking_in_a_session_is_undone_exactly"
+        Que = "deshacer un horneado sin devolver la biblioteca que el proyecto nombraba (F15-14e)"
     },
     @{
         Nombre = "app-modelo-fuera-de-la-sesion"
@@ -6567,18 +6512,8 @@ $mutaciones = @(
         Patron = 'let efecto = self\.sesion\.aplicar_con\(comando, fuentes\)\?;\s*self\.take_session_project\(\);'
         Reemplazo = 'let efecto = self.sesion.aplicar_con(comando, fuentes)?;'
         Paquete = "redes-app"
-        Prueba = "assigning_a_model_and_undoing_gives_the_project_back_exactly"
-        Que = "asignar el modelo en la sesion sin que la vista lo vea (F15-14e)"
-    },
-    @{
-        Nombre = "cli-modelo-biblioteca-en-otra-carpeta"
-        Archivo = "crates/redes-cli/src/aplicar_modelo.rs"
-        Patron = 'let fuentes = api::FuentesEnCarpeta::new\(&api::FuentesDisco, &project_dir\);'
-        Reemplazo = 'let fuentes = api::FuentesEnCarpeta::new(&api::FuentesDisco, std::env::temp_dir());'
-        Paquete = "redes-cli"
-        Destino = "contrato"
-        Prueba = "biblioteca_aplicar_no_mueve_los_vertices_del_diseno"
-        Que = "leer biblioteca.json desde otra carpeta que la del proyecto en la CLI (F15-14e)"
+        Prueba = "ca08_an_orthophoto_left_in_memory_goes_with_the_rescue"
+        Que = "aplicar en la sesion un comando que lee archivos sin que la vista lo vea (F15-14e)"
     },
     @{
         Nombre = "registro-tipo-valvula-sin-un-subtipo"
@@ -8421,6 +8356,444 @@ $mutaciones = @(
         Que = "no ver un parametro del elemento que contradice al nodo (F25-05)"
     },
     @{
+        Nombre = "fijar-familia-del-nodo"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = '&& own != family'
+        Reemplazo = '&& false'
+        Prueba = "library_pin::tests::ca07_"
+        Que = "fijar un elemento en un nodo de otra familia (F25-06)"
+    },
+    @{
+        Nombre = "fijar-familia-con-capas"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'of_the_family\(root\.manifest\.redes_family\.as_deref\(\), uses\)\?;'
+        Reemplazo = 'of_the_family(None, uses)?;'
+        Prueba = "library_pin::tests::ca07_"
+        Que = "no comprobar la familia del elemento que dan las capas (F25-06)"
+    },
+    @{
+        Nombre = "fijar-familia-sin-capas"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'of_the_family\(kept\.redes_family\.as_deref\(\), uses\)\?;'
+        Reemplazo = 'of_the_family(None, uses)?;'
+        Prueba = "library_pin::tests::ca07_an_element_of_another_family_names_both_families"
+        Que = "no comprobar sin capas la familia del elemento ya fijado (F25-06)"
+    },
+    @{
+        Nombre = "fijar-parametros-de-cada-nodo"
+        Archivo = "crates/redes-core/src/library_assembly.rs"
+        Patron = 'for \(i, parameters\) in uses\.iter\(\)\.enumerate\(\) \{'
+        Reemplazo = 'for (i, parameters) in uses.iter().take(1).enumerate() {'
+        Prueba = "library_pin::tests::three_nodes_with_their_own_parameters"
+        Que = "comprobar solo los parametros del primer nodo (F25-06)"
+    },
+    @{
+        Nombre = "fijar-sin-capas-lo-no-fijado"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'return match \(reference\.layer, p\.elementos\.get\(&full\)\) \{'
+        Reemplazo = 'return match (reference.layer, p.elementos.values().next()) {'
+        Prueba = "library_pin::tests::without_layers_only_a_reference_the_project_pinned"
+        Que = "aceptar sin capas una referencia que el proyecto no fijo (F25-06)"
+    },
+    @{
+        Nombre = "fijar-nodo-del-parametro"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = '\.and_then\(\|i\| uses\.get\(i\)\)'
+        Reemplazo = '.and_then(|_| uses.first())'
+        Prueba = "library_pin::tests::three_nodes_with_their_own_parameters"
+        Que = "nombrar otro nodo que el del parametro fuera de rango (F25-06)"
+    },
+    @{
+        Nombre = "fijar-sin-raiz-de-capa"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'text\.replace\(&root, layer\.layer\.name\(\)\)'
+        Reemplazo = 'text'
+        Prueba = "library_pin::tests::ca07_each_refusal"
+        Que = "dejar la raiz de la capa en el mensaje de un rechazo (F25-06)"
+    },
+    @{
+        Nombre = "alterado-solo-la-raiz"
+        Archivo = "crates/redes-core/src/library_pin/altered.rs"
+        Patron = 'for element in &tree\.tree \{'
+        Reemplazo = 'for element in tree.tree.iter().take(1) {'
+        Prueba = "library_pin::tests::altered::ca10_an_element_below_the_root"
+        Que = "comparar solo el elemento raiz del arbol fijado (F25-06, CA-10)"
+    },
+    @{
+        Nombre = "alterado-sin-la-referencia"
+        Archivo = "crates/redes-core/src/library_layers/index.rs"
+        Patron = 'let fingerprint = self\.by_key\.get\(&\(id\.to_string\(\), version\)\)\?;'
+        Reemplazo = 'let fingerprint = self.by_key.get(&(id.to_string(), version)).or(self.by_key.values().next())?;'
+        Prueba = "library_pin::tests::altered::fia_a_reference_the_layer_no_longer_indexes"
+        Que = "avisar cuando la capa ya no tiene la referencia fijada (F25-06)"
+    },
+    @{
+        Nombre = "alterado-sin-capas"
+        Archivo = "crates/redes-core/src/library_pin/altered.rs"
+        Patron = 'let Some\(root\) = roots\.root\(layer\) else \{'
+        Reemplazo = 'let Some(root) = roots.root(layer).or(Some(std::path::Path::new(layer.name()))) else {'
+        Prueba = "library_pin::tests::altered::without_layers_or_without_pinned_trees"
+        Que = "comprobar sin capas, en una carpeta que nadie encendio (F25-06)"
+    },
+    @{
+        Nombre = "alterado-siempre"
+        Archivo = "crates/redes-core/src/library_pin/altered.rs"
+        Patron = 'if in_layer != pinned \{'
+        Reemplazo = 'if true {'
+        Prueba = "library_pin::tests::altered::the_same_fingerprints"
+        Que = "avisar aunque el indice anote la misma huella (F25-06, CA-03)"
+    },
+    @{
+        Nombre = "alterado-con-la-capa-apagada"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\} => \*sin_oficial,'
+        Reemplazo = '} => false,'
+        Prueba = "fia_an_unreadable_index"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "comprobar la capa oficial que la orden apaga con --sin-oficial (F25-06)"
+    },
+    @{
+        Nombre = "alterado-fuera-del-sobre"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'env\.diagnostics\.extend\(altered\.iter\(\)\.cloned\(\)\);'
+        Reemplazo = '{}'
+        Prueba = "ca10_an_altered_and_reindexed"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "dejar W_ELEMENTO_ALTERADO fuera de los diagnosticos del sobre (F25-06, CA-10)"
+    },
+    @{
+        Nombre = "alterado-indice-desactualizado"
+        Archivo = "crates/redes-core/src/library_layers/index.rs"
+        Patron = 'sources\.existe\(&manifest\)\.then_some\(fingerprint\.as_str\(\)\)'
+        Reemplazo = 'Some(fingerprint.as_str())'
+        Prueba = "library_pin::tests::altered::fia_an_index_that_names_a_folder_no_longer"
+        Que = "creer la huella que el indice anota para una carpeta que ya no esta y dar un aviso falso (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-sin-rechazo-por-huella"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = '&& !asked\.eq_ignore_ascii_case\(&pinned\.fingerprint\)'
+        Reemplazo = '&& false'
+        Prueba = "library_pin::tests::assign_element::ca05_"
+        Que = "aplicar un lote cuya huella no es la de la version publicada (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-commit-sin-cambios"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'if changed\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_pin::tests::assign_element::ca11_"
+        Que = "escribir en el journal y subir la revision aunque ningun nodo cambie (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-arboles-huerfanos"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'p\.elementos\.remove\(&gone\);'
+        Reemplazo = 'drop(gone);'
+        Prueba = "library_pin::tests::assign_element::ca12_"
+        Que = "dejar en el proyecto el arbol que ya no usa ningun nodo (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-journal-con-lo-pedido"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'elemento: reference,'
+        Reemplazo = 'elemento: elemento.clone(),'
+        Prueba = "library_pin::tests::assign_element::the_journal_keeps_the_full_reference"
+        Que = "escribir en el journal la referencia pedida en vez de la completa (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-journal-sin-huella"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'huella: Some\(fingerprint\),'
+        Reemplazo = 'huella: None,'
+        Prueba = "library_pin::tests::assign_element::ca01_"
+        Que = "no escribir la huella en el journal (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-cambia-los-que-ya-estan"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'e\.pinned\.as_deref\(\)\) != Some\(pinned\.reference\.as_str\(\)\)'
+        Reemplazo = 'e.pinned.as_deref()) != None'
+        Prueba = "library_pin::tests::assign_element::ca11_"
+        Que = "contar como cambiado un nodo que ya tenia la referencia (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-familia-sin-nodos"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'if codes\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_pin::tests::assign_element::ca07_ca08_"
+        Que = "aceptar una familia sin nodos (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-codigos-repetidos"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'if !canonical\.contains\(&n\.code\) \{'
+        Reemplazo = 'if true {'
+        Prueba = "library_pin::tests::assign_element::the_journal_keeps_the_full_reference"
+        Que = "journalear dos veces un codigo pedido dos veces (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-capas-apagadas"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'Some\(roots\) if !roots\.enabled\(\)\.is_empty\(\) =>'
+        Reemplazo = 'Some(roots) =>'
+        Prueba = "library_pin::tests::assign_element::without_layers_"
+        Que = "tratar las capas todas apagadas como una biblioteca vacia (F25-06)"
+    },
+    @{
+        Nombre = "deshacer-arboles-antes"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = 'Side::Before => &self\.before,'
+        Reemplazo = 'Side::Before => return,'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::ca02_"
+        Que = "deshacer un paso no devuelve los arboles fijados que quito ni quita los que puso (F25-06, CA-02)"
+    },
+    @{
+        Nombre = "deshacer-arboles-todos"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = '\.filter\(\|r\| old\.get\(\*r\) != new\.get\(\*r\)\)'
+        Reemplazo = '.filter(|_| true)'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::dat_"
+        Que = "guardar en el paso de deshacer los arboles que no cambiaron (F25-06, DAT)"
+    },
+    @{
+        Nombre = "deshacer-arboles-sin-memoria"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = '\+ self\.trees\.as_ref\(\)\.map_or\(0, TreeChange::estimated_bytes\)'
+        Reemplazo = ''
+        Prueba = "library_pin::tests::assign_element::undo_and_save::dat_"
+        Que = "no contar los arboles en la memoria estimada del paso (F25-06, DAT)"
+    },
+    @{
+        Nombre = "deshacer-paso-sin-cambios"
+        Archivo = "crates/redes-core/src/session.rs"
+        Patron = 'Ok\(efecto\) if self\.proyecto\.revision == before\.revision => Ok\(efecto\),'
+        Reemplazo = ''
+        Prueba = "library_pin::tests::assign_element::undo_and_save::ca11_"
+        Que = "dejar un paso de deshacer vacio tras un comando que no cambio nada (F25-06, CA-11)"
+    },
+    @{
+        Nombre = "copias-borra-lo-del-rescate"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = 'if cited_beside\.contains\(&name\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::ca12_a_copy_"
+        Que = "borrar la copia que cita el rescate u otro proyecto de la carpeta (F25-06, CA-12, D148)"
+    },
+    @{
+        Nombre = "copias-con-rescate-ilegible"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = 'let Some\(cited_beside\) = cited_beside\(storage, path\) else \{\r?\n            return Vec::new\(\);\r?\n        \};'
+        Reemplazo = 'let cited_beside = cited_beside(storage, path).unwrap_or_default();'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::b1_an_unreadable_neighbour"
+        Que = "borrar copias aunque el rescate u otro proyecto de la carpeta no se pueda leer (F25-06, CA-12, D148)"
+    },
+    @{
+        Nombre = "copias-antes-del-redes"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = '    storage\r?\n        \.write\(path, json\.as_bytes\(\)\)\r?\n        \.map_err\(\|e\| RedesError::io\(&e\)\)\?;\r?\n    remove_stale_sidecars\(storage, p, path, stored\);\r?\n    Ok\(Saved \{\r?\n        copies_not_removed: stopped_citing\.remove\(storage, path\),\r?\n    \}\)'
+        Reemplazo = '    let copies_not_removed = stopped_citing.remove(storage, path);
+    storage.write(path, json.as_bytes()).map_err(|e| RedesError::io(&e))?;
+    remove_stale_sidecars(storage, p, path, stored);
+    Ok(Saved { copies_not_removed })'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::fia_a_save_that_cannot_write"
+        Que = "borrar las copias antes de escribir el .redes (F25-06, FIA)"
+    },
+    @{
+        Nombre = "copias-sin-nombrar-la-que-queda"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = 'if let Err\(e\) = storage\.remove_folder\(&folder\) \{'
+        Reemplazo = 'if let Err(e) = storage.remove_folder(&folder).or(Ok::<(), std::io::Error>(())) {'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::fia_b2_"
+        Que = "callar la copia que no se pudo borrar tras escribir el .redes (F25-06, B2, error-tragado)"
+    },
+    @{
+        Nombre = "copias-sin-cerrojo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'let _copies = unused_copies::hold_copies\(storage, p, path\)\?;'
+        Reemplazo = 'let _copies = ();'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::b1_copies_are_written_and_taken_out_only_while"
+        Que = "escribir y borrar copias sin retener la carpeta de copias: otro guardado de la carpeta se cruza (F25-06, B1)"
+    },
+    @{
+        Nombre = "rescate-sin-cerrojo"
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'let _copies = crate::project_io::hold_copies\(storage, p, project_path\)\?;'
+        Reemplazo = 'let _copies = ();'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::b1_a_save_or_a_rescue_that_cannot_hold"
+        Que = "escribir las copias del rescate sin retener la carpeta de copias (F25-06, B1, D148)"
+    },
+    @{
+        Nombre = "copias-cerrojo-solo-con-elementos"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = 'if p\.elementos\.is_empty\(\) && !has_copies \{'
+        Reemplazo = 'if p.elementos.is_empty() {'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::b1_copies_are_written_and_taken_out_only_while"
+        Que = "borrar sin cerrojo las copias de un proyecto que ya no fija nada (F25-06, B1)"
+    },
+    @{
+        Nombre = "copias-faltantes-sin-rechazo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if let Some\(file\) = missing \{'
+        Reemplazo = 'if let Some(file) = missing.filter(|_| false) {'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::b1_undoing_after_another_project"
+        Que = "guardar un .redes que cita una copia que ya no esta y no tiene sus bytes (F25-06, B1)"
+    },
+    @{
+        Nombre = "copias-faltantes-sin-pendientes"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = '!copies\.pending\.contains_key\(&file\.path\)\r?\n\s*&& '
+        Reemplazo = ''
+        Prueba = "library_pin::tests::assign_element::undo_and_save::ca12_a_save_takes_out"
+        Que = "rechazar el guardado de un elemento recien fijado cuyas copias aun estan en memoria (F25-06, B1)"
+    },
+    @{
+        Nombre = "copias-solo-lo-que-dejo-de-citar"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = '\.filter\(\|f\| copy_name\(f\)\.is_some_and\(\|name\| cited_before\.contains\(&name\)\)\)'
+        Reemplazo = '.filter(|_| true)'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::b1_a_save_takes_out_only_the_copies_it_stopped_citing"
+        Que = "borrar una copia que este proyecto nunca cito, quiza en el historial de otra ventana (F25-06, B1)"
+    },
+    @{
+        Nombre = "copias-vecino-en-mayusculas"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = 'let lower = name\.to_ascii_lowercase\(\);'
+        Reemplazo = 'let lower = name.to_string();'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::b1_a_neighbour_or_rescue_named_in_capitals"
+        Que = "no contar b.REDES ni su rescate como vecinos y borrar sus copias (F25-06, B1, r1-adv-3)"
+    },
+    @{
+        Nombre = "copias-carpeta-en-mayusculas"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = 'Some\(folder\.file_name\(\)\?\.to_str\(\)\?\.to_ascii_lowercase\(\)\)'
+        Reemplazo = 'Some(folder.file_name()?.to_str()?.to_string())'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::b1_a_copy_folder_in_capitals"
+        Que = "tomar por otra la carpeta de copia escrita en mayusculas (F25-06, B1)"
+    },
+    @{
+        Nombre = "cli-copias-sin-borrar-fuera-del-sobre"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Ok\(saved\) => env = with_copies_not_removed\(env, &saved\),'
+        Reemplazo = 'Ok(_saved) => {}'
+        Prueba = "b2_a_copy_held_open"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "no decir en el sobre que copia quedo sin borrar (F25-06, B2)"
+    },
+    @{
+        Nombre = "app-aviso-sin-la-copia"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'let left = saved\.notice\(\)\.map\(\|n\| format!\("; \{n\}"\)\)\.unwrap_or_default\(\);'
+        Reemplazo = 'let left = { let _ = saved; String::new() };'
+        Prueba = "b2_a_save_that_left_a_copy_is_a_save"
+        Paquete = "redes-app"
+        Que = "la barra de estado no dice que copia quedo sin borrar (F25-06, B2)"
+    },
+    @{
+        Nombre = "fijar-huella-en-mayusculas"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = '&& !asked\.eq_ignore_ascii_case\(&pinned\.fingerprint\)'
+        Reemplazo = '&& *asked != pinned.fingerprint'
+        Prueba = "library_pin::tests::assign_element::obs1_a_fingerprint_in_capitals"
+        Que = "rechazar la huella correcta escrita en mayusculas (F25-06, observacion 1)"
+    },
+    @{
+        Nombre = "fijar-huella-comparada-con"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'let compared = if pinned\.tree\.is_some\(\) \{'
+        Reemplazo = 'let compared = if true {'
+        Prueba = "library_pin::tests::assign_element::obs1_a_fingerprint_in_capitals"
+        Que = "decir «la capa trae» cuando se compara con la copia del proyecto (F25-06, observacion 1)"
+    },
+    @{
+        Nombre = "fijar-pista-de-familia"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'hint: Some\(OTHER_FAMILY_HINT\),'
+        Reemplazo = 'hint: None,'
+        Prueba = "library_pin::tests::assign_element::obs1_another_family"
+        Que = "dar la pista de --codigo/--familia a un nodo de otra familia (F25-06, observacion 1)"
+    },
+    @{
+        Nombre = "fijar-pista-de-tramo"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = '\)\r?\n\s*\.with_hint\(LINK_HINT\),'
+        Reemplazo = '),'
+        Prueba = "library_pin::tests::assign_element::obs1_another_family"
+        Que = "dar la pista de --codigo/--familia a un tramo (F25-06, observacion 1)"
+    },
+    @{
+        Nombre = "app-rechazo-bajo-otro-nodo"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = '\r?\n\s*&& picker\.refused_on\.as_deref\(\) == Some\(n\.code\.as_str\(\)\)'
+        Reemplazo = ''
+        Prueba = "obs2_a_refusal_is_shown_only_under_the_node"
+        Paquete = "redes-app"
+        Que = "dejar el rechazo del selector bajo otro nodo (F25-06, observacion 2)"
+    },
+    @{
+        Nombre = "app-fuente-vacia"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = 'if source\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "obs2_an_element_without_source"
+        Paquete = "redes-app"
+        Que = "mostrar «fuente:» vacia en vez de «—» (F25-06, observacion 2)"
+    },
+    @{
+        Nombre = "copias-sin-historial"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = '\.chain\(kept\.fingerprints\(\)\)'
+        Reemplazo = '.chain(std::iter::empty::<&str>())'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::dat01_"
+        Que = "guardar borra la copia que cita el historial de deshacer: Ctrl Z deja el .redes sin ella (F25-06, DAT-01)"
+    },
+    @{
+        Nombre = "copias-historial-sin-rehacer"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = 'UndoCopies::of\(self\.undo\.iter\(\)\.chain\(&self\.redo\)\.flat_map\(Step::trees\)\)'
+        Reemplazo = 'UndoCopies::of(self.undo.iter().flat_map(Step::trees))'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::dat01_"
+        Que = "el historial no cita las copias de los pasos por rehacer: Ctrl Y deja el .redes sin ellas (F25-06, DAT-01)"
+    },
+    @{
+        Nombre = "copias-historial-solo-despues"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = '\.flat_map\(\|t\| t\.before\.iter\(\)\.chain\(&t\.after\)\)'
+        Reemplazo = '.flat_map(|t| t.after.iter())'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::dat01_"
+        Que = "el historial no cita los arboles que un paso quito: Ctrl Z los devuelve sin copia (F25-06, DAT-01)"
+    },
+    @{
+        Nombre = "app-guardar-sin-historial"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'let kept = self\.sesion\.copias_del_historial\(\);'
+        Reemplazo = 'let kept = api::UndoCopies::default();'
+        Prueba = "dat_01_saving_between_choosing_and_undoing"
+        Paquete = "redes-app"
+        Que = "la app guarda sin las copias que cita su historial de deshacer (F25-06, DAT-01, CA-02)"
+    },
+    @{
+        Nombre = "app-escritor-sin-historial"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'let result = writer\(&project, &target, base, &kept\);'
+        Reemplazo = 'let result = writer(&project, &target, base, &UndoCopies::default());'
+        Prueba = "ca_02_with_a_save_between_choosing_and_undoing"
+        Paquete = "redes-app"
+        Que = "el guardado en segundo plano pierde las copias del historial que le pidio la ventana (F25-06, DAT-01, CA-02)"
+    },
+    @{
+        Nombre = "almacen-memoria-carpetas"
+        Archivo = "crates/redes-core/src/storage.rs"
+        Patron = '                parts\.next\(\)\?;\r?\n'
+        Reemplazo = ''
+        Prueba = "storage::tests::memory_storage_lists_and_removes_folders"
+        Que = "contar como carpeta un archivo suelto en la memoria (F25-06)"
+    },
+    @{
         Nombre = "union-tornilleria-dos-veces"
         Archivo = "crates/redes-core/src/breakdown.rs"
         Patron = 'bill\.joints = project_joints\(p\);'
@@ -8672,11 +9045,11 @@ $mutaciones = @(
     @{
         Nombre = "canal-biblioteca-fuera"
         Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = 'crate::storage::confined\("biblioteca", biblioteca\)\?;'
-        Reemplazo = 'let _ = biblioteca;'
+        Patron = 'crate::storage::confined\("biblioteca", &biblioteca\)\?;'
+        Reemplazo = 'let _ = &biblioteca;'
         Destino = "propiedades_proyecto"
-        Prueba = "assigning_a_model_from_a_library_outside_the_folder_is_refused"
-        Que = "asignar un modelo de una biblioteca fuera de la carpeta del proyecto y registrarla (auditoria SEG-02)"
+        Prueba = "baking_into_a_library_outside_the_folder_is_refused"
+        Que = "hornear en una biblioteca fuera de la carpeta del proyecto y registrarla (auditoria SEG-02)"
     }
     @{
         Nombre = "las-recuento-desborda"
@@ -8762,7 +9135,7 @@ $mutaciones = @(
     @{
         Nombre = "hornear-carpeta-absoluta-dentro"
         Archivo = "crates/redes-cli/src/hornear.rs"
-        Patron = '&crate::aplicar_modelo::absolute\(api::folder_of\(project_path\)\),'
+        Patron = '&absolute_folder\(api::folder_of\(project_path\)\),'
         Reemplazo = 'api::folder_of(project_path),'
         Prueba = "an_absolute_library_folder_inside_the_project_is_recorded_relative"
         Paquete = "redes-cli"
@@ -8770,14 +9143,14 @@ $mutaciones = @(
         Que = "rechazar hornear -p relativo con --carpeta absoluta dentro del proyecto (auditoria UX-11)"
     }
     @{
-        Nombre = "aplicar-pista-biblioteca-fuera"
-        Archivo = "crates/redes-cli/src/aplicar_modelo.rs"
+        Nombre = "hornear-pista-biblioteca-fuera"
+        Archivo = "crates/redes-cli/src/hornear.rs"
         Patron = 'api::ErrorCode::ProjectPathOutside => LIBRARY_OUTSIDE_HINT,'
         Reemplazo = ''
         Prueba = "a_library_outside_the_project_says_it_must_be_inside"
         Paquete = "redes-cli"
-        Destino = "pieza_propia"
-        Que = "pedir --codigo o --familia cuando la biblioteca sale de la carpeta del proyecto (auditoria UX-11)"
+        Destino = "hornear"
+        Que = "dar la pista de la receta cuando la biblioteca de hornear sale de la carpeta del proyecto (auditoria UX-11)"
     }
     @{
         Nombre = "guardar-hash-ortofoto-ilegible"
@@ -8862,8 +9235,8 @@ $mutaciones = @(
     @{
         Nombre = "guardar-comprueba-despues"
         Archivo = "crates/redes-core/src/project_io.rs"
-        Patron = '(?s)    if let Some\(opened\) = opened \{\s*refuse_if_changed\(storage, &held\.path, opened\)\?;\s*\}\s*save_in\(storage, p, &held\.path\)\r?\n'
-        Reemplazo = "    save_in(storage, p, &held.path)?;`n    if let Some(opened) = opened {`n        refuse_if_changed(storage, &held.path, opened)?;`n    }`n    Ok(())`n"
+        Patron = '(?s)    if let Some\(opened\) = opened \{\s*refuse_if_changed\(storage, &held\.path, opened\)\?;\s*\}\s*save_keeping\(storage, p, &held\.path, &UndoCopies::default\(\)\)\r?\n'
+        Reemplazo = "    let saved = save_keeping(storage, p, &held.path, &UndoCopies::default())?;`n    if let Some(opened) = opened {`n        refuse_if_changed(storage, &held.path, opened)?;`n    }`n    Ok(saved)`n"
         Prueba = "ca10_a_save_over_a_newer_revision_is_refused_and_writes_nothing"
         Que = "escribir el terreno y el .redes antes de comprobar la revision en disco (C4, CA-10)"
     }
@@ -8984,7 +9357,7 @@ $mutaciones = @(
     @{
         Nombre = "cli-sin-cerrojo-hornea-y-poda"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = 'Cmd::Biblioteca \{ cmd \} => !matches!\(cmd, BibliotecaCmd::Aplicar \{ \.\. \}\),'
+        Patron = 'Cmd::Biblioteca \{ cmd \} => !matches!\(cmd, BibliotecaCmd::Fijar \{ \.\. \}\),'
         Reemplazo = 'Cmd::Biblioteca { .. } => false,'
         Prueba = "a_command_that_writes_files_does_not_run_without_the_lock"
         Paquete = "redes-cli"
@@ -9023,8 +9396,8 @@ $mutaciones = @(
     @{
         Nombre = "app-base-fija"
         Archivo = "crates/redes-app/src/saving.rs"
-        Patron = 'let result = writer\(&project, &target, base\);'
-        Reemplazo = 'let result = writer(&project, &target, 0);'
+        Patron = 'let result = writer\(&project, &target, base, &kept\);'
+        Reemplazo = 'let result = writer(&project, &target, 0, &kept);'
         Prueba = "ca05_a_good_save_moves_the_base_and_a_refused_one_does_not"
         Paquete = "redes-app"
         Que = "pasar al escritor otra revision base que la de la ventana (C4, CA-05)"
@@ -9516,6 +9889,242 @@ $mutaciones = @(
         Prueba = "ca09_a_damaged_rescue_is_said_and_left"
         Paquete = "redes-app"
         Que = "un rescate dañado se calla en la barra (C5, CA-09, D148)"
+    }
+    @{
+        Nombre = "fijar-sin-oficial-ignorado"
+        Archivo = "crates/redes-core/src/library_layers.rs"
+        Patron = 'if env\.without_official \{'
+        Reemplazo = 'if false {'
+        Prueba = "without_official_the_official_layer_takes_no_part_in_fijar"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "armar las capas con la oficial aunque se pida --sin-oficial (F25-06, D142)"
+    }
+    @{
+        Nombre = "fijar-cli-sin-oficial-perdido"
+        Archivo = "crates/redes-cli/src/fijar.rs"
+        Patron = 'crate::layers::roots\(pedido\.sin_oficial\)'
+        Reemplazo = 'crate::layers::roots(false)'
+        Prueba = "without_official_the_official_layer_takes_no_part_in_fijar"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "biblioteca fijar ignora --sin-oficial al armar las capas (F25-06, D142)"
+    }
+    @{
+        Nombre = "fijar-dry-run-guarda"
+        Archivo = "crates/redes-cli/src/fijar.rs"
+        Patron = '"guardado": !dry && changed > 0,'
+        Reemplazo = '"guardado": changed > 0,'
+        Prueba = "ca14_dry_run_gives_the_same_envelope_unsaved"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "biblioteca fijar --dry-run dice que guardó (F25-06, CA-14)"
+    }
+    @{
+        Nombre = "fijar-rechazo-ok"
+        Archivo = "crates/redes-cli/src/fijar.rs"
+        Patron = 'Err\(e\) => Envelope::from_error\(CMD, &e, hint\(e\.code\(\)\)\),'
+        Reemplazo = 'Err(_) => Envelope::ok(CMD),'
+        Prueba = "ca07_a_reference_or_an_element_that_cannot_be_pinned"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "un rechazo de biblioteca fijar sale con ok:true y salida 0 (F25-06, CA-07)"
+    }
+    @{
+        Nombre = "fijar-sin-pista-versiones"
+        Archivo = "crates/redes-cli/src/fijar.rs"
+        Patron = '"`redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como \[capa/\]familia/nombre@MAYOR\.MENOR\. Nada se escribió\."'
+        Reemplazo = '"Nada se escribió."'
+        Prueba = "ux_a_reference_not_in_the_layers_names_it_and_the_node"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "el rechazo de una referencia no da la pista de biblioteca lista --versiones (F25-06, UX)"
+    }
+    @{
+        Nombre = "fijar-rechazo-sin-nodos"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'None => format!\("«\{asked\}», pedido para \{for_nodes\}: \{\}", self\.why\),'
+        Reemplazo = 'None => format!("«{asked}» {}", self.why),'
+        Prueba = "library_pin::tests::a_refusal_of_the_element_names_the_nodes"
+        Que = "el rechazo de un elemento no nombra los nodos para los que se pidió (F25-06, UX)"
+    }
+    @{
+        Nombre = "fijar-rechazo-todos-los-nodos"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = '\.take\(NODES_NAMED\)'
+        Reemplazo = '.take(usize::MAX)'
+        Prueba = "library_pin::tests::a_refusal_of_the_element_names_the_nodes"
+        Que = "el rechazo nombra todos los nodos de una familia, sin tope (F25-06, UX)"
+    }
+    @{
+        Nombre = "selector-elemento-otra-familia"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = '\.filter\(\|e\| e\.redes_family\.as_deref\(\) == Some\(family\)\)'
+        Reemplazo = '.filter(|e| e.redes_family.is_some())'
+        Prueba = "element_picker::tests::ca_16_with_layers"
+        Paquete = "redes-app"
+        Que = "el selector Elemento lista elementos de otra familia (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-sin-capas-al-canal"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = '\.aplicar_con_bibliotecas\(comando, &api::FuentesDisco, &roots\)'
+        Reemplazo = '.aplicar_con(comando, &api::FuentesDisco)'
+        Prueba = "cli_equals_app::ca_02_"
+        Paquete = "redes-app"
+        Que = "elegir en el selector Elemento no pasa las capas al canal (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-actual"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = 'let current = pinned == Some\(v\.reference\.as_str\(\)\);'
+        Reemplazo = 'let current = pinned.is_some();'
+        Prueba = "element_picker::tests::ca_16_with_layers"
+        Paquete = "redes-app"
+        Que = "el selector Elemento marca como actual una version que no es la fijada (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-rechazo-mudo"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = 'let why = format!\("No se fijó \{reference\} en \{code\}: \{\}", e\.message\(\)\);'
+        Reemplazo = 'let why = String::new();'
+        Prueba = "element_picker::tests::ca_16_a_refused_choice"
+        Paquete = "redes-app"
+        Que = "un rechazo del selector Elemento no dice en la barra de estado por que (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-rechazo-fuera-de-la-lista"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = 'self\.element_picker\.refusal = Some\(why\.clone\(\)\);'
+        Reemplazo = '{}'
+        Prueba = "element_picker::tests::ca_16_a_refused_choice"
+        Paquete = "redes-app"
+        Que = "el selector Elemento no guarda el motivo entero de un rechazo bajo la lista (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-sin-familia"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = 'if offered\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "element_picker::tests::ca_16_no_element_of_the_family"
+        Paquete = "redes-app"
+        Que = "el selector Elemento sin elementos de la familia queda como lista vacia muda (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-capas-vacias"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = '\.all\(\|l\| l\.entries\(\)\.next\(\)\.is_none\(\)\) =>'
+        Reemplazo = '.all(|_| false) =>'
+        Prueba = "element_picker::tests::ca_16_layers_whose_folders_hold_nothing"
+        Paquete = "redes-app"
+        Que = "el selector Elemento con capas vacias no dice que no hay bibliotecas encendidas (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-lee-sin-cache"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = 'if self\.library\.is_some\(\) \|\| self\.roots\.enabled\(\)\.is_empty\(\) \{'
+        Reemplazo = 'if self.roots.enabled().is_empty() {'
+        Prueba = "element_picker::tests::ca_16_d1a"
+        Paquete = "redes-app"
+        Que = "el selector Elemento vuelve a leer las capas cada vez que se abre (F25-06, D-1 a)"
+    }
+    @{
+        Nombre = "selector-elemento-deshacer-sin-dibujo"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if before\.elementos != self\.project\.elementos \{'
+        Reemplazo = 'if false {'
+        Prueba = "element_picker::tests::the_view_draws_the_element"
+        Paquete = "redes-app"
+        Que = "deshacer un elemento fijado sigue dibujando el anterior (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-guardar-sin-dibujo"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'let saved_pinned_copies = result\.is_ok\(\) && !self\.project\.elementos\.is_empty\(\);'
+        Reemplazo = 'let saved_pinned_copies = false;'
+        Prueba = "element_picker::tests::the_view_draws_the_element"
+        Paquete = "redes-app"
+        Que = "tras guardar, el elemento recien fijado no se dibuja desde su copia (F25-06)"
+    }
+    @{
+        Nombre = "pieza-fijada-no-cuenta"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'if let Some\(\(_, pinned\)\) = crate::library_placement::pinned_element_of\(p, n\) \{'
+        Reemplazo = 'if let Some((_, pinned)) = None::<(&str, &PinnedElement)> {'
+        Prueba = "a_piece_modelled_with_the_skill_enters_with_its_breakdown_and_adds_up"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "no contar el despiece del elemento fijado en un nodo (F25-06, CA-18)"
+    }
+    @{
+        Nombre = "pieza-fijada-sin-densidad"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = 'density: r\.density\.clone\(\),'
+        Reemplazo = 'density: None,'
+        Prueba = "a_declared_density_weighs_its_line_of_the_bill"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "perder la densidad declarada de una fila del elemento fijado y no pesar su linea (F25-06, D51)"
+    }
+    @{
+        Nombre = "pieza-fijada-cuenta-despiece-invalido"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'if !findings\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_breakdown_without_source_is_invalid"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "contar el despiece de un elemento que no pasa validar (F25-06, CA-18)"
+    }
+    @{
+        Nombre = "pieza-fijada-motivo-con-ruta"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = '\.map\(\|w\| w\.text\.as_str\(\)\)'
+        Reemplazo = '.map(|w| w.message.as_str())'
+        Prueba = "a_piece_with_an_undeclared_component_is_not_counted"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "guardar en el proyecto la ruta de la capa en el motivo de un despiece que no cuenta (F25-06, SEG)"
+    }
+    @{
+        Nombre = "pieza-capa-en-milimetros"
+        Archivo = "crates/redes-cli/src/loose_element.rs"
+        Patron = 'if let Some\(why\) = header_problem\(&raw\) \{'
+        Reemplazo = 'if let Some(why) = None::<String> {'
+        Prueba = "a_breakdown_warning_keeps_ok_true_and_exit_zero"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "copiar a la capa un despiece que no esta en metros y contarlo (F25-06)"
+    }
+    @{
+        Nombre = "aplicar-retirada-responde-ok"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'BibliotecaCmd::Aplicar \{ \.\. \} => retired_aplicar\(\),'
+        Reemplazo = 'BibliotecaCmd::Aplicar { .. } => Envelope::ok("biblioteca.aplicar"),'
+        Prueba = "ca18_biblioteca_aplicar_fails_pointing_to_fijar_and_writes_nothing"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "responder ok a la orden retirada biblioteca aplicar (F25-06, CA-18)"
+    }
+    @{
+        Nombre = "esquema-publica-ordenes-ocultas"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'if cmd\.is_hide_set\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "ca15_the_schema_has_seventeen_ops_with_asignar_elemento_and_no_biblioteca_aplicar"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "publicar en redes esquema la orden retirada biblioteca aplicar (F25-06, CA-15)"
+    }
+    @{
+        Nombre = "proyecto-abre-la-version-anterior"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if schema == vigente \{'
+        Reemplazo = 'if schema == vigente || schema == format!("redes.project/{}", SCHEMA_VERSION - 1) {'
+        Prueba = "ca19_a_project_of_the_version_before_is_refused_with_both_versions_and_the_hint"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "abrir un .redes de la version anterior del esquema (F25-06, CA-19, D10)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

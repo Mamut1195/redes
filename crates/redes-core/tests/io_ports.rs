@@ -84,6 +84,87 @@ fn only_the_disk_adapters_name_std_fs() {
     );
 }
 
+/// The CLI and app files that still reach the disk on their own (ARQ-04, rule `fs-en-los-bordes`
+/// of docs/fabrica/determinismo.md), relative to `crates/`. The list only shrinks: a new file
+/// writes through `api` (deliverables' `write_file`, `Storage`) and a file that stopped naming the
+/// disk leaves the list.
+const EDGE_FILES_ON_THE_DISK: &[&str] = &[
+    "redes-app/src/banco_terreno.rs",
+    "redes-app/src/cli_equals_app.rs",
+    "redes-app/src/modelos.rs",
+    "redes-app/src/saving.rs",
+    "redes-app/src/versioned_scripts.rs",
+    "redes-cli/src/aplicar.rs",
+    "redes-cli/src/assembly.rs",
+    "redes-cli/src/diff.rs",
+    "redes-cli/src/exportar_blender.rs",
+    "redes-cli/src/exportar_ifc.rs",
+    "redes-cli/src/hornear.rs",
+    "redes-cli/src/loose_element.rs",
+    "redes-cli/src/main.rs",
+    "redes-cli/src/perfil.rs",
+    "redes-cli/src/validar.rs",
+    "redes-cli/src/vista.rs",
+];
+
+/// `fs::` after `use std::fs` counts too; `ortho_fs::` does not.
+fn names_the_disk(code: &str) -> bool {
+    ["std::fs", "fs::", "File::open", "File::create"]
+        .iter()
+        .any(|needle| {
+            code.match_indices(needle).any(|(at, _)| {
+                !code[..at]
+                    .chars()
+                    .next_back()
+                    .is_some_and(|c| c.is_alphanumeric() || c == '_')
+            })
+        })
+}
+
+#[test]
+fn the_cli_and_the_app_reach_the_disk_only_from_the_known_files() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut found = Vec::new();
+    for edge in ["redes-cli", "redes-app"] {
+        let mut files = Vec::new();
+        rust_files(&crates.join(edge).join("src"), &mut files);
+        for file in files {
+            if names_the_disk(&production_code(&std::fs::read_to_string(&file).unwrap())) {
+                let name = file.strip_prefix(crates).unwrap().to_string_lossy();
+                found.push(name.replace('\\', "/"));
+            }
+        }
+    }
+    found.sort();
+    let new: Vec<_> = found
+        .iter()
+        .filter(|f| !EDGE_FILES_ON_THE_DISK.contains(&f.as_str()))
+        .collect();
+    let gone: Vec<_> = EDGE_FILES_ON_THE_DISK
+        .iter()
+        .filter(|f| !found.iter().any(|n| n == *f))
+        .collect();
+    assert!(
+        new.is_empty(),
+        "new disk access in the CLI or the app: go through api (deliverables' write_file for an output, Storage or Fuentes): {new:?}"
+    );
+    assert!(
+        gone.is_empty(),
+        "these files no longer reach the disk: take them out of EDGE_FILES_ON_THE_DISK: {gone:?}"
+    );
+}
+
+#[test]
+fn the_disk_scan_sees_a_use_of_fs_and_not_a_lookalike() {
+    assert!(names_the_disk("use std::fs;\n"));
+    assert!(names_the_disk("fs::write(p, b)?;"));
+    assert!(names_the_disk("let f = File::create(p)?;"));
+    assert!(!names_the_disk("ortho_fs::read(p)"));
+    assert!(!names_the_disk(&production_code(
+        "fn a() {}\n// fs::write here is a comment\n"
+    )));
+}
+
 #[test]
 fn no_production_code_reads_the_clock() {
     let found = offenders(&["SystemTime"], |_| false);

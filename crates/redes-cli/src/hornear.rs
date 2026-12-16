@@ -104,12 +104,36 @@ fn fail(code: &str, msg: impl Into<String>, hint: &str) -> Envelope {
 
 fn from_core_error(e: &RedesError) -> Envelope {
     let hint = match e.code() {
-        api::ErrorCode::ProjectPathOutside => crate::aplicar_modelo::LIBRARY_OUTSIDE_HINT,
+        api::ErrorCode::ProjectPathOutside => LIBRARY_OUTSIDE_HINT,
         _ => {
             "La receta es `X.receta.json` con su guion `X.py` y `redes_bake.py` al lado: dé su ruta, su nombre con `--recetas <carpeta>` o use las de `tools/blender/` junto a `redes.exe`."
         }
     };
     Envelope::from_error(CMD, e, hint)
+}
+
+/// What to do when the library would sit outside the project's folder (audit SEG-02).
+const LIBRARY_OUTSIDE_HINT: &str = "--carpeta debe quedar dentro de la carpeta del proyecto (el .redes solo cita rutas relativas a ella): copie allí la biblioteca u omita --carpeta para usar la del proyecto.";
+
+/// A folder as an absolute path, so the manifest can be put relative to the project's; the
+/// empty folder of a bare `-p p.redes` is the current one.
+fn absolute_folder(dir: &Path) -> PathBuf {
+    let dir = if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    };
+    std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf())
+}
+
+/// The manifest relative to the project's folder, with `/`, as the project records its library.
+/// One outside that folder is given as it is, for the channel to refuse it (`E_PROJ_RUTA_FUERA`).
+fn as_the_project_records_it(manifest: &Path, project_dir: &Path) -> String {
+    manifest
+        .strip_prefix(project_dir)
+        .unwrap_or(manifest)
+        .to_string_lossy()
+        .replace('\\', "/")
 }
 
 const RECIPE_SUFFIX: &str = ".receta.json";
@@ -517,9 +541,9 @@ fn record_pieces(
         .map_err(io)?;
     let manifest_path = library.join(api::biblioteca::MANIFEST);
     // Both absolute, so a `--carpeta` inside the project written either way is recorded relative.
-    let biblioteca = crate::aplicar_modelo::as_the_project_records_it(
-        &crate::aplicar_modelo::absolute(&manifest_path),
-        &crate::aplicar_modelo::absolute(api::folder_of(project_path)),
+    let biblioteca = as_the_project_records_it(
+        &absolute_folder(&manifest_path),
+        &absolute_folder(api::folder_of(project_path)),
     );
     // The commit is the change; `run` saves it, the only place the CLI writes (F15-14b).
     api::aplicar_con(

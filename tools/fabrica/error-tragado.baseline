@@ -1,0 +1,12 @@
+# Regla `error-tragado` (docs/fabrica/determinismo.md): avisos de clippy que descartan un error en
+# código de producción (lib y binarios, sin pruebas), por crate y lint. Medido el 2026-12-15 con clippy 0.1.95.
+# El número solo baja: check falla si sube y avisa cuando baja para que se ajuste aquí.
+redes-core clippy::let_underscore_must_use 20
+redes-core clippy::unused_result_ok 41
+redes-core clippy::map_err_ignore 19
+redes-cli clippy::let_underscore_must_use 38
+redes-cli clippy::unused_result_ok 0
+redes-cli clippy::map_err_ignore 2
+redes-app clippy::let_underscore_must_use 7
+redes-app clippy::unused_result_ok 0
+redes-app clippy::map_err_ignore 0

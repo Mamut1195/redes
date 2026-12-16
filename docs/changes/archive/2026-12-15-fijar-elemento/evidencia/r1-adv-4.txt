@@ -1,0 +1,34 @@
+ESCENARIO 4 (FIA-R3). a.redes solo con VL-111 en @1.0; otro proceso abre 52f654ff43db78fc\elemento.json con [IO.File]::Open(p,'Open','Read','Read') y lo retiene 25 s.
+=== redes -p a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.1 --codigo VL-111
+exit 7
+ok=False exit=7 cmd=biblioteca.fijar aplicados= codigos= ref= guardado= rev=
+  avisos: 
+  error: E_IO_FALLO: E_IO_FALLO: <tmp>\adv-f25-06\e4\biblioteca/elementos\52f654ff43db78fc: el .redes se guardó, pero no se pudo borrar esta copia de un elemento que ya no usa (The process cannot access the file because it is being used by another process. (os error 32)); se vuelve a intentar al guardar otra vez || pista: Verifique la ruta; use --dry-run para inspeccionar sin escribir.
+sobre completo (error):
+{
+  "code": "E_IO_FALLO",
+  "severity": "error",
+  "message": "E_IO_FALLO: <tmp>\\adv-f25-06\\e4\\biblioteca/elementos\\52f654ff43db78fc: el .redes se guardó, pero no se pudo borrar esta copia de un elemento que ya no usa (The process cannot access the file because it is being used by another process. (os error 32)); se vuelve a intentar al guardar otra vez",
+  "hint": "Verifique la ruta; use --dry-run para inspeccionar sin escribir."
+}
+a.redes cambio: True
+a.redes cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 52f654ff43db78fc
+copia: 5bbe3b97ce565348
+contenido de la carpeta 52f654ff43db78fc:
+elemento.json
+modelo.glb
+=== redes -p a.redes proyecto info
+ok=True exit=0 cmd=proyecto.info aplicados= codigos= ref= guardado= rev=2
+  avisos: 
+  error: 
+"copias_danadas":[]
+=== liberado el archivo; otro guardado: redes -p a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.1 --codigo VL-112
+ok=True exit=0 cmd=biblioteca.fijar aplicados=1 codigos=VL-112 ref=oficial/valvulas/valvula-bridada@1.1 guardado=True rev=3
+  avisos: 
+  error: 
+copia: 5bbe3b97ce565348
+<e4>\biblioteca\elementos\5bbe3b97ce565348
+<e4>\biblioteca\elementos\5bbe3b97ce565348\elemento.json
+<e4>\biblioteca\elementos\5bbe3b97ce565348\modelo.glb

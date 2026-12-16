@@ -8,12 +8,12 @@
 use std::path::{Path, PathBuf};
 
 use redes_core::api::biblioteca::{
-    COMPANY_ELEMENTS_DIR, ElementCheck, IndexEntry, Layer, LayerWarning, Library, LibraryRoots,
-    OFFICIAL_LIBRARY_ENV, SHARED_LIBRARY_ENV, USER_LIBRARY_ENV, Version, check_layer,
-    company_library_root, import_element, official_library_root, user_library_root, write_index,
+    AlteredElement, COMPANY_ELEMENTS_DIR, ElementCheck, IndexEntry, Layer, LayerWarning, Library,
+    LibraryRoots, OFFICIAL_LIBRARY_ENV, RootsFromEnvironment, SHARED_LIBRARY_ENV, USER_LIBRARY_ENV,
+    Version, altered_elements, check_layer, import_element, library_roots, write_index,
 };
 use redes_core::api::{
-    Diagnostic, DiskStorage, Envelope, ErrorCode, FuentesDisco, RedesError, Severity,
+    Diagnostic, DiskStorage, Envelope, ErrorCode, FuentesDisco, Project, RedesError, Severity,
 };
 use serde_json::{Value, json};
 
@@ -71,20 +71,43 @@ pub struct ListRequest {
 /// The layers' folders from the environment: `$REDES_BIBLIOTECA_USUARIO` or
 /// `%APPDATA%\Redes\biblioteca`, `$REDES_BIBLIOTECA/elementos`, and `$REDES_BIBLIOTECA_OFICIAL`
 /// or `biblioteca/` beside the program, unless `--sin-oficial` (D142).
+/// Only the environment is read here; the core turns it into the folders, as for the app.
 pub fn roots(without_official: bool) -> LibraryRoots {
     let var = std::env::var_os;
-    let program = std::env::current_exe().ok();
-    let program_dir = program.as_deref().and_then(Path::parent);
-    let roots = LibraryRoots {
-        official: official_library_root(var(OFFICIAL_LIBRARY_ENV), program_dir),
-        company: company_library_root(var(SHARED_LIBRARY_ENV)),
-        user: user_library_root(var(USER_LIBRARY_ENV), var("APPDATA")),
-    };
-    if without_official {
-        roots.without_official()
-    } else {
-        roots
-    }
+    library_roots(RootsFromEnvironment {
+        user: var(USER_LIBRARY_ENV),
+        appdata: var("APPDATA"),
+        shared: var(SHARED_LIBRARY_ENV),
+        official: var(OFFICIAL_LIBRARY_ENV),
+        program_dir: std::env::current_exe()
+            .ok()
+            .and_then(|program| program.parent().map(Path::to_path_buf)),
+        without_official,
+    })
+}
+
+const ALTERED_HINT: &str = "El proyecto sigue con su copia: nada cambia hasta que fije otra versión con `redes biblioteca fijar`. `redes biblioteca validar --capa <raíz>` dice qué cambió en la capa; una versión publicada no se altera, se publica otra (docs/28 §6.3).";
+
+/// `W_ELEMENTO_ALTERADO` for a project just opened (F25-06, D-1 (a)): each pinned version that the
+/// layers this command uses index with another fingerprint, read from their indexes alone. A
+/// project without pinned elements reads no layer.
+pub fn altered_on_opening(p: &Project, without_official: bool) -> Vec<Diagnostic> {
+    altered_elements(p, &FuentesDisco, &roots(without_official))
+        .iter()
+        .map(altered_warning)
+        .collect()
+}
+
+fn altered_warning(altered: &AlteredElement) -> Diagnostic {
+    let warning = altered.warning();
+    Diagnostic::new(warning.code, Severity::Warning, warning.message)
+        .details(json!({
+            "referencia": altered.reference,
+            "nodos": altered.nodes,
+            "huella_proyecto": altered.pinned,
+            "huella_capa": altered.in_layer,
+        }))
+        .hint(ALTERED_HINT)
 }
 
 fn missing_layer(command: &str, layer: Layer) -> Envelope {

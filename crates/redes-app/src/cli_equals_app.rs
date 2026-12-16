@@ -51,7 +51,7 @@ fn saved_at(p: &Project, dir: &Path) -> PathBuf {
 }
 
 /// The CLI built beside this test (`cargo test --workspace` builds it first).
-fn redes_binary() -> PathBuf {
+pub(crate) fn redes_binary() -> PathBuf {
     // Cargo's newer build-dir layout puts test binaries deeper than `target/<profile>/deps`
     // (the CI failed with `target/debug/build/redes-app/<hash>/`), so look in every ancestor.
     let exe = std::env::current_exe().unwrap();
@@ -247,121 +247,204 @@ fn the_terrain_look_is_journalled_and_undone() {
     assert_eq!(rt.state.terrain_look, look);
 }
 
-/// A library whose manhole piece declares anchors, beside a saved project that names it.
-fn chain_with_a_library(dir: &Path) -> (PathBuf, String) {
-    let manhole = api::familias::Family::Manhole.key();
-    let manifest = serde_json::json!({
-        "schema": "redes.biblioteca.proyecto/1",
-        "piezas": [{
-            "id": "pozo-tipo", "familia": manhole, "archivo": "pozo-tipo.glb", "escala": 1.0,
-            "triangulos": 12, "dimensiones_m": [1.2, 1.2, 2.0], "bytes": 640,
-            "volumen_m3": 2.0, "area_m2": 9.0,
-            "anclas": {"entrada": [0.6, 0.0, -1.5], "salida": [-0.6, 0.0, -1.5]}
-        }]
-    });
-    let mut p = api::demos::cadena().unwrap();
-    p.biblioteca = Some("biblioteca.json".into());
-    std::fs::write(dir.join("biblioteca.json"), manifest.to_string()).unwrap();
-    let code = p
-        .nodes
-        .iter()
-        .find(|n| n.family == manhole)
-        .unwrap()
-        .code
-        .clone();
-    (saved_at(&p, dir), code)
+/// The copies of the pinned elements beside a project: each file under `biblioteca/elementos/`
+/// with its bytes.
+fn element_copies(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    fn walk(dir: &Path, root: &Path, out: &mut Vec<(PathBuf, Vec<u8>)>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(&path, root, out);
+            } else {
+                let relative = path.strip_prefix(root).unwrap().to_path_buf();
+                out.push((relative, std::fs::read(&path).unwrap()));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let root = dir.join("biblioteca").join("elementos");
+    walk(&root, &root, &mut out);
+    out.sort();
+    out
 }
 
-/// F15-14e, docs/25 §3: the inspector's picker and `biblioteca aplicar --codigo` leave the same
-/// project for the same piece, and neither moves a vertex of the design (D46 P1).
+/// CA-02 (F25-06): choosing `@1.1` for VL-111 in the inspector's «Elemento» picker leaves the
+/// project, its journal and its copies as `redes biblioteca fijar` does; `Ctrl Z` takes VL-111 back
+/// to `@1.0` without the tree of `@1.1` nor the entry, and saving gives the `.redes` it had before
+/// choosing; `Ctrl Y` takes it to `@1.1` again. The window's save keeps too the copies its history
+/// cites (DAT-01), so beside its project the copies of `@1.0` stay.
 #[test]
-fn the_cli_and_the_app_leave_the_same_project_for_the_same_piece() {
-    let (app_dir, cli_dir) = (scratch_dir("modelo-app"), scratch_dir("modelo-cli"));
-    let (app_path, code) = chain_with_a_library(&app_dir);
-    let (cli_path, _) = chain_with_a_library(&cli_dir);
-    let designed: Vec<_> = api::abrir(&app_path)
-        .unwrap()
-        .links
-        .iter()
-        .map(|l| l.path.clone())
-        .collect();
+fn ca_02_the_element_picker_and_biblioteca_fijar_leave_the_same_project_and_undo_gives_it_back() {
+    use crate::element_picker::tests::{
+        VALVE_10, VALVE_11, official_layer_of, pinned_at_10, press, redes_in_layers, window_over,
+    };
+    let (app_dir, cli_dir) = (pinned_at_10("fijar-app"), pinned_at_10("fijar-cli"));
+    let app_path = app_dir.join("red.redes");
+    let before_choosing = std::fs::read(&app_path).unwrap();
+    let copies_before = element_copies(&app_dir);
 
-    let mut st = State::open(api::abrir(&app_path).unwrap(), Some(app_path.clone()), None);
-    st.sel = Some(code.clone());
-    st.aplicar_modelo("pozo-tipo");
-    assert_eq!(
-        st.aviso.as_deref(),
-        Some(format!("Modelo pozo-tipo aplicado a {code}").as_str())
+    let mut rt = window_over(&app_dir, "VL-111", official_layer_of(&app_dir));
+    press(&mut rt, "elemento-elegir");
+    press(&mut rt, &format!("elemento-version-{VALVE_11}"));
+    let chosen = serde_json::to_string(&*rt.state.project).unwrap();
+
+    let ctrl = rune::Mods {
+        ctrl: true,
+        cmd: true,
+        ..rune::Mods::default()
+    };
+    rt.key(rune::KeyEvent {
+        key: rune::Key::Command('z'),
+        mods: ctrl,
+    });
+    rt.frame(1.0 / 60.0);
+    let node = |rt: &Runtime<State>| {
+        rt.state
+            .project
+            .node_by_code("VL-111")
+            .and_then(|n| n.elemento.as_ref())
+            .and_then(|e| e.pinned.clone())
+    };
+    assert_eq!(node(&rt).as_deref(), Some(VALVE_10));
+    assert!(!rt.state.project.elementos.contains_key(VALVE_11));
+    assert!(
+        !rt.state
+            .project
+            .journal
+            .iter()
+            .any(|e| matches!(e.command, Comando::AsignarElemento { .. }))
     );
-    st.save();
-    st.finish_saving();
+    rt.state.save();
+    rt.state.finish_saving();
+    assert_eq!(std::fs::read(&app_path).unwrap(), before_choosing);
+    assert_eq!(element_copies(&app_dir), copies_before);
 
-    let cli = cli_path.to_str().unwrap();
-    redes(&[
-        "-p",
-        cli,
-        "biblioteca",
-        "aplicar",
-        "--modelo",
-        "pozo-tipo",
-        "--codigo",
-        &code,
-    ]);
+    rt.key(rune::KeyEvent {
+        key: rune::Key::Command('y'),
+        mods: ctrl,
+    });
+    rt.frame(1.0 / 60.0);
+    assert_eq!(node(&rt).as_deref(), Some(VALVE_11));
+    assert_eq!(serde_json::to_string(&*rt.state.project).unwrap(), chosen);
+    rt.state.save();
+    rt.state.finish_saving();
 
+    redes_in_layers(
+        &cli_dir,
+        &[
+            "-p",
+            "red.redes",
+            "biblioteca",
+            "fijar",
+            "--elemento",
+            VALVE_11,
+            "--codigo",
+            "VL-111",
+        ],
+    );
+    let cli_path = cli_dir.join("red.redes");
     let app_commands = last_commands(&app_path, 1);
     assert_eq!(app_commands, last_commands(&cli_path, 1));
-    assert_eq!(
-        app_commands[0],
-        Comando::AsignarModelo {
-            modelo: Some("pozo-tipo".into()),
-            codigos: vec![code.clone()],
-            familia: None,
-            subtipo: None,
-            biblioteca: "biblioteca.json".into(),
-        }
-    );
+    let Comando::AsignarElemento {
+        elemento,
+        codigos,
+        huella,
+        ..
+    } = &app_commands[0]
+    else {
+        panic!("{:?}", app_commands[0]);
+    };
+    assert_eq!(elemento, VALVE_11);
+    assert_eq!(codigos, &["VL-111".to_string()]);
+    assert!(huella.is_some());
     assert_eq!(document(&app_path), document(&cli_path));
-    let saved = api::abrir(&app_path).unwrap();
-    assert_eq!(
-        saved.node_by_code(&code).unwrap().modelo.as_deref(),
-        Some("pozo-tipo")
-    );
-    let paths: Vec<_> = saved.links.iter().map(|l| l.path.clone()).collect();
-    assert_eq!(paths, designed, "the anchors are drawn, not saved");
+    // The CLI's copies, plus those of `@1.0` that the window's undo step still cites (DAT-01).
+    let mut expected = element_copies(&cli_dir);
+    expected.extend(copies_before);
+    expected.sort();
+    expected.dedup();
+    assert_eq!(element_copies(&app_dir), expected);
     let _ = std::fs::remove_dir_all(&app_dir);
     let _ = std::fs::remove_dir_all(&cli_dir);
 }
 
-/// F15-14e: a model picked in the inspector is undone with the bar's button, journal included.
+/// CA-02 with a save in between (F25-06, hallazgo DAT-01): choosing `@1.1` and saving, then
+/// `Ctrl Z` and saving gives the `.redes` it had before choosing with every copy it had; `Ctrl Y`
+/// and saving gives the `.redes` of `redes biblioteca fijar` with its copies, plus the one of
+/// `@1.0` that the undo step still cites.
 #[test]
-fn assigning_a_model_and_undoing_gives_the_project_back_exactly() {
-    let dir = scratch_dir("modelo-deshacer");
-    let (path, code) = chain_with_a_library(&dir);
-    let opened = api::abrir(&path).unwrap();
-    let original = serde_json::to_string(&opened).unwrap();
-    let mut st = State::open(opened, Some(path.clone()), None);
-    st.sel = Some(code.clone());
-    st.rebuild();
-    let mut rt = runtime(st);
-    rt.state.aplicar_modelo("pozo-tipo");
-    assert_eq!(
-        rt.state
-            .project
-            .node_by_code(&code)
-            .unwrap()
-            .modelo
-            .as_deref(),
-        Some("pozo-tipo")
+fn ca_02_with_a_save_between_choosing_and_undoing_no_copy_is_lost() {
+    use crate::element_picker::tests::{
+        VALVE_11, official_layer_of, pinned_at_10, press, redes_in_layers, window_over,
+    };
+    let (app_dir, cli_dir) = (
+        pinned_at_10("fijar-guardar-app"),
+        pinned_at_10("fijar-guardar-cli"),
     );
-    assert!(rt.state.dirty);
-    press(&mut rt, "btn-deshacer");
-    assert_eq!(serde_json::to_string(&*rt.state.project).unwrap(), original);
-    press(&mut rt, "btn-rehacer");
-    assert!(matches!(
-        rt.state.project.journal.last().unwrap().command,
-        Comando::AsignarModelo { .. }
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+    let app_path = app_dir.join("red.redes");
+    let before_choosing = std::fs::read(&app_path).unwrap();
+    let copies_before = element_copies(&app_dir);
+    let holds_all = |dir: &Path, copies: &[(PathBuf, Vec<u8>)]| {
+        let now = element_copies(dir);
+        copies.iter().all(|c| now.contains(c))
+    };
+
+    let mut rt = window_over(&app_dir, "VL-111", official_layer_of(&app_dir));
+    press(&mut rt, "elemento-elegir");
+    press(&mut rt, &format!("elemento-version-{VALVE_11}"));
+    rt.state.save();
+    rt.state.finish_saving();
+
+    let ctrl = rune::Mods {
+        ctrl: true,
+        cmd: true,
+        ..rune::Mods::default()
+    };
+    rt.key(rune::KeyEvent {
+        key: rune::Key::Command('z'),
+        mods: ctrl,
+    });
+    rt.frame(1.0 / 60.0);
+    rt.state.save();
+    rt.state.finish_saving();
+    assert_eq!(std::fs::read(&app_path).unwrap(), before_choosing);
+    assert!(
+        holds_all(&app_dir, &copies_before),
+        "the copies of @1.0 the .redes cites again"
+    );
+
+    rt.key(rune::KeyEvent {
+        key: rune::Key::Command('y'),
+        mods: ctrl,
+    });
+    rt.frame(1.0 / 60.0);
+    rt.state.save();
+    rt.state.finish_saving();
+
+    redes_in_layers(
+        &cli_dir,
+        &[
+            "-p",
+            "red.redes",
+            "biblioteca",
+            "fijar",
+            "--elemento",
+            VALVE_11,
+            "--codigo",
+            "VL-111",
+        ],
+    );
+    assert_eq!(document(&app_path), document(&cli_dir.join("red.redes")));
+    assert!(holds_all(&app_dir, &element_copies(&cli_dir)));
+    assert!(
+        holds_all(&app_dir, &copies_before),
+        "Ctrl Z can still bring @1.0 back"
+    );
+    let _ = std::fs::remove_dir_all(&app_dir);
+    let _ = std::fs::remove_dir_all(&cli_dir);
 }
 
 /// The code before its unit tests, without comments.

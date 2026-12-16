@@ -18,17 +18,25 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use redes_core::api::{Project, RedesError};
+use redes_core::api::{Project, RedesError, Saved, UndoCopies};
 
-/// What writes a project given the base revision: the facade's save that holds the `.redes`
-/// and checks that revision on disk (atomic, refuses NaN), or a stand-in in tests.
+/// A stand-in for the writer in tests: writes a project given the base revision.
 pub(crate) type Writer = Arc<dyn Fn(&Project, &Path, u64) -> Result<(), RedesError> + Send + Sync>;
 
-/// The project as it was when the user asked to save, where, and which edit it carries.
+/// What writes a project given the base revision and the element copies the session's history
+/// cites: the facade's save that holds the `.redes`, checks that revision on disk (atomic, refuses
+/// NaN) and keeps those copies (F25-06, DAT-01). It answers what it left undone once the `.redes`
+/// was written: a save all the same (B2).
+pub(crate) type KeepingWriter =
+    Arc<dyn Fn(&Project, &Path, u64, &UndoCopies) -> Result<Saved, RedesError> + Send + Sync>;
+
+/// The project as it was when the user asked to save, where, which edit it carries and the
+/// copies its undo and redo steps cite then.
 struct Request {
     project: Arc<Project>,
     path: PathBuf,
     edit: u64,
+    kept: UndoCopies,
 }
 
 struct Running {
@@ -37,7 +45,7 @@ struct Running {
     /// The revision of the snapshot: the base once it is written.
     revision: u64,
     base: u64,
-    thread: JoinHandle<Result<(), RedesError>>,
+    thread: JoinHandle<Result<Saved, RedesError>>,
 }
 
 /// A save that ended, well or not.
@@ -47,11 +55,11 @@ pub(crate) struct Finished {
     pub edit: u64,
     /// The base revision the save started from.
     pub base: u64,
-    pub result: Result<(), RedesError>,
+    pub result: Result<Saved, RedesError>,
 }
 
 pub(crate) struct Saver {
-    writer: Writer,
+    writer: KeepingWriter,
     /// The revision the window opened or last saved: what the `.redes` on disk should still be.
     base: u64,
     running: Option<Running>,
@@ -62,13 +70,36 @@ pub(crate) struct Saver {
 impl Saver {
     /// The saver of a window over a project opened at `revision`, with the real writer.
     pub(crate) fn opened_at(revision: u64) -> Self {
-        Saver::with_writer(Arc::new(|p: &Project, path: &Path, base: u64| {
-            redes_core::api::guardar_si_no_cambio(&redes_core::api::DiskStorage, p, path, base)
-        }))
+        Saver::keeping_with(Arc::new(
+            |p: &Project, path: &Path, base: u64, kept: &UndoCopies| {
+                redes_core::api::guardar_si_no_cambio_conservando(
+                    &redes_core::api::DiskStorage,
+                    p,
+                    path,
+                    base,
+                    kept,
+                )
+            },
+        ))
         .based_on(revision)
     }
 
+    /// A saver over a stand-in `writer`, which is not told the copies to keep.
     pub(crate) fn with_writer(writer: Writer) -> Self {
+        Saver::keeping_with(Arc::new(
+            move |p: &Project, path: &Path, base: u64, _: &UndoCopies| {
+                writer(p, path, base).map(|()| Saved::default())
+            },
+        ))
+    }
+
+    /// A saver over a stand-in writer that answers what a save left undone.
+    #[cfg(test)]
+    pub(crate) fn with_keeping_writer(writer: KeepingWriter) -> Self {
+        Saver::keeping_with(writer)
+    }
+
+    fn keeping_with(writer: KeepingWriter) -> Self {
         Saver {
             writer,
             base: 0,
@@ -101,13 +132,26 @@ impl Saver {
         self.wake = Some(wake);
     }
 
-    /// Starts saving `project` to `path`, or, while a save runs, queues it in place of any
-    /// request still waiting. Returns at once.
+    /// [`Saver::request_keeping`] with no copies to keep beyond what the project cites.
+    #[cfg(test)]
     pub(crate) fn request(&mut self, project: Arc<Project>, path: PathBuf, edit: u64) {
+        self.request_keeping(project, path, edit, UndoCopies::default());
+    }
+
+    /// Starts saving `project` to `path`, keeping the element copies `kept` names, or, while a
+    /// save runs, queues it in place of any request still waiting. Returns at once.
+    pub(crate) fn request_keeping(
+        &mut self,
+        project: Arc<Project>,
+        path: PathBuf,
+        edit: u64,
+        kept: UndoCopies,
+    ) {
         let request = Request {
             project,
             path,
             edit,
+            kept,
         };
         if self.running.is_some() {
             self.next = Some(request);
@@ -164,11 +208,12 @@ impl Saver {
             project,
             path,
             edit,
+            kept,
         } = request;
         let target = path.clone();
         let (base, revision) = (self.base, project.revision);
         let thread = std::thread::spawn(move || {
-            let result = writer(&project, &target, base);
+            let result = writer(&project, &target, base, &kept);
             // The snapshot goes before the wake: the next edit finds the project unshared and
             // does not copy it.
             drop(project);
@@ -287,6 +332,33 @@ pub(crate) mod tests {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         assert_eq!(seen, vec![(4, 3), (5, 4), (6, 5), (7, 5)]);
+    }
+
+    /// A writer that saves and leaves the copy `biblioteca/elementos/5fc0885ea6e517da` in place.
+    pub(crate) fn writer_leaving_a_copy() -> KeepingWriter {
+        Arc::new(|_: &Project, _: &Path, _: u64, _: &UndoCopies| {
+            Ok(Saved {
+                copies_not_removed: vec![redes_core::api::CopyNotRemoved {
+                    copy: "biblioteca/elementos/5fc0885ea6e517da".into(),
+                    why: "en uso".into(),
+                }],
+            })
+        })
+    }
+
+    /// B2 (r1-adv-4): a save whose `.redes` was written moves the base even when a copy it meant
+    /// to take out stayed, so the next save does not run into `E_PROJ_CAMBIO_EN_DISCO`.
+    #[test]
+    fn b2_a_save_that_left_a_copy_moves_the_base_and_says_which() {
+        let mut s = Saver::with_keeping_writer(writer_leaving_a_copy()).based_on(3);
+        s.request(project(4), PathBuf::from("a.redes"), 1);
+        let done = s.wait().remove(0);
+        assert_eq!(s.base, 4, "the .redes is at 4 now");
+        let notice = done.result.unwrap().notice().unwrap();
+        assert!(
+            notice.contains("biblioteca/elementos/5fc0885ea6e517da"),
+            "{notice}"
+        );
     }
 
     /// A writer that panics on its first save and writes nothing, well, after.

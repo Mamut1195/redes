@@ -315,6 +315,307 @@ fn the_save_writes_the_copies_and_the_project_opens_and_saves_elsewhere_without_
     }
 }
 
+/// Layers under a root no message may show (SEG): the official one with the valve and its bolts
+/// and a valve that does not pass its check, the user one empty.
+const SECRET_ROOT: &str = "raiz-secreta";
+
+fn secret_roots() -> LibraryRoots {
+    LibraryRoots {
+        official: Some(PathBuf::from(format!("{SECRET_ROOT}/oficial"))),
+        company: None,
+        user: Some(PathBuf::from(format!("{SECRET_ROOT}/usuario"))),
+    }
+}
+
+fn secret_layers() -> FuentesMemoria {
+    let official = format!("{SECRET_ROOT}/oficial");
+    let mut bolt = bolt();
+    bolt["parametros"]["rosca"]["valores"] = json!(["M12", "M16"]);
+    let mut broken = valve(false);
+    broken["id"] = json!("valvulas/rota");
+    broken["triangulos"] = json!(13);
+    let sources = with_element(
+        FuentesMemoria::new(),
+        &official,
+        &valve(true),
+        valve_model(),
+    );
+    let sources = with_element(sources, &official, &bolt, glb(&bolt_mesh()));
+    with_element(sources, &official, &broken, valve_model())
+}
+
+/// The project of the plan with VL-111 pinned to [`VALVE`], and its VL-111.
+fn pinned_project() -> (Project, Node) {
+    let (p, _) = import(
+        layers(true),
+        &plan(VALVE, json!({ "dn_mm": 150, "pn": 10 })),
+    );
+    let node = p.node_by_code("VL-111").unwrap().clone();
+    (p, node)
+}
+
+/// `node` under another code, asking for `parameters`.
+fn twin(node: &Node, code: &str, parameters: Value) -> Node {
+    let mut twin = node.clone();
+    twin.code = code.to_string();
+    let element = twin.elemento.as_mut().unwrap();
+    element.parameters = serde_json::from_value(parameters).unwrap();
+    twin
+}
+
+#[test]
+fn ca07_each_refusal_gives_its_code_names_the_element_and_the_node_and_leaves_the_project_as_it_was()
+ {
+    let (p, valve_node) = pinned_project();
+    let chamber = p.node_by_code("CA-1").unwrap().clone();
+    let out_of_range = twin(&valve_node, "VL-112", json!({ "pn": 25 }));
+    let sources = secret_layers();
+    let library = Library::load(&sources, &secret_roots()).unwrap();
+    let before = serde_json::to_string(&p).unwrap();
+    let cases: [(&str, &Node, ErrorCode, &str); 6] = [
+        (
+            "no-es-una-referencia",
+            &valve_node,
+            ErrorCode::LibraryReference,
+            "",
+        ),
+        (
+            "oficial/valvulas/compuerta-bridada@1",
+            &valve_node,
+            ErrorCode::LibraryReference,
+            "",
+        ),
+        (
+            "oficial/valvulas/inexistente@1.0",
+            &valve_node,
+            ErrorCode::LibraryReference,
+            "",
+        ),
+        (
+            "oficial/valvulas/rota@1.0",
+            &valve_node,
+            ErrorCode::LibraryElementInvalid,
+            "",
+        ),
+        (
+            "oficial/valvulas/compuerta-bridada@1.0",
+            &out_of_range,
+            ErrorCode::LibraryReference,
+            "VL-112",
+        ),
+        (
+            "oficial/valvulas/compuerta-bridada@1.0",
+            &chamber,
+            ErrorCode::ArgInvalid,
+            "CA-1",
+        ),
+    ];
+    for (asked, node, code, named_node) in cases {
+        let err = pin_on_request(&p, &sources, Some(&library), asked, &[node]).unwrap_err();
+        let message = err.message();
+        assert_eq!(err.code(), code, "{asked}: {message}");
+        assert!(message.contains(asked), "{asked}: {message}");
+        assert!(message.contains(named_node), "{asked}: {message}");
+        assert!(!message.contains(SECRET_ROOT), "{asked}: {message}");
+        assert_eq!(serde_json::to_string(&p).unwrap(), before, "{asked}");
+    }
+}
+
+/// F25-06, UX: a refusal of the element itself names the nodes it was asked for, so `fijar` says
+/// the reference and the node; past five it says how many more.
+#[test]
+fn a_refusal_of_the_element_names_the_nodes_it_was_asked_for() {
+    let (p, valve_node) = pinned_project();
+    let err = pin_on_request(&p, &layers(true), Some(&library()), "x", &[&valve_node]).unwrap_err();
+    assert!(
+        err.message().contains("«x»") && err.message().contains("VL-111"),
+        "{err}"
+    );
+    let many: Vec<Node> = (1..=7)
+        .map(|i| twin(&valve_node, &format!("VL-{i}"), json!({})))
+        .collect();
+    let asked: Vec<&Node> = many.iter().collect();
+    let err = pin_on_request(&p, &layers(true), Some(&library()), "x", &asked).unwrap_err();
+    let message = err.message();
+    assert!(
+        message.contains("VL-1, VL-2, VL-3, VL-4, VL-5"),
+        "{message}"
+    );
+    assert!(
+        message.contains("2 más") && !message.contains("VL-6"),
+        "{message}"
+    );
+}
+
+#[test]
+fn ca07_an_element_of_another_family_names_both_families() {
+    let (p, _) = pinned_project();
+    let chamber = p.node_by_code("CA-1").unwrap();
+    let err = pin_on_request(&p, &layers(true), Some(&library()), VALVE, &[chamber]).unwrap_err();
+    assert_eq!(err.code(), ErrorCode::ArgInvalid);
+    assert!(
+        err.message().contains("agua.valvula") && err.message().contains("agua.camara"),
+        "{}",
+        err.message()
+    );
+    let err = pin_on_request(&p, &FuentesMemoria::new(), None, VALVE, &[chamber]).unwrap_err();
+    assert_eq!(
+        err.code(),
+        ErrorCode::ArgInvalid,
+        "without layers too: {err}"
+    );
+}
+
+fn library() -> Library {
+    Library::load(&layers(true), &roots()).unwrap()
+}
+
+#[test]
+fn ca09_the_same_reference_in_the_user_and_the_official_layer_pins_the_user_one_and_says_so() {
+    let sources = with_element(layers(false), "usuario", &valve(false), valve_model());
+    let library = Library::load(&sources, &roots()).unwrap();
+    let (p, node) = pinned_project();
+    let pinned = pin_on_request(
+        &p,
+        &sources,
+        Some(&library),
+        "valvulas/compuerta-bridada@1.0",
+        &[&node],
+    )
+    .unwrap();
+    assert_eq!(pinned.reference, "usuario/valvulas/compuerta-bridada@1.0");
+    assert!(
+        pinned
+            .warnings
+            .iter()
+            .any(|w| w.code == crate::library_layers::SHADOWED_WARNING),
+        "{:?}",
+        pinned.warnings
+    );
+    let tree = pinned.tree.expect("the project has no user valve yet");
+    assert_eq!(tree.tree[0].reference, pinned.reference);
+    assert_eq!(pinned.fingerprint, tree.fingerprint());
+}
+
+#[test]
+fn a_tree_the_project_already_has_is_not_pinned_again() {
+    let (p, node) = pinned_project();
+    let pinned = pin_on_request(&p, &layers(true), Some(&library()), VALVE, &[&node]).unwrap();
+    assert_eq!(pinned.reference, VALVE);
+    assert!(pinned.tree.is_none());
+    assert_eq!(pinned.fingerprint, p.elementos[VALVE].fingerprint());
+}
+
+/// [`FuentesMemoria`] that counts how often each file is opened.
+struct Counted {
+    inner: FuentesMemoria,
+    opened: std::sync::Mutex<std::collections::BTreeMap<PathBuf, usize>>,
+}
+
+impl Counted {
+    fn new(inner: FuentesMemoria) -> Counted {
+        Counted {
+            inner,
+            opened: Default::default(),
+        }
+    }
+
+    fn manifest_reads(&self) -> std::collections::BTreeMap<PathBuf, usize> {
+        let opened = self.opened.lock().unwrap();
+        opened
+            .iter()
+            .filter(|(path, _)| path.ends_with(MANIFEST_FILE))
+            .map(|(path, n)| (path.clone(), *n))
+            .collect()
+    }
+}
+
+impl Fuentes for Counted {
+    fn abrir(
+        &self,
+        ruta: &Path,
+    ) -> Result<Box<dyn crate::sources::Lectura + '_>, crate::error::RedesError> {
+        *self
+            .opened
+            .lock()
+            .unwrap()
+            .entry(ruta.to_path_buf())
+            .or_default() += 1;
+        self.inner.abrir(ruta)
+    }
+
+    fn existe(&self, ruta: &Path) -> bool {
+        self.inner.existe(ruta)
+    }
+
+    fn list_files(
+        &self,
+        folder: &Path,
+    ) -> Result<Vec<crate::sources::ListedFile>, crate::error::RedesError> {
+        self.inner.list_files(folder)
+    }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, crate::error::RedesError> {
+        self.inner.canonical(path)
+    }
+}
+
+#[test]
+fn three_nodes_with_their_own_parameters_build_the_tree_once_and_one_out_of_range_is_named() {
+    let (mut p, node) = pinned_project();
+    p.elementos.clear();
+    let library = library();
+    let one = Counted::new(layers(true));
+    pin_on_request(&p, &one, Some(&library), VALVE, &[&node]).unwrap();
+    let three_nodes = [
+        twin(&node, "VL-111", json!({ "dn_mm": 150, "pn": 10 })),
+        twin(&node, "VL-112", json!({ "pn": 16 })),
+        twin(&node, "VL-113", json!({})),
+    ];
+    let three = Counted::new(layers(true));
+    let asked: Vec<&Node> = three_nodes.iter().collect();
+    let pinned = pin_on_request(&p, &three, Some(&library), VALVE, &asked).unwrap();
+    assert_eq!(pinned.reference, VALVE);
+    let reads = three.manifest_reads();
+    assert_eq!(reads.len(), 2, "the valve and its bolt: {reads:?}");
+    // Each manifest is opened by the resolution, by its check and by its copy: once per pin,
+    // never once per node.
+    assert_eq!(reads, one.manifest_reads(), "as many reads as for one node");
+    let refused = [
+        twin(&node, "VL-111", json!({ "pn": 10 })),
+        twin(&node, "VL-112", json!({ "pn": 25 })),
+        twin(&node, "VL-113", json!({ "pn": 16 })),
+    ];
+    let asked: Vec<&Node> = refused.iter().collect();
+    let err = pin_on_request(&p, &layers(true), Some(&library), VALVE, &asked).unwrap_err();
+    assert_eq!(err.code(), ErrorCode::LibraryReference);
+    let message = err.message();
+    assert!(
+        message.contains("VL-112") && !message.contains("VL-111") && !message.contains("VL-113"),
+        "{message}"
+    );
+}
+
+#[test]
+fn without_layers_only_a_reference_the_project_pinned_with_its_layer_is_found() {
+    let (p, node) = pinned_project();
+    let none = FuentesMemoria::new();
+    let pinned = pin_on_request(&p, &none, None, VALVE, &[&node]).unwrap();
+    assert_eq!(
+        (pinned.reference.as_str(), pinned.tree.is_none()),
+        (VALVE, true)
+    );
+    assert_eq!(pinned.fingerprint, p.elementos[VALVE].fingerprint());
+    for asked in [
+        "valvulas/compuerta-bridada@1.0",
+        "oficial/valvulas/compuerta-bridada@1.1",
+    ] {
+        let err = pin_on_request(&p, &none, None, asked, &[&node]).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::LibraryReference, "{asked}: {err}");
+        assert!(err.message().contains(asked), "{err}");
+    }
+}
+
 /// CA-10 with pinned elements (D147): a save refused because the `.redes` moved on writes no
 /// element copy, not even into a folder that has none yet.
 #[test]
@@ -349,3 +650,8 @@ fn ca10_a_refused_save_writes_no_element_copy() {
         .collect();
     assert_eq!(after, before);
 }
+
+/// `W_ELEMENTO_ALTERADO` against each layer's index (F25-06, CA-10).
+mod altered;
+/// `asignar_elemento` through the channel (F25-06), with these layers.
+mod assign_element;

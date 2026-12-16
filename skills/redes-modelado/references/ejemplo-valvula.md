@@ -58,13 +58,14 @@ interior del paso (eje a 0,11 m menos el radio interior, 0,05 m).
 }
 ```
 
-## 4. Importar, aplicar y contar
+## 4. Importar, fijar y contar
 
 ```powershell
 redes biblioteca importar --glb modelo\valvula_compuerta_ejemplo.glb --familia agua.valvula `
-    --subtipo compuerta --dn 100 --carpeta . --licencia MIT --autor "prueba F20-15"
-# data.despiece: { "estado": "valido", "componentes": 5, ... }
-redes -p p.redes biblioteca aplicar --modelo valvula-compuerta-ejemplo --familia agua.valvula --subtipo compuerta
+    --subtipo compuerta --capa usuario --licencia MIT --autor "prueba F20-15"
+# data.referencia: "usuario/agua-valvula/valvula-compuerta-ejemplo@1.0"
+redes -p p.redes biblioteca fijar --elemento usuario/agua-valvula/valvula-compuerta-ejemplo@1.0 `
+    --familia agua.valvula --subtipo compuerta
 redes -p p.redes cantidades --grupo despiece
 ```
 

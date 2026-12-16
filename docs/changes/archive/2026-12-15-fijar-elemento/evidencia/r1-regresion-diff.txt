@@ -1,0 +1,8 @@
+la sección 'Tests existentes que cambian' de docs/changes/2026-12-15-fijar-elemento/spec.md cambió después de aprobarse: un cambio a esa lista vuelve a la puerta 1
+test modificado sin estar en la spec: crates/redes-cli/tests/biblioteca_jerarquica.rs
+REGRESIÓN: 2 problema(s). Arréglalo o lístalo con motivo en la spec, sección 'Tests existentes que cambian'.
+EXIT=1
+
+--- git diff main -- crates/redes-cli/tests/biblioteca_jerarquica.rs (líneas cambiadas):
+-    assert_eq!(project["schema"], "redes.project/10");
++    assert_eq!(project["schema"], "redes.project/11");

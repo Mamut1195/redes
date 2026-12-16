@@ -2,11 +2,12 @@
 //!
 //! [`aplicar`] validates a [`Comando`], applies it and journals it once; when it fails the project
 //! is left as it was. The imports read their files through a [`Fuentes`] port
-//! ([`aplicar_con`], F15-14d), and so does a model assignment its library manifest (F15-14e).
+//! ([`aplicar_con`], F15-14d), and so does a bake its recipe (F15-14e).
 //! [`Sesion`] wraps it with the shared project the app draws and the
 //! undo history (F14-08). The facade names are Spanish, like docs/25 fixes them (D48).
 
 mod batch;
+mod element;
 mod imports;
 mod presentation;
 
@@ -22,6 +23,7 @@ use crate::envelope::Diagnostic;
 use crate::error::{ErrorCode, RedesError};
 use crate::library_layers::LibraryRoots;
 use crate::model::{EstadoObjeto, EstadoProyecto, Project};
+use crate::pinned_element::UndoCopies;
 use crate::redes_err;
 use crate::sources::{Fuentes, SinFuentes};
 use crate::undo::History;
@@ -49,12 +51,15 @@ pub struct Efecto {
     pub estado_proyecto: Option<EstadoProyecto>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub avisos: Vec<Diagnostic>,
-    /// How many objects a model or a baked piece was assigned to.
+    /// How many objects a library element or a baked piece was assigned to.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub aplicados: Option<usize>,
-    /// `<code>:<key>` of each datum a model did not overwrite because another source wrote it.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub conservados_por_otra_fuente: Vec<String>,
+    /// The full reference of the library element a command pinned, with the layer that won.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub referencia: Option<String>,
+    /// BLAKE3 of the pinned element's manifest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub huella: Option<String>,
     /// The file an import read, with its fingerprint, as the journal cites it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub archivo: Option<ImportedFile>,
@@ -102,6 +107,8 @@ fn apply_in_layers(
 ) -> Result<Efecto, RedesError> {
     let mut efecto = if imports::is_import(&comando) {
         imports::importar(p, comando, fuentes, roots)?
+    } else if element::is_element(&comando) {
+        element::apply(p, comando, fuentes, roots)?
     } else if presentation::is_presentation(&comando) {
         presentation::apply(p, comando, fuentes)?
     } else {
@@ -239,6 +246,15 @@ impl Sesion {
         self.historial.as_ref()
     }
 
+    /// The element copies a save from this session keeps besides those the project cites: the
+    /// ones its undo and redo steps can bring back (F25-06, DAT-01). None without history.
+    pub fn copias_del_historial(&self) -> UndoCopies {
+        self.historial
+            .as_ref()
+            .map(History::cited_copies)
+            .unwrap_or_default()
+    }
+
     /// The project, without the session.
     pub fn en_proyecto(self) -> Project {
         Arc::unwrap_or_clone(self.proyecto)
@@ -257,12 +273,35 @@ impl Sesion {
         comando: Comando,
         fuentes: &dyn Fuentes,
     ) -> Result<Efecto, RedesError> {
+        self.apply(comando, fuentes, None)
+    }
+
+    /// [`Sesion::aplicar_con`] with the library layers of `roots`, as the app pins an element
+    /// (F25-06): undo then gives back the nodes, the trees and the journal entry.
+    pub fn aplicar_con_bibliotecas(
+        &mut self,
+        comando: Comando,
+        fuentes: &dyn Fuentes,
+        roots: &LibraryRoots,
+    ) -> Result<Efecto, RedesError> {
+        self.apply(comando, fuentes, Some(roots))
+    }
+
+    /// A command that changed nothing (an element the nodes already had, CA-11) leaves no step:
+    /// undo then takes back the edit before it.
+    fn apply(
+        &mut self,
+        comando: Comando,
+        fuentes: &dyn Fuentes,
+        roots: Option<&LibraryRoots>,
+    ) -> Result<Efecto, RedesError> {
         let Some(historial) = self.historial.as_mut() else {
-            return aplicar_con(Arc::make_mut(&mut self.proyecto), comando, fuentes);
+            return apply_in_layers(Arc::make_mut(&mut self.proyecto), comando, fuentes, roots);
         };
         let before = Arc::clone(&self.proyecto);
         let imports = comando.imports();
-        match aplicar_con(Arc::make_mut(&mut self.proyecto), comando, fuentes) {
+        match apply_in_layers(Arc::make_mut(&mut self.proyecto), comando, fuentes, roots) {
+            Ok(efecto) if self.proyecto.revision == before.revision => Ok(efecto),
             Ok(efecto) if imports => {
                 historial.record_whole(before, Arc::clone(&self.proyecto));
                 Ok(efecto)

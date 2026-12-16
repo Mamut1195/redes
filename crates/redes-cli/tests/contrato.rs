@@ -899,7 +899,7 @@ fn las_observaciones_tienen_historial() {
     assert_eq!(j["data"]["cerradas"], serde_json::json!([1]));
 
     let guardado = std::fs::read_to_string(&ruta).unwrap();
-    assert!(guardado.contains("\"redes.project/10\""));
+    assert!(guardado.contains("\"redes.project/11\""));
     let comandos = journal_commands(&ruta);
     for esperado in [
         serde_json::json!({
@@ -1103,7 +1103,7 @@ fn proyecto_diff_reporta_altas_bajas_y_cambios_y_escribe_csv() {
     assert!(esq.contains("proyecto diff") && esq.contains("E_STATE_CRS_DISTINTO"));
 }
 
-/// D10 (F15-01): solo se abre `redes.project/10`; un `/4` da `E_PROJ_SCHEMA` (código 4) con la
+/// D10 (F15-01): solo se abre `redes.project/11`; un `/4` da `E_PROJ_SCHEMA` (código 4) con la
 /// pista de regenerarlo, y un plan que no es `redes.plan/1` da `E_FMT_VERSION` (código 7).
 #[test]
 fn solo_abre_la_version_vigente_del_proyecto_y_del_plan() {
@@ -1115,10 +1115,10 @@ fn solo_abre_la_version_vigente_del_proyecto_y_del_plan() {
         0
     );
     let actual = std::fs::read_to_string(&ruta).unwrap();
-    assert!(actual.contains("\"redes.project/10\""));
+    assert!(actual.contains("\"redes.project/11\""));
     std::fs::write(
         &ruta,
-        actual.replacen("\"redes.project/10\"", "\"redes.project/4\"", 1),
+        actual.replacen("\"redes.project/11\"", "\"redes.project/4\"", 1),
     )
     .unwrap();
     let s = corre(&["-p", r, "proyecto", "info"], &d);
@@ -1129,7 +1129,7 @@ fn solo_abre_la_version_vigente_del_proyecto_y_del_plan() {
     assert_eq!(diag["code"], "E_PROJ_SCHEMA");
     let msg = diag["message"].as_str().unwrap();
     assert!(
-        msg.contains("redes.project/4") && msg.contains("redes.project/10"),
+        msg.contains("redes.project/4") && msg.contains("redes.project/11"),
         "{msg}"
     );
     assert!(
@@ -1205,12 +1205,31 @@ fn los_proyectos_de_demo_abren() {
     );
 }
 
-/// `biblioteca aplicar` with a piece that declares anchors leaves every vertex of the design where
-/// it was (D46 P1, F15-14e): the anchors only change where the pipe is drawn from, and the command
-/// no longer reports `conexiones_ancladas`.
+/// The binary in `dir` with its three library layers under `dir` and without `APPDATA`: no test
+/// reads or writes the user's real profile.
+fn corre_en_capas(args: &[&str], dir: &Path) -> Salida {
+    let out = Command::new(bin())
+        .args(args)
+        .current_dir(dir)
+        .env("REDES_BIBLIOTECA_OFICIAL", dir.join("oficial"))
+        .env("REDES_BIBLIOTECA", dir.join("empresa"))
+        .env("REDES_BIBLIOTECA_USUARIO", dir.join("usuario"))
+        .env_remove("APPDATA")
+        .output()
+        .expect("ejecuta el binario");
+    Salida {
+        codigo: out.status.code().unwrap_or(-1),
+        stdout: String::from_utf8_lossy(&out.stdout).to_string(),
+        stderr: String::from_utf8_lossy(&out.stderr).to_string(),
+    }
+}
+
+/// `biblioteca fijar` with an element whose model declares connections leaves every vertex of the
+/// design where it was (D46 P1, F15-14e, F25-06): the anchors only change where the pipe is drawn
+/// from, and the command reports no `conexiones_ancladas`.
 #[test]
-fn biblioteca_aplicar_no_mueve_los_vertices_del_diseno() {
-    let d = scratch_dir("aplicar-anclas");
+fn biblioteca_fijar_no_mueve_los_vertices_del_diseno() {
+    let d = scratch_dir("fijar-anclas");
     let proyecto = d.join("p.redes");
     let proyecto = proyecto.to_str().unwrap();
     assert_eq!(
@@ -1219,7 +1238,7 @@ fn biblioteca_aplicar_no_mueve_los_vertices_del_diseno() {
     );
     let pozo = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tools/blender/piloto/b386f193f8810ef07b0b4cf409d939d6.glb");
-    let importar = corre(
+    let importar = corre_en_capas(
         &[
             "biblioteca",
             "importar",
@@ -1229,13 +1248,20 @@ fn biblioteca_aplicar_no_mueve_los_vertices_del_diseno() {
             "saneamiento.pozo",
             "--nombre",
             "pozo_piloto",
-            "--carpeta",
-            d.to_str().unwrap(),
+            "--capa",
+            "usuario",
+            "--licencia",
+            "MIT",
+            "--autor",
+            "prueba F25-06",
         ],
         &d,
     );
     assert_eq!(importar.codigo, 0, "{}", importar.stdout);
-    let id = sobre(&importar)["data"]["id"].as_str().unwrap().to_string();
+    let referencia = sobre(&importar)["data"]["referencia"]
+        .as_str()
+        .unwrap()
+        .to_string();
     // Every vertex of every link, to the micrometre: saving again may round the last digit of a
     // UTM coordinate, an anchor moved an end by decimetres.
     let links = |path: &str| -> Vec<[i64; 3]> {
@@ -1250,21 +1276,21 @@ fn biblioteca_aplicar_no_mueve_los_vertices_del_diseno() {
             .collect()
     };
     let designed = links(proyecto);
-    let aplicar = corre(
+    let fijar = corre_en_capas(
         &[
             "-p",
             proyecto,
             "biblioteca",
-            "aplicar",
-            "--modelo",
-            &id,
+            "fijar",
+            "--elemento",
+            &referencia,
             "--familia",
             "saneamiento.pozo",
         ],
         &d,
     );
-    let j = sobre(&aplicar);
-    assert_eq!(aplicar.codigo, 0, "{j}");
+    let j = sobre(&fijar);
+    assert_eq!(fijar.codigo, 0, "{j}");
     assert!(j["data"]["aplicados"].as_u64().unwrap() > 0, "{j}");
     assert!(j["data"].get("conexiones_ancladas").is_none(), "{j}");
     assert_eq!(links(proyecto), designed, "the design's vertices stay");

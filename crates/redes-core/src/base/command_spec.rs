@@ -181,14 +181,26 @@ pub const COMMAND_SPECS: &[CommandSpec] = &[
         )],
     },
     CommandSpec {
-        op: "asignar_modelo",
-        description: "presentación: un modelo de la biblioteca para unos objetos, por código o por familia y subtipo (redes biblioteca aplicar)",
+        op: "asignar_elemento",
+        description: "cambia el elemento de la biblioteca de unos nodos, o su versión, por código o por familia y subtipo, con las capas encendidas; todo o nada; el journal guarda la referencia completa y la huella (redes biblioteca fijar)",
         fields: &[
-            optional("modelo", TEXT),
-            optional("codigos", "lista de códigos"),
-            optional("familia", TEXT),
-            optional("subtipo", TEXT),
-            required("biblioteca", LIBRARY),
+            required(
+                "elemento",
+                "texto: referencia [capa/]familia/nombre@MAYOR.MENOR; en el journal, la completa con la capa que ganó",
+            ),
+            optional(
+                "codigos",
+                "lista de códigos de nodo; en el journal, los canónicos",
+            ),
+            optional(
+                "familia",
+                "texto: familia Redes de los nodos; excluye codigos",
+            ),
+            optional("subtipo", "texto: solo con familia"),
+            optional(
+                "huella",
+                "texto: BLAKE3 del manifiesto del elemento; la escribe el canal en el journal; si la trae la petición y no coincide, se rechaza",
+            ),
         ],
     },
     CommandSpec {

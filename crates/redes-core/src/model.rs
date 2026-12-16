@@ -90,14 +90,9 @@ impl EstadoProyecto {
     }
 }
 
-/// Un número que vino de otra aplicación. Se muestra tal cual, con su unidad y su fuente.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Dato {
-    pub valor: f64,
-    pub unidad: String,
-    /// Aplicación o archivo del que procede (`SWMM`, `Civil 3D`, `EPANET`…).
-    pub fuente: String,
-}
+/// Un número que vino de otra aplicación; vive en `base` porque también lo guarda la ficha de un
+/// elemento fijado (B4).
+pub use crate::base::Dato;
 
 /// De dónde salió el proyecto.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

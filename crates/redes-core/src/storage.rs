@@ -37,8 +37,14 @@ pub trait Storage {
     /// The paths in folder `dir` (`""` and `"."` are the current folder).
     fn entries(&self, dir: &Path) -> io::Result<Vec<PathBuf>>;
 
+    /// The folders in folder `dir` (`""` and `"."` are the current folder).
+    fn folders(&self, dir: &Path) -> io::Result<Vec<PathBuf>>;
+
     /// Removes the file `path`.
     fn remove(&self, path: &Path) -> io::Result<()>;
+
+    /// Removes the folder `dir` with everything in it.
+    fn remove_folder(&self, dir: &Path) -> io::Result<()>;
 
     /// Whether anything is at `path`.
     fn exists(&self, path: &Path) -> bool;
@@ -178,8 +184,23 @@ impl Storage for DiskStorage {
             .collect())
     }
 
+    fn folders(&self, dir: &Path) -> io::Result<Vec<PathBuf>> {
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(current_as_dot(dir))? {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                found.push(entry.path());
+            }
+        }
+        Ok(found)
+    }
+
     fn remove(&self, path: &Path) -> io::Result<()> {
         std::fs::remove_file(path)
+    }
+
+    fn remove_folder(&self, dir: &Path) -> io::Result<()> {
+        std::fs::remove_dir_all(dir)
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -280,11 +301,47 @@ impl Storage for MemoryStorage {
             .collect())
     }
 
+    /// Memory holds files only: a folder is the first part of the paths held below `dir`.
+    fn folders(&self, dir: &Path) -> io::Result<Vec<PathBuf>> {
+        let here = current_as_dot(dir) == Path::new(".");
+        let found: BTreeSet<PathBuf> = self
+            .held()
+            .keys()
+            .filter_map(|p| {
+                let rest = if here {
+                    p.as_path()
+                } else {
+                    p.strip_prefix(dir).ok()?
+                };
+                let mut parts = rest.components();
+                let first = Path::new(parts.next()?.as_os_str());
+                // A file right in `dir` is no folder.
+                parts.next()?;
+                Some(if here {
+                    first.to_path_buf()
+                } else {
+                    dir.join(first)
+                })
+            })
+            .collect();
+        Ok(found.into_iter().collect())
+    }
+
     fn remove(&self, path: &Path) -> io::Result<()> {
         self.held()
             .remove(path)
             .map(|_| ())
             .ok_or_else(|| not_found(path))
+    }
+
+    fn remove_folder(&self, dir: &Path) -> io::Result<()> {
+        let mut held = self.held();
+        let before = held.len();
+        held.retain(|p, _| !p.starts_with(dir));
+        if held.len() == before {
+            return Err(not_found(dir));
+        }
+        Ok(())
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -389,6 +446,51 @@ mod tests {
         assert!(storage.remove(Path::new("nada")).is_err());
         assert!(!storage.exists(Path::new("nada")));
         assert!(storage.lock(Path::new("a/dos.json")).is_ok());
+    }
+
+    #[test]
+    fn memory_storage_lists_and_removes_folders_as_the_disk_does() {
+        let storage = MemoryStorage::new()
+            .with("obra/b/e/aa/x.json", b"x".to_vec())
+            .with("obra/b/e/aa/m/y.glb", b"y".to_vec())
+            .with("obra/b/e/bb/z.json", b"z".to_vec())
+            .with("obra/b/e/suelto.txt", b"s".to_vec())
+            .with("raiz/w.txt", b"w".to_vec());
+        let dir = Path::new("obra/b/e");
+        assert_eq!(
+            storage.folders(dir).unwrap(),
+            vec![dir.join("aa"), dir.join("bb")],
+            "a file right in the folder is no folder"
+        );
+        assert_eq!(
+            storage.folders(Path::new("")).unwrap(),
+            vec![PathBuf::from("obra"), PathBuf::from("raiz")]
+        );
+        storage.remove_folder(&dir.join("aa")).unwrap();
+        assert_eq!(
+            storage.paths(),
+            vec![
+                PathBuf::from("obra/b/e/bb/z.json"),
+                PathBuf::from("obra/b/e/suelto.txt"),
+                PathBuf::from("raiz/w.txt"),
+            ]
+        );
+        let missing = storage.remove_folder(&dir.join("aa")).unwrap_err();
+        assert_eq!(missing.kind(), ErrorKind::NotFound);
+    }
+
+    #[test]
+    fn the_disk_lists_and_removes_folders() {
+        let root = crate::scratch::scratch_dir("storage-folders");
+        let dir = root.join("e");
+        std::fs::create_dir_all(dir.join("aa").join("m")).unwrap();
+        std::fs::write(dir.join("aa").join("m").join("y.glb"), b"y").unwrap();
+        std::fs::write(dir.join("suelto.txt"), b"s").unwrap();
+        assert_eq!(DiskStorage.folders(&dir).unwrap(), vec![dir.join("aa")]);
+        DiskStorage.remove_folder(&dir.join("aa")).unwrap();
+        assert!(DiskStorage.folders(&dir).unwrap().is_empty());
+        assert!(dir.join("suelto.txt").is_file());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

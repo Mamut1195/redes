@@ -107,12 +107,25 @@ fn state_pill(estado: EstadoObjeto) -> El {
 
 /// The library element a node uses (F25-05, docs/28 §8.4, §15 UX): its reference with layer and
 /// version, its licence and the plan's source; «elemento no encontrado» in amber with the
-/// reference asked when it is drawn with its fallback piece.
-fn element_rows(p: &Project, n: &api::Node) -> Vec<El> {
-    let Some(asked) = n.elemento.as_ref() else {
-        return Vec::new();
-    };
+/// reference asked when it is drawn with its fallback piece. Under it, the picker that changes it
+/// (F25-06).
+fn element_rows(s: &State, n: &api::Node) -> Vec<El> {
     let mut rows = vec![el().h(6.0), section("Elemento")];
+    rows.extend(pinned_element_rows(&s.project, n));
+    rows.extend(element_picker::rows(s, n));
+    rows
+}
+
+fn pinned_element_rows(p: &Project, n: &api::Node) -> Vec<El> {
+    let Some(asked) = n.elemento.as_ref() else {
+        return vec![
+            text("sin elemento de la biblioteca")
+                .key("elemento-ninguno")
+                .font(type_::LABEL)
+                .color(pal::muted()),
+        ];
+    };
+    let mut rows = Vec::new();
     let (line, key, color) = match redes_core::api::biblioteca::pinned_element_of(p, n) {
         Some((reference, pinned)) => (
             format!("{reference} · {} · {}", pinned.name, pinned.licence),
@@ -127,12 +140,23 @@ fn element_rows(p: &Project, n: &api::Node) -> Vec<El> {
     };
     rows.push(text(line).key(key).font(type_::LABEL).color(color).wrap());
     rows.push(
-        text(format!("fuente: {}", asked.source))
+        text(element_source_line(&asked.source))
+            .key("elemento-fuente")
             .font(type_::LABEL)
             .color(pal::muted())
             .wrap(),
     );
     rows
+}
+
+/// Where the plan took the element from, or «—» when it does not say (revisar, observación 2).
+pub(crate) fn element_source_line(source: &str) -> String {
+    let source = source.trim();
+    if source.is_empty() {
+        format!("fuente: {}", api::SIN_DATO)
+    } else {
+        format!("fuente: {source}")
+    }
 }
 
 /// Family · network over the code and its state, the subtype under them.
@@ -465,7 +489,7 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
     right = right
         // The breakdown goes first: the catalogue's source lines are long and would push it out
         // of view.
-        .children(element_rows(&s.project, n))
+        .children(element_rows(s, n))
         .children(breakdown_rows(s, &n.code))
         .children(library_rows(s, n.modelo.as_deref()));
     // The only nodes a catalogue row describes: pipe fittings (D22).
@@ -474,7 +498,6 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
         right = right.children(catalogue_rows(&s.project, assigned));
     }
     right = right.children(piece_source_rows(s, n.modelo.as_deref()));
-    right = library_model_choice(s, n, right);
     if !n.datos.is_empty() {
         right = imported_data_rows(&n.datos, right);
         if let Some(weight) = weight_row(n) {
@@ -516,36 +539,6 @@ fn measure_rows(s: &State, n: &api::Node) -> Vec<El> {
 fn elevation(z: Option<f64>) -> String {
     z.map(api::inspector::elevation)
         .unwrap_or_else(|| redes_core::api::SIN_DATO.to_string())
-}
-
-/// The library models of the node's family: chosen here, without the CLI.
-fn library_model_choice(s: &State, n: &api::Node, mut right: El) -> El {
-    let Some((_, bib)) = s.bib.clone() else {
-        return right;
-    };
-    let candidatos: Vec<String> = bib
-        .piezas
-        .iter()
-        .filter(|x| x.familia == n.family)
-        .map(|x| x.id.clone())
-        .collect();
-    if candidatos.is_empty() {
-        return right;
-    }
-    right = right.child(heading("Modelos de la biblioteca"));
-    for id in candidatos {
-        let actual = n.modelo.as_deref() == Some(id.as_str());
-        let elegido = id.clone();
-        let etiqueta = if actual {
-            format!("{id} *")
-        } else {
-            id.clone()
-        };
-        right = right.child(
-            chip(&etiqueta, actual).on_press(move |s: &mut State| s.aplicar_modelo(&elegido)),
-        );
-    }
-    right
 }
 
 fn imported_data_rows(datos: &std::collections::BTreeMap<String, api::Dato>, right: El) -> El {
@@ -727,7 +720,7 @@ fn history_label(c: &Comando) -> &'static str {
         Comando::Observar { .. } => "Observado",
         Comando::CerrarObservacion { .. } => "Observación cerrada",
         Comando::ReabrirObjeto { .. } => "Reabierto",
-        Comando::AsignarModelo { .. } => "Modelo asignado",
+        Comando::AsignarElemento { .. } => "Elemento fijado",
         other => other.op(),
     }
 }
@@ -741,7 +734,7 @@ fn history_rows(p: &Project, code: &str) -> Vec<El> {
         | Comando::Observar { codigo, .. }
         | Comando::CerrarObservacion { codigo, .. }
         | Comando::ReabrirObjeto { codigo } => codigo == code,
-        Comando::AsignarModelo { codigos, .. } => codigos.iter().any(|c| c == code),
+        Comando::AsignarElemento { codigos, .. } => codigos.iter().any(|c| c == code),
         _ => false,
     };
     let entries: Vec<El> = p

@@ -1375,6 +1375,27 @@ Escribir el rescate cuesta lo que guardar el `.redes` (mismo proyecto serializad
 como pedía la spec. Guardar con un rescate al lado lee y analiza el rescate entero para saber qué
 archivos de terreno y ortofoto cita: +66 ms con 50 000 tramos, y solo mientras hay un rescate.
 
+### 4.42 Leer las capas al fijar y avisar `W_ELEMENTO_ALTERADO` (F25-06, D136, 15/12/2026)
+
+Release, portátil de desarrollo (RTX 3060, disco local), capa oficial del repo (36 elementos). Dos
+mediciones del cambio `docs/changes/archive/2026-12-15-fijar-elemento/`:
+
+| Medida | Caso | `meta.duration_ms` |
+|---|---|---:|
+| Primera lectura de las capas (`Library::load`, la que hace el selector «Elemento» de la app la primera vez que se abre): `redes biblioteca lista --capa oficial` | 6 corridas seguidas, capa recorrida | 52–60 |
+| Abrir un proyecto con 30 árboles fijados (`redes -p red.redes proyecto info`) | sin capa (base) | 5 |
+| ídem, con la comprobación de `W_ELEMENTO_ALTERADO` | copia reindexada de la oficial | 7 |
+| ídem | `biblioteca-oficial/` del repo tal cual | 7 (una corrida de 8 dio 9) |
+
+**Lectura.** La primera lectura del selector cuesta lo que recorrer la capa oficial, 52–60 ms por
+corrida (evidencia/05-lectura-capa-oficial.txt; incluye armar el sobre, y el `indice.json` de la
+capa no se usó). El aviso al abrir suma +2 ms por orden con 30 árboles fijados porque lee solo el
+`indice.json` de cada capa y no abre manifiestos; la primera versión, que validaba el índice contra
+las carpetas, costaba 54–61 ms y se descartó (evidencia/07-aviso-alterado.txt, 8 corridas por caso,
+con la pared del proceso). Sin verificar: una capa en carpeta de red y una de 5 000 elementos (el
+índice se analiza entero). Los guiones de medición quedaron en el scratchpad de la sesión (no
+versionados); se rehace con el binario release y las órdenes de la cabecera de cada evidencia.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

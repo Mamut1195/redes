@@ -1,0 +1,21 @@
+ESCENARIO 5 (UX-02)
+=== redes --dry-run -p a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.0 --codigo PZ-201
+exit 2
+ok=False code=E_ARG_INVALID
+message: E_ARG_INVALID: nodo PZ-201: «oficial/valvulas/valvula-bridada@1.0» es de la familia «agua.valvula» y el nodo de «saneamiento.pozo»: un elemento solo se fija en nodos de su familia
+hint: Indique los nodos con --codigo (se repite) o con --familia [--subtipo], no los dos; `redes objeto lista --familia <familia>` dice qué nodos hay. Nada se escribió.
+=== redes --dry-run -p a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.0 --codigo CL-302
+exit 2
+ok=False code=E_ARG_INVALID
+message: E_ARG_INVALID: «oficial/valvulas/valvula-bridada@1.0»: CL-302 es un tramo; un elemento se fija en nodos
+hint: Indique los nodos con --codigo (se repite) o con --familia [--subtipo], no los dos; `redes objeto lista --familia <familia>` dice qué nodos hay. Nada se escribió.
+=== redes --dry-run -p a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.0 --codigo TB-101
+exit 2
+ok=False code=E_ARG_INVALID
+message: E_ARG_INVALID: «oficial/valvulas/valvula-bridada@1.0»: TB-101 es un tramo; un elemento se fija en nodos
+hint: Indique los nodos con --codigo (se repite) o con --familia [--subtipo], no los dos; `redes objeto lista --familia <familia>` dice qué nodos hay. Nada se escribió.
+=== mismo con --familia saneamiento.pozo
+exit 2
+code=E_ARG_INVALID
+message: E_ARG_INVALID: nodo PZ-201: «oficial/valvulas/valvula-bridada@1.0» es de la familia «agua.valvula» y el nodo de «saneamiento.pozo»: un elemento solo se fija en nodos de su familia
+hint: Indique los nodos con --codigo (se repite) o con --familia [--subtipo], no los dos; `redes objeto lista --familia <familia>` dice qué nodos hay. Nada se escribió.

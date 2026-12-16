@@ -1,0 +1,569 @@
+===== fijar-familia-del-nodo =====
+
+== Mutacion: fijar-familia-del-nodo - fijar un elemento en un nodo de otra familia (F25-06)
+   Detectada por library_pin::tests::ca07_
+
+Todas las mutaciones fueron detectadas.
+----- fijar-familia-del-nodo EXIT=0 (124s)
+===== fijar-familia-con-capas =====
+
+== Mutacion: fijar-familia-con-capas - no comprobar la familia del elemento que dan las capas (F25-06)
+   Detectada por library_pin::tests::ca07_
+
+Todas las mutaciones fueron detectadas.
+----- fijar-familia-con-capas EXIT=0 (55s)
+===== fijar-familia-sin-capas =====
+
+== Mutacion: fijar-familia-sin-capas - no comprobar sin capas la familia del elemento ya fijado (F25-06)
+   Detectada por library_pin::tests::ca07_an_element_of_another_family_names_both_families
+
+Todas las mutaciones fueron detectadas.
+----- fijar-familia-sin-capas EXIT=0 (53s)
+===== fijar-parametros-de-cada-nodo =====
+
+== Mutacion: fijar-parametros-de-cada-nodo - comprobar solo los parametros del primer nodo (F25-06)
+   Detectada por library_pin::tests::three_nodes_with_their_own_parameters
+
+Todas las mutaciones fueron detectadas.
+----- fijar-parametros-de-cada-nodo EXIT=0 (69s)
+===== fijar-sin-capas-lo-no-fijado =====
+
+== Mutacion: fijar-sin-capas-lo-no-fijado - aceptar sin capas una referencia que el proyecto no fijo (F25-06)
+   Detectada por library_pin::tests::without_layers_only_a_reference_the_project_pinned
+
+Todas las mutaciones fueron detectadas.
+----- fijar-sin-capas-lo-no-fijado EXIT=0 (57s)
+===== fijar-nodo-del-parametro =====
+
+== Mutacion: fijar-nodo-del-parametro - nombrar otro nodo que el del parametro fuera de rango (F25-06)
+   Detectada por library_pin::tests::three_nodes_with_their_own_parameters
+
+Todas las mutaciones fueron detectadas.
+----- fijar-nodo-del-parametro EXIT=0 (55s)
+===== fijar-sin-raiz-de-capa =====
+
+== Mutacion: fijar-sin-raiz-de-capa - dejar la raiz de la capa en el mensaje de un rechazo (F25-06)
+   Detectada por library_pin::tests::ca07_each_refusal
+
+Todas las mutaciones fueron detectadas.
+----- fijar-sin-raiz-de-capa EXIT=0 (50s)
+===== alterado-solo-la-raiz =====
+
+== Mutacion: alterado-solo-la-raiz - comparar solo el elemento raiz del arbol fijado (F25-06, CA-10)
+   Detectada por library_pin::tests::altered::ca10_an_element_below_the_root
+
+Todas las mutaciones fueron detectadas.
+----- alterado-solo-la-raiz EXIT=0 (53s)
+===== alterado-sin-la-referencia =====
+
+== Mutacion: alterado-sin-la-referencia - avisar cuando la capa ya no tiene la referencia fijada (F25-06)
+   Detectada por library_pin::tests::altered::fia_a_reference_the_layer_no_longer_indexes
+
+Todas las mutaciones fueron detectadas.
+----- alterado-sin-la-referencia EXIT=0 (62s)
+===== alterado-sin-capas =====
+
+== Mutacion: alterado-sin-capas - comprobar sin capas, en una carpeta que nadie encendio (F25-06)
+   Detectada por library_pin::tests::altered::without_layers_or_without_pinned_trees
+
+Todas las mutaciones fueron detectadas.
+----- alterado-sin-capas EXIT=0 (56s)
+===== alterado-siempre =====
+
+== Mutacion: alterado-siempre - avisar aunque el indice anote la misma huella (F25-06, CA-03)
+   Detectada por library_pin::tests::altered::the_same_fingerprints
+
+Todas las mutaciones fueron detectadas.
+----- alterado-siempre EXIT=0 (50s)
+===== alterado-con-la-capa-apagada =====
+
+== Mutacion: alterado-con-la-capa-apagada - comprobar la capa oficial que la orden apaga con --sin-oficial (F25-06)
+   Detectada por fia_an_unreadable_index
+
+Todas las mutaciones fueron detectadas.
+----- alterado-con-la-capa-apagada EXIT=0 (50s)
+===== alterado-fuera-del-sobre =====
+
+== Mutacion: alterado-fuera-del-sobre - dejar W_ELEMENTO_ALTERADO fuera de los diagnosticos del sobre (F25-06, CA-10)
+   Detectada por ca10_an_altered_and_reindexed
+
+Todas las mutaciones fueron detectadas.
+----- alterado-fuera-del-sobre EXIT=0 (5s)
+===== alterado-indice-desactualizado =====
+
+== Mutacion: alterado-indice-desactualizado - creer la huella que el indice anota para una carpeta que ya no esta y dar un aviso falso (F25-06)
+   Detectada por library_pin::tests::altered::fia_an_index_that_names_a_folder_no_longer
+
+Todas las mutaciones fueron detectadas.
+----- alterado-indice-desactualizado EXIT=0 (48s)
+===== asignar-elemento-sin-rechazo-por-huella =====
+
+== Mutacion: asignar-elemento-sin-rechazo-por-huella - aplicar un lote cuya huella no es la de la version publicada (F25-06)
+   Detectada por library_pin::tests::assign_element::ca05_
+
+Todas las mutaciones fueron detectadas.
+----- asignar-elemento-sin-rechazo-por-huella EXIT=0 (52s)
+===== asignar-elemento-commit-sin-cambios =====
+
+== Mutacion: asignar-elemento-commit-sin-cambios - escribir en el journal y subir la revision aunque ningun nodo cambie (F25-06)
+   Detectada por library_pin::tests::assign_element::ca11_
+
+Todas las mutaciones fueron detectadas.
+----- asignar-elemento-commit-sin-cambios EXIT=0 (54s)
+===== asignar-elemento-arboles-huerfanos =====
+
+== Mutacion: asignar-elemento-arboles-huerfanos - dejar en el proyecto el arbol que ya no usa ningun nodo (F25-06)
+   Detectada por library_pin::tests::assign_element::ca12_
+
+Todas las mutaciones fueron detectadas.
+----- asignar-elemento-arboles-huerfanos EXIT=0 (55s)
+===== asignar-elemento-journal-con-lo-pedido =====
+
+== Mutacion: asignar-elemento-journal-con-lo-pedido - escribir en el journal la referencia pedida en vez de la completa (F25-06)
+   Detectada por library_pin::tests::assign_element::the_journal_keeps_the_full_reference
+
+Todas las mutaciones fueron detectadas.
+----- asignar-elemento-journal-con-lo-pedido EXIT=0 (45s)
+===== asignar-elemento-journal-sin-huella =====
+
+== Mutacion: asignar-elemento-journal-sin-huella - no escribir la huella en el journal (F25-06)
+   Detectada por library_pin::tests::assign_element::ca01_
+
+Todas las mutaciones fueron detectadas.
+----- asignar-elemento-journal-sin-huella EXIT=0 (43s)
+===== asignar-elemento-cambia-los-que-ya-estan =====
+
+== Mutacion: asignar-elemento-cambia-los-que-ya-estan - contar como cambiado un nodo que ya tenia la referencia (F25-06)
+   Detectada por library_pin::tests::assign_element::ca11_
+
+Todas las mutaciones fueron detectadas.
+----- asignar-elemento-cambia-los-que-ya-estan EXIT=0 (55s)
+===== asignar-elemento-familia-sin-nodos =====
+
+== Mutacion: asignar-elemento-familia-sin-nodos - aceptar una familia sin nodos (F25-06)
+   Detectada por library_pin::tests::assign_element::ca07_ca08_
+
+Todas las mutaciones fueron detectadas.
+----- asignar-elemento-familia-sin-nodos EXIT=0 (62s)
+===== asignar-elemento-codigos-repetidos =====
+
+== Mutacion: asignar-elemento-codigos-repetidos - journalear dos veces un codigo pedido dos veces (F25-06)
+   Detectada por library_pin::tests::assign_element::the_journal_keeps_the_full_reference
+
+Todas las mutaciones fueron detectadas.
+----- asignar-elemento-codigos-repetidos EXIT=0 (53s)
+===== asignar-elemento-capas-apagadas =====
+
+== Mutacion: asignar-elemento-capas-apagadas - tratar las capas todas apagadas como una biblioteca vacia (F25-06)
+   Detectada por library_pin::tests::assign_element::without_layers_
+
+Todas las mutaciones fueron detectadas.
+----- asignar-elemento-capas-apagadas EXIT=0 (55s)
+===== deshacer-arboles-antes =====
+
+== Mutacion: deshacer-arboles-antes - deshacer un paso no devuelve los arboles fijados que quito ni quita los que puso (F25-06, CA-02)
+   Detectada por library_pin::tests::assign_element::undo_and_save::ca02_
+
+Todas las mutaciones fueron detectadas.
+----- deshacer-arboles-antes EXIT=0 (58s)
+===== deshacer-arboles-todos =====
+
+== Mutacion: deshacer-arboles-todos - guardar en el paso de deshacer los arboles que no cambiaron (F25-06, DAT)
+   Detectada por library_pin::tests::assign_element::undo_and_save::dat_
+
+Todas las mutaciones fueron detectadas.
+----- deshacer-arboles-todos EXIT=0 (61s)
+===== deshacer-arboles-sin-memoria =====
+
+== Mutacion: deshacer-arboles-sin-memoria - no contar los arboles en la memoria estimada del paso (F25-06, DAT)
+   Detectada por library_pin::tests::assign_element::undo_and_save::dat_
+
+Todas las mutaciones fueron detectadas.
+----- deshacer-arboles-sin-memoria EXIT=0 (77s)
+===== deshacer-paso-sin-cambios =====
+
+== Mutacion: deshacer-paso-sin-cambios - dejar un paso de deshacer vacio tras un comando que no cambio nada (F25-06, CA-11)
+   Detectada por library_pin::tests::assign_element::undo_and_save::ca11_
+
+Todas las mutaciones fueron detectadas.
+----- deshacer-paso-sin-cambios EXIT=0 (87s)
+===== copias-borra-lo-del-rescate =====
+
+== Mutacion: copias-borra-lo-del-rescate - borrar la copia que cita el rescate u otro proyecto de la carpeta (F25-06, CA-12, D148)
+   Detectada por library_pin::tests::assign_element::undo_and_save::ca12_a_copy_
+
+Todas las mutaciones fueron detectadas.
+----- copias-borra-lo-del-rescate EXIT=0 (60s)
+===== copias-con-rescate-ilegible =====
+
+== Mutacion: copias-con-rescate-ilegible - borrar copias aunque el rescate u otro proyecto de la carpeta no se pueda leer (F25-06, CA-12, D148)
+   Detectada por library_pin::tests::assign_element::undo_and_save::ca12_a_copy_
+
+Todas las mutaciones fueron detectadas.
+----- copias-con-rescate-ilegible EXIT=0 (59s)
+===== copias-antes-del-redes =====
+
+== Mutacion: copias-antes-del-redes - borrar las copias antes de escribir el .redes (F25-06, FIA)
+   Detectada por library_pin::tests::assign_element::undo_and_save::fia_a_save_that_cannot_write
+
+Todas las mutaciones fueron detectadas.
+----- copias-antes-del-redes EXIT=0 (56s)
+===== copias-error-tragado =====
+
+== Mutacion: copias-error-tragado - tragarse el error de una copia que no se pudo borrar (F25-06, FIA, error-tragado)
+   Detectada por library_pin::tests::assign_element::undo_and_save::fia_a_copy_that_cannot_be_removed
+
+Todas las mutaciones fueron detectadas.
+----- copias-error-tragado EXIT=0 (78s)
+===== copias-sin-filtrar-nombre =====
+
+== Mutacion: copias-sin-filtrar-nombre - borrar en biblioteca/elementos una carpeta que no es una copia (F25-06, CA-12)
+   Detectada por library_pin::tests::assign_element::undo_and_save::ca12_a_save_takes_out
+
+Todas las mutaciones fueron detectadas.
+----- copias-sin-filtrar-nombre EXIT=0 (69s)
+===== copias-sin-historial =====
+
+== Mutacion: copias-sin-historial - guardar borra la copia que cita el historial de deshacer: Ctrl Z deja el .redes sin ella (F25-06, DAT-01)
+   Detectada por library_pin::tests::assign_element::undo_and_save::dat01_
+
+Todas las mutaciones fueron detectadas.
+----- copias-sin-historial EXIT=0 (72s)
+===== copias-historial-sin-rehacer =====
+
+== Mutacion: copias-historial-sin-rehacer - el historial no cita las copias de los pasos por rehacer: Ctrl Y deja el .redes sin ellas (F25-06, DAT-01)
+   Detectada por library_pin::tests::assign_element::undo_and_save::dat01_
+
+Todas las mutaciones fueron detectadas.
+----- copias-historial-sin-rehacer EXIT=0 (77s)
+===== copias-historial-solo-despues =====
+
+== Mutacion: copias-historial-solo-despues - el historial no cita los arboles que un paso quito: Ctrl Z los devuelve sin copia (F25-06, DAT-01)
+   Detectada por library_pin::tests::assign_element::undo_and_save::dat01_
+
+Todas las mutaciones fueron detectadas.
+----- copias-historial-solo-despues EXIT=0 (79s)
+===== app-guardar-sin-historial =====
+
+== Mutacion: app-guardar-sin-historial - la app guarda sin las copias que cita su historial de deshacer (F25-06, DAT-01, CA-02)
+   Detectada por dat_01_saving_between_choosing_and_undoing
+
+Todas las mutaciones fueron detectadas.
+----- app-guardar-sin-historial EXIT=0 (91s)
+===== app-escritor-sin-historial =====
+
+== Mutacion: app-escritor-sin-historial - el guardado en segundo plano pierde las copias del historial que le pidio la ventana (F25-06, DAT-01, CA-02)
+   Detectada por ca_02_with_a_save_between_choosing_and_undoing
+
+Todas las mutaciones fueron detectadas.
+----- app-escritor-sin-historial EXIT=0 (19s)
+===== almacen-memoria-carpetas =====
+
+== Mutacion: almacen-memoria-carpetas - contar como carpeta un archivo suelto en la memoria (F25-06)
+   Detectada por storage::tests::memory_storage_lists_and_removes_folders
+
+Todas las mutaciones fueron detectadas.
+----- almacen-memoria-carpetas EXIT=0 (73s)
+===== hornear-pista-biblioteca-fuera =====
+
+== Mutacion: hornear-pista-biblioteca-fuera - dar la pista de la receta cuando la biblioteca de hornear sale de la carpeta del proyecto (auditoria UX-11)
+   Detectada por a_library_outside_the_project_says_it_must_be_inside
+
+Todas las mutaciones fueron detectadas.
+----- hornear-pista-biblioteca-fuera EXIT=0 (15s)
+===== fijar-sin-oficial-ignorado =====
+
+== Mutacion: fijar-sin-oficial-ignorado - armar las capas con la oficial aunque se pida --sin-oficial (F25-06, D142)
+   Detectada por without_official_the_official_layer_takes_no_part_in_fijar
+
+Todas las mutaciones fueron detectadas.
+----- fijar-sin-oficial-ignorado EXIT=0 (11s)
+===== fijar-cli-sin-oficial-perdido =====
+
+== Mutacion: fijar-cli-sin-oficial-perdido - biblioteca fijar ignora --sin-oficial al armar las capas (F25-06, D142)
+   Detectada por without_official_the_official_layer_takes_no_part_in_fijar
+
+Todas las mutaciones fueron detectadas.
+----- fijar-cli-sin-oficial-perdido EXIT=0 (11s)
+===== fijar-dry-run-guarda =====
+
+== Mutacion: fijar-dry-run-guarda - biblioteca fijar --dry-run dice que guardó (F25-06, CA-14)
+   Detectada por ca14_dry_run_gives_the_same_envelope_unsaved
+
+Todas las mutaciones fueron detectadas.
+----- fijar-dry-run-guarda EXIT=0 (4s)
+===== fijar-rechazo-ok =====
+
+== Mutacion: fijar-rechazo-ok - un rechazo de biblioteca fijar sale con ok:true y salida 0 (F25-06, CA-07)
+   Detectada por ca07_a_reference_or_an_element_that_cannot_be_pinned
+
+Todas las mutaciones fueron detectadas.
+----- fijar-rechazo-ok EXIT=0 (4s)
+===== fijar-sin-pista-versiones =====
+
+== Mutacion: fijar-sin-pista-versiones - el rechazo de una referencia no da la pista de biblioteca lista --versiones (F25-06, UX)
+   Detectada por ux_a_reference_not_in_the_layers_names_it_and_the_node
+
+Todas las mutaciones fueron detectadas.
+----- fijar-sin-pista-versiones EXIT=0 (4s)
+===== fijar-rechazo-sin-nodos =====
+
+== Mutacion: fijar-rechazo-sin-nodos - el rechazo de un elemento no nombra los nodos para los que se pidió (F25-06, UX)
+   Detectada por library_pin::tests::a_refusal_of_the_element_names_the_nodes
+
+Todas las mutaciones fueron detectadas.
+----- fijar-rechazo-sin-nodos EXIT=0 (81s)
+===== fijar-rechazo-todos-los-nodos =====
+
+== Mutacion: fijar-rechazo-todos-los-nodos - el rechazo nombra todos los nodos de una familia, sin tope (F25-06, UX)
+   Detectada por library_pin::tests::a_refusal_of_the_element_names_the_nodes
+
+Todas las mutaciones fueron detectadas.
+----- fijar-rechazo-todos-los-nodos EXIT=0 (57s)
+===== selector-elemento-otra-familia =====
+
+== Mutacion: selector-elemento-otra-familia - el selector Elemento lista elementos de otra familia (F25-06)
+   Detectada por element_picker::tests::ca_16_with_layers
+
+Todas las mutaciones fueron detectadas.
+----- selector-elemento-otra-familia EXIT=0 (32s)
+===== selector-elemento-sin-capas-al-canal =====
+
+== Mutacion: selector-elemento-sin-capas-al-canal - elegir en el selector Elemento no pasa las capas al canal (F25-06)
+   Detectada por cli_equals_app::ca_02_
+
+Todas las mutaciones fueron detectadas.
+----- selector-elemento-sin-capas-al-canal EXIT=0 (22s)
+===== selector-elemento-actual =====
+
+== Mutacion: selector-elemento-actual - el selector Elemento marca como actual una version que no es la fijada (F25-06)
+   Detectada por element_picker::tests::ca_16_with_layers
+
+Todas las mutaciones fueron detectadas.
+----- selector-elemento-actual EXIT=0 (19s)
+===== selector-elemento-rechazo-mudo =====
+
+== Mutacion: selector-elemento-rechazo-mudo - un rechazo del selector Elemento no dice en la barra de estado por que (F25-06)
+   Detectada por element_picker::tests::ca_16_a_refused_choice
+
+Todas las mutaciones fueron detectadas.
+----- selector-elemento-rechazo-mudo EXIT=0 (27s)
+===== selector-elemento-rechazo-fuera-de-la-lista =====
+
+== Mutacion: selector-elemento-rechazo-fuera-de-la-lista - el selector Elemento no guarda el motivo entero de un rechazo bajo la lista (F25-06)
+   Detectada por element_picker::tests::ca_16_a_refused_choice
+
+Todas las mutaciones fueron detectadas.
+----- selector-elemento-rechazo-fuera-de-la-lista EXIT=0 (12s)
+===== selector-elemento-sin-familia =====
+
+== Mutacion: selector-elemento-sin-familia - el selector Elemento sin elementos de la familia queda como lista vacia muda (F25-06)
+   Detectada por element_picker::tests::ca_16_no_element_of_the_family
+
+Todas las mutaciones fueron detectadas.
+----- selector-elemento-sin-familia EXIT=0 (20s)
+===== selector-elemento-capas-vacias =====
+
+== Mutacion: selector-elemento-capas-vacias - el selector Elemento con capas vacias no dice que no hay bibliotecas encendidas (F25-06)
+   Detectada por element_picker::tests::ca_16_layers_whose_folders_hold_nothing
+
+Todas las mutaciones fueron detectadas.
+----- selector-elemento-capas-vacias EXIT=0 (22s)
+===== selector-elemento-lee-sin-cache =====
+
+== Mutacion: selector-elemento-lee-sin-cache - el selector Elemento vuelve a leer las capas cada vez que se abre (F25-06, D-1 a)
+   Detectada por element_picker::tests::ca_16_d1a
+
+Todas las mutaciones fueron detectadas.
+----- selector-elemento-lee-sin-cache EXIT=0 (21s)
+===== selector-elemento-deshacer-sin-dibujo =====
+
+== Mutacion: selector-elemento-deshacer-sin-dibujo - deshacer un elemento fijado sigue dibujando el anterior (F25-06)
+   Detectada por element_picker::tests::the_view_draws_the_element
+
+Todas las mutaciones fueron detectadas.
+----- selector-elemento-deshacer-sin-dibujo EXIT=0 (28s)
+===== selector-elemento-guardar-sin-dibujo =====
+
+== Mutacion: selector-elemento-guardar-sin-dibujo - tras guardar, el elemento recien fijado no se dibuja desde su copia (F25-06)
+   Detectada por element_picker::tests::the_view_draws_the_element
+
+Todas las mutaciones fueron detectadas.
+----- selector-elemento-guardar-sin-dibujo EXIT=0 (34s)
+===== pieza-fijada-no-cuenta =====
+
+== Mutacion: pieza-fijada-no-cuenta - no contar el despiece del elemento fijado en un nodo (F25-06, CA-18)
+   Detectada por a_piece_modelled_with_the_skill_enters_with_its_breakdown_and_adds_up
+
+Todas las mutaciones fueron detectadas.
+----- pieza-fijada-no-cuenta EXIT=0 (12s)
+===== pieza-fijada-sin-densidad =====
+
+== Mutacion: pieza-fijada-sin-densidad - perder la densidad declarada de una fila del elemento fijado y no pesar su linea (F25-06, D51)
+   Detectada por a_declared_density_weighs_its_line_of_the_bill
+
+Todas las mutaciones fueron detectadas.
+----- pieza-fijada-sin-densidad EXIT=0 (24s)
+===== pieza-fijada-cuenta-despiece-invalido =====
+
+== Mutacion: pieza-fijada-cuenta-despiece-invalido - contar el despiece de un elemento que no pasa validar (F25-06, CA-18)
+   Detectada por a_breakdown_without_source_is_invalid
+
+Todas las mutaciones fueron detectadas.
+----- pieza-fijada-cuenta-despiece-invalido EXIT=0 (27s)
+===== pieza-fijada-motivo-con-ruta =====
+
+== Mutacion: pieza-fijada-motivo-con-ruta - guardar en el proyecto la ruta de la capa en el motivo de un despiece que no cuenta (F25-06, SEG)
+   Detectada por a_piece_with_an_undeclared_component_is_not_counted
+
+Todas las mutaciones fueron detectadas.
+----- pieza-fijada-motivo-con-ruta EXIT=0 (19s)
+===== pieza-capa-en-milimetros =====
+
+== Mutacion: pieza-capa-en-milimetros - copiar a la capa un despiece que no esta en metros y contarlo (F25-06)
+   Detectada por a_breakdown_warning_keeps_ok_true_and_exit_zero
+
+Todas las mutaciones fueron detectadas.
+----- pieza-capa-en-milimetros EXIT=0 (12s)
+===== aplicar-retirada-responde-ok =====
+
+== Mutacion: aplicar-retirada-responde-ok - responder ok a la orden retirada biblioteca aplicar (F25-06, CA-18)
+   Detectada por ca18_biblioteca_aplicar_fails_pointing_to_fijar_and_writes_nothing
+
+Todas las mutaciones fueron detectadas.
+----- aplicar-retirada-responde-ok EXIT=0 (8s)
+===== esquema-publica-ordenes-ocultas =====
+
+== Mutacion: esquema-publica-ordenes-ocultas - publicar en redes esquema la orden retirada biblioteca aplicar (F25-06, CA-15)
+   Detectada por ca15_the_schema_has_seventeen_ops_with_asignar_elemento_and_no_biblioteca_aplicar
+
+Todas las mutaciones fueron detectadas.
+----- esquema-publica-ordenes-ocultas EXIT=0 (6s)
+===== proyecto-abre-la-version-anterior =====
+
+== Mutacion: proyecto-abre-la-version-anterior - abrir un .redes de la version anterior del esquema (F25-06, CA-19, D10)
+   Detectada por ca19_a_project_of_the_version_before_is_refused_with_both_versions_and_the_hint
+
+Todas las mutaciones fueron detectadas.
+----- proyecto-abre-la-version-anterior EXIT=0 (13s)
+===== pieza-propia-despiece-perdido =====
+
+== Mutacion: pieza-propia-despiece-perdido - no guardar en el manifiesto el despiece valido de una pieza propia (F20-15)
+   Detectada por without_a_layer_the_piece_enters_the_project_library_with_its_breakdown
+
+Todas las mutaciones fueron detectadas.
+----- pieza-propia-despiece-perdido EXIT=0 (14s)
+===== deshacer-modelo-sin-biblioteca =====
+
+== Mutacion: deshacer-modelo-sin-biblioteca - deshacer un horneado sin devolver la biblioteca que el proyecto nombraba (F15-14e)
+   Detectada por baking_in_a_session_is_undone_exactly
+
+Todas las mutaciones fueron detectadas.
+----- deshacer-modelo-sin-biblioteca EXIT=0 (111s)
+===== app-modelo-fuera-de-la-sesion =====
+
+== Mutacion: app-modelo-fuera-de-la-sesion - aplicar en la sesion un comando que lee archivos sin que la vista lo vea (F15-14e)
+   Detectada por ca08_an_orthophoto_left_in_memory_goes_with_the_rescue
+
+Todas las mutaciones fueron detectadas.
+----- app-modelo-fuera-de-la-sesion EXIT=0 (26s)
+===== canal-biblioteca-fuera =====
+
+== Mutacion: canal-biblioteca-fuera - hornear en una biblioteca fuera de la carpeta del proyecto y registrarla (auditoria SEG-02)
+   Detectada por baking_into_a_library_outside_the_folder_is_refused
+
+Todas las mutaciones fueron detectadas.
+----- canal-biblioteca-fuera EXIT=0 (13s)
+===== hornear-carpeta-absoluta-dentro =====
+
+== Mutacion: hornear-carpeta-absoluta-dentro - rechazar hornear -p relativo con --carpeta absoluta dentro del proyecto (auditoria UX-11)
+   Detectada por an_absolute_library_folder_inside_the_project_is_recorded_relative
+
+Todas las mutaciones fueron detectadas.
+----- hornear-carpeta-absoluta-dentro EXIT=0 (11s)
+===== cli-sin-cerrojo-hornea-y-poda =====
+
+== Mutacion: cli-sin-cerrojo-hornea-y-poda - biblioteca hornear sin el cerrojo del .redes: escribe el manifiesto y poda sin retenerlo (C4-R3, DAT-05, D147)
+   Detectada por a_command_that_writes_files_does_not_run_without_the_lock
+
+Todas las mutaciones fueron detectadas.
+----- cli-sin-cerrojo-hornea-y-poda EXIT=0 (6s)
+===== app-base-fija =====
+
+== Mutacion: app-base-fija - pasar al escritor otra revision base que la de la ventana (C4, CA-05)
+   Detectada por ca05_a_good_save_moves_the_base_and_a_refused_one_does_not
+
+Todas las mutaciones fueron detectadas.
+----- app-base-fija EXIT=0 (25s)
+===== RESUMEN =====
+fijar-familia-del-nodo EXIT=0
+fijar-familia-con-capas EXIT=0
+fijar-familia-sin-capas EXIT=0
+fijar-parametros-de-cada-nodo EXIT=0
+fijar-sin-capas-lo-no-fijado EXIT=0
+fijar-nodo-del-parametro EXIT=0
+fijar-sin-raiz-de-capa EXIT=0
+alterado-solo-la-raiz EXIT=0
+alterado-sin-la-referencia EXIT=0
+alterado-sin-capas EXIT=0
+alterado-siempre EXIT=0
+alterado-con-la-capa-apagada EXIT=0
+alterado-fuera-del-sobre EXIT=0
+alterado-indice-desactualizado EXIT=0
+asignar-elemento-sin-rechazo-por-huella EXIT=0
+asignar-elemento-commit-sin-cambios EXIT=0
+asignar-elemento-arboles-huerfanos EXIT=0
+asignar-elemento-journal-con-lo-pedido EXIT=0
+asignar-elemento-journal-sin-huella EXIT=0
+asignar-elemento-cambia-los-que-ya-estan EXIT=0
+asignar-elemento-familia-sin-nodos EXIT=0
+asignar-elemento-codigos-repetidos EXIT=0
+asignar-elemento-capas-apagadas EXIT=0
+deshacer-arboles-antes EXIT=0
+deshacer-arboles-todos EXIT=0
+deshacer-arboles-sin-memoria EXIT=0
+deshacer-paso-sin-cambios EXIT=0
+copias-borra-lo-del-rescate EXIT=0
+copias-con-rescate-ilegible EXIT=0
+copias-antes-del-redes EXIT=0
+copias-error-tragado EXIT=0
+copias-sin-filtrar-nombre EXIT=0
+copias-sin-historial EXIT=0
+copias-historial-sin-rehacer EXIT=0
+copias-historial-solo-despues EXIT=0
+app-guardar-sin-historial EXIT=0
+app-escritor-sin-historial EXIT=0
+almacen-memoria-carpetas EXIT=0
+hornear-pista-biblioteca-fuera EXIT=0
+fijar-sin-oficial-ignorado EXIT=0
+fijar-cli-sin-oficial-perdido EXIT=0
+fijar-dry-run-guarda EXIT=0
+fijar-rechazo-ok EXIT=0
+fijar-sin-pista-versiones EXIT=0
+fijar-rechazo-sin-nodos EXIT=0
+fijar-rechazo-todos-los-nodos EXIT=0
+selector-elemento-otra-familia EXIT=0
+selector-elemento-sin-capas-al-canal EXIT=0
+selector-elemento-actual EXIT=0
+selector-elemento-rechazo-mudo EXIT=0
+selector-elemento-rechazo-fuera-de-la-lista EXIT=0
+selector-elemento-sin-familia EXIT=0
+selector-elemento-capas-vacias EXIT=0
+selector-elemento-lee-sin-cache EXIT=0
+selector-elemento-deshacer-sin-dibujo EXIT=0
+selector-elemento-guardar-sin-dibujo EXIT=0
+pieza-fijada-no-cuenta EXIT=0
+pieza-fijada-sin-densidad EXIT=0
+pieza-fijada-cuenta-despiece-invalido EXIT=0
+pieza-fijada-motivo-con-ruta EXIT=0
+pieza-capa-en-milimetros EXIT=0
+aplicar-retirada-responde-ok EXIT=0
+esquema-publica-ordenes-ocultas EXIT=0
+proyecto-abre-la-version-anterior EXIT=0
+pieza-propia-despiece-perdido EXIT=0
+deshacer-modelo-sin-biblioteca EXIT=0
+app-modelo-fuera-de-la-sesion EXIT=0
+canal-biblioteca-fuera EXIT=0
+hornear-carpeta-absoluta-dentro EXIT=0
+cli-sin-cerrojo-hornea-y-poda EXIT=0
+app-base-fija EXIT=0

@@ -1,0 +1,33 @@
+la sección 'Tests existentes que cambian' de docs/changes/2026-12-15-fijar-elemento/spec.md cambió después de aprobarse: un cambio a esa lista vuelve a la puerta 1
+test desaparecido sin estar en la spec: redes-app/bin:redes-app::cli_equals_app::assigning_a_model_and_undoing_gives_the_project_back_exactly
+test desaparecido sin estar en la spec: redes-app/bin:redes-app::cli_equals_app::the_cli_and_the_app_leave_the_same_project_for_the_same_piece
+test desaparecido sin estar en la spec: redes-cli/test:contrato::biblioteca_aplicar_no_mueve_los_vertices_del_diseno
+test desaparecido sin estar en la spec: redes-cli/test:pieza_propia::a_library_outside_the_project_says_it_must_be_inside
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::biblioteca::tests_aplicar::a_model_writes_no_datum_its_glb_does_not_carry
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::biblioteca::tests_aplicar::aplicar_a_un_objeto_es_lo_que_usa_el_inspector
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_link_code_is_told_apart_from_a_code_that_names_nothing
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_model_by_code_writes_its_data_journals_the_canonical_code_and_moves_no_vertex
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_model_by_family_keeps_what_another_source_wrote
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_refused_assignment_leaves_the_project_as_it_was
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::assigning_a_model_in_a_session_is_undone_exactly
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::the_library_a_project_names_is_read_from_the_project_folder
+test desaparecido sin estar en la spec: redes-core/test:propiedades_proyecto::assigning_a_model_from_a_library_outside_the_folder_is_refused
+test desaparecido sin estar en la spec: redes-core/test:undo::a_model_keeps_the_link_ends_and_undoing_it_gives_the_project_back
+REGRESIÓN: 15 problema(s). Arréglalo o lístalo con motivo en la spec, sección 'Tests existentes que cambian'.
+EXIT=1
+
+--- Nota de la compuerta (hechos, sin juicio) ---
+Listas: main 1767 tests (worktree de main 407d6992), rama 1839 (b58b4608); ambas con scripts/demo.ps1 -ListarTests.
+Por qué sale todo: permitido() compara rutas de la spec (`crates/.../x.rs`) con ids de cargo
+(`paquete/tipo:objetivo::test`); ninguna ruta puede casar con un id, así que todo test desaparecido sale.
+Cotejo a mano (archivo en main por git grep "fn <test>" main):
+ 1 cli_equals_app::assigning_a_model_and_undoing_gives_the_project_back_exactly -> crates/redes-app/src/cli_equals_app.rs (en la lista, puerta 1)
+ 2 cli_equals_app::the_cli_and_the_app_leave_the_same_project_for_the_same_piece -> idem
+ 3 contrato::biblioteca_aplicar_no_mueve_los_vertices_del_diseno -> crates/redes-cli/tests/contrato.rs (en la lista, puerta 1)
+ 4 pieza_propia::a_library_outside_the_project_says_it_must_be_inside -> crates/redes-cli/tests/pieza_propia.rs (en la lista: "se retira con la orden"); en la rama existe un test del mismo nombre en crates/redes-cli/tests/hornear.rs
+ 5 biblioteca::tests_aplicar::a_model_writes_no_datum_its_glb_does_not_carry -> crates/redes-core/src/biblioteca.rs: NO está en la lista (ni en puerta 1 ni en puerta 2). Se fue con `pub fn aplicar_a` (commit 7b333689, ticket 06).
+ 6 biblioteca::tests_aplicar::aplicar_a_un_objeto_es_lo_que_usa_el_inspector -> idem, NO está en la lista.
+ 7-12 session::presentation::tests::{a_link_code_is_told_apart..., a_model_by_code..., a_model_by_family..., a_refused_assignment..., assigning_a_model_in_a_session..., the_library_a_project_names...} -> crates/redes-core/src/session/presentation.rs (en la lista); en main todos usan el helper assign() -> assign_piece (AsignarModelo).
+ 13 propiedades_proyecto::assigning_a_model_from_a_library_outside_the_folder_is_refused -> crates/redes-core/tests/propiedades_proyecto.rs (en la lista: "pasan a asignar_elemento"; este desaparece, no aparece con el mismo nombre)
+ 14 undo::a_model_keeps_the_link_ends_and_undoing_it_gives_the_project_back -> crates/redes-core/tests/undo.rs (en la lista)
+Entradas de la puerta 2 (biblioteca_jerarquica.rs, D10 de contrato.rs): ningún test de ellas desaparece; solo cambian una línea /10 -> /11.

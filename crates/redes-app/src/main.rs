@@ -22,6 +22,7 @@ mod banco_terreno;
 mod cli_equals_app;
 mod contour_gpu;
 mod detail;
+mod element_picker;
 mod gpu3d;
 mod gpu_choice;
 mod inspector;
@@ -189,6 +190,9 @@ struct State {
     ribbon: ribbon::Ribbon,
     /// The network tree of the sidebar (F18-15).
     tree: network_tree::NetworkTree,
+    /// The inspector's «Elemento» picker: the layers found at launch, read when it first opens
+    /// (F25-06, D-1 (a)).
+    element_picker: element_picker::ElementPicker,
 }
 
 /// What the works window depends on.
@@ -392,6 +396,9 @@ impl State {
             theme: look::Theme::from_args(rune::extra_args()),
             ribbon,
             tree: Default::default(),
+            element_picker: element_picker::ElementPicker::with_roots(
+                element_picker::roots_at_launch(),
+            ),
         };
         estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
         estado.terrain_look =
@@ -465,8 +472,11 @@ impl State {
             return;
         };
         self.aviso = Some(saving_notice(&path));
+        // Undoing or redoing after this save cites again the element copies of the history: the
+        // save keeps them (F25-06, DAT-01).
+        let kept = self.sesion.copias_del_historial();
         self.saver
-            .request(Arc::clone(&self.project), path, self.edits);
+            .request_keeping(Arc::clone(&self.project), path, self.edits, kept);
     }
 
     /// Applies the saves that ended; true when the window changed.
@@ -493,14 +503,23 @@ impl State {
             base,
             result,
         } = finished;
+        // The save wrote the copies of the pinned elements beside the project: their pieces can
+        // now be drawn from them (F25-06).
+        let saved_pinned_copies = result.is_ok() && !self.project.elementos.is_empty();
         self.aviso = Some(match result {
-            Ok(()) => {
+            Ok(saved) => {
                 let mut rescue = None;
                 if edit == self.edits {
                     self.dirty = false;
                     rescue = self.remove_rescue_after_clean_save(&path);
                 }
-                format!("Guardado {}{}", path.display(), rescue.unwrap_or_default())
+                // A copy the save could not take out does not undo the save (B2).
+                let left = saved.notice().map(|n| format!("; {n}")).unwrap_or_default();
+                format!(
+                    "Guardado {}{}{left}",
+                    path.display(),
+                    rescue.unwrap_or_default()
+                )
             }
             // Told by its code, never by its message (D147): the window keeps its changes.
             Err(e) if e.code() == api::ErrorCode::ProjectChangedOnDisk => {
@@ -512,6 +531,10 @@ impl State {
         });
         if self.saver.is_saving() {
             self.aviso = Some(saving_notice(&path));
+        }
+        if saved_pinned_copies {
+            self.forget_drawn_elements();
+            self.rebuild();
         }
     }
 
@@ -1025,42 +1048,6 @@ impl State {
         }
     }
 
-    /// Asigna un modelo de la biblioteca al objeto seleccionado y le pasa sus medidas, por la
-    /// sesión como la CLI (`asignar_modelo`, F15-14e): sus anclas solo cambian el dibujo (D46 P1).
-    fn aplicar_modelo(&mut self, modelo: &str) {
-        let Some(biblioteca) = self.project.biblioteca.clone() else {
-            self.aviso = Some("El proyecto no tiene biblioteca de modelos".into());
-            return;
-        };
-        let Some(code) = self.sel.clone() else { return };
-        let comando = api::Comando::AsignarModelo {
-            modelo: Some(modelo.to_string()),
-            codigos: vec![code.clone()],
-            familia: None,
-            subtipo: None,
-            biblioteca,
-        };
-        // The project records its library relative to its own folder.
-        let folder = self
-            .path
-            .as_ref()
-            .and_then(|p| p.parent())
-            .map(|d| d.to_path_buf())
-            .unwrap_or_default();
-        let fuentes = api::FuentesEnCarpeta::new(&api::FuentesDisco, folder);
-        self.aviso = Some(match self.apply_reading(comando, &fuentes) {
-            Ok(efecto) if efecto.conservados_por_otra_fuente.is_empty() => {
-                format!("Modelo {modelo} aplicado a {code}")
-            }
-            Ok(efecto) => format!(
-                "Modelo {modelo} aplicado; {} datos conservados por otra fuente",
-                efecto.conservados_por_otra_fuente.len()
-            ),
-            Err(e) => e.message().to_string(),
-        });
-        self.rebuild();
-    }
-
     /// Activa o desactiva los rayos X: lo enterrado se dibuja translúcido.
     fn alternar_rayos_x(&mut self) {
         self.opts.rayos_x = !self.opts.rayos_x;
@@ -1118,6 +1105,9 @@ impl State {
     fn after_history_step(&mut self, before: &Project, notice: &str) {
         self.take_session_project();
         self.follow_presentation(before);
+        if before.elementos != self.project.elementos {
+            self.forget_drawn_elements();
+        }
         self.aviso = Some(notice.into());
         self.rebuild();
     }
@@ -3840,6 +3830,27 @@ mod tests {
         let notice = s.aviso.clone().unwrap_or_default();
         assert!(notice.starts_with("No se pudo guardar") && notice.contains("disco ocupado"));
         assert!(notice.contains("E_IO_BLOQUEADO"), "{notice}");
+    }
+
+    /// B2 (r1-adv-4): a save that wrote the `.redes` but left a copy it meant to take out is a
+    /// save: the window is clean and the bar says which copy stayed, by its folder.
+    #[test]
+    fn b2_a_save_that_left_a_copy_is_a_save_and_names_the_copy() {
+        let mut s = super::State::new();
+        s.path = Some(PathBuf::from("con-copia.redes"));
+        s.saver = crate::saving::Saver::with_keeping_writer(
+            crate::saving::tests::writer_leaving_a_copy(),
+        );
+        s.mark_edited();
+        s.save();
+        s.finish_saving();
+        assert!(!s.dirty, "{:?}", s.aviso);
+        let notice = s.aviso.clone().unwrap_or_default();
+        assert!(
+            notice.starts_with("Guardado")
+                && notice.contains("biblioteca/elementos/5fc0885ea6e517da"),
+            "{notice}"
+        );
     }
 
     /// CA-13 (FIA-06): a save whose writer panics ends with `E_INTERNO` in the bar, says what to

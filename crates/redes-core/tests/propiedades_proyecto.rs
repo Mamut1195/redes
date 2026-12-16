@@ -8,6 +8,9 @@
 //!   project, with `Dato` values with and without a source and UTM coordinates in absolute `f64`;
 //!   a non-finite number never reaches the storage (the NaN bug, docs/15).
 //!
+//! Both run `asignar_elemento` too (F25-06, CA-17), by code, by family and refused, with the
+//! official layer the repository ships.
+//!
 //! The number of cases is small so `check` stays fast; `PROPTEST_CASES` raises it (nightly). A
 //! failing case is kept in `propiedades_proyecto.proptest-regressions`, beside this file and
 //! versioned, so it is replayed first on every run.
@@ -20,14 +23,59 @@ use std::sync::Arc;
 use proptest::prelude::*;
 use proptest::sample::Index;
 use proptest::test_runner::{Config, FileFailurePersistence};
+use redes_core::api::biblioteca::LibraryRoots;
 use redes_core::api::terreno::TerrainLook;
 use redes_core::api::{
-    Clock, Comando, Dato, ErrorCode, History, MemoryStorage, P2, P3, Project, ReglasValidacion,
-    Sesion, abrir_de, aplicar, aplicar_con, demos, guardar_en,
+    Clock, Comando, Dato, Efecto, ErrorCode, FuentesDisco, History, MemoryStorage, P2, P3, Project,
+    RedesError, ReglasValidacion, Sesion, abrir_de, aplicar, aplicar_con, aplicar_con_bibliotecas,
+    demos, guardar_en,
 };
 
 /// 2026-12-07T13:45:09Z: the journal and the remarks get a time, always the same one.
 const FIXED_CLOCK: Clock = Clock::Fixed(1_796_651_109);
+
+/// The manhole of the official layer the repository ships (`biblioteca-oficial/`), for the
+/// `asignar_elemento` cases (F25-06, CA-17).
+const MANHOLE: &str = "oficial/pozos/pozo-inspeccion@1.0";
+const MANHOLE_FAMILY: &str = "saneamiento.pozo";
+
+fn official_layer() -> LibraryRoots {
+    LibraryRoots {
+        official: Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../biblioteca-oficial")),
+        company: None,
+        user: None,
+    }
+}
+
+/// An `asignar_elemento` for `codigos` or for `familia`, as the CLI and the app send it.
+fn assign_element(elemento: &str, codigos: Vec<String>, familia: Option<&str>) -> Comando {
+    Comando::AsignarElemento {
+        elemento: elemento.into(),
+        codigos,
+        familia: familia.map(String::from),
+        subtipo: None,
+        huella: None,
+    }
+}
+
+/// [`aplicar`], with the official layer for an element (the channel the CLI and the app use).
+fn apply(p: &mut Project, command: Comando) -> Result<Efecto, RedesError> {
+    match command {
+        Comando::AsignarElemento { .. } => {
+            aplicar_con_bibliotecas(p, command, &FuentesDisco, &official_layer())
+        }
+        other => aplicar(p, other),
+    }
+}
+
+fn apply_in_session(session: &mut Sesion, command: Comando) -> Result<Efecto, RedesError> {
+    match command {
+        Comando::AsignarElemento { .. } => {
+            session.aplicar_con_bibliotecas(command, &FuentesDisco, &official_layer())
+        }
+        other => session.aplicar(other),
+    }
+}
 
 fn config(default_cases: u32) -> Config {
     let cases = std::env::var("PROPTEST_CASES")
@@ -107,6 +155,52 @@ enum Op {
     ImportMissing {
         op: &'static str,
     },
+    /// `asignar_elemento` of the official manhole (F25-06, CA-17).
+    AssignElement {
+        request: ElementRequest,
+    },
+}
+
+/// The nodes an element is asked for, and requests the channel refuses.
+#[derive(Clone, Debug)]
+enum ElementRequest {
+    /// Any object: a manhole takes it, a link or a node of another family refuses it.
+    ByCode(Target),
+    /// Every node of a family: the manholes take it, the valves refuse it.
+    ByFamily(&'static str),
+    /// Codes and a family at once.
+    CodeAndFamily(Target),
+    /// A reference with no version, or a version no layer has.
+    Reference(&'static str),
+}
+
+impl ElementRequest {
+    fn command(&self, code: impl Fn(&Target) -> String) -> Comando {
+        match self {
+            ElementRequest::ByCode(target) => assign_element(MANHOLE, vec![code(target)], None),
+            ElementRequest::ByFamily(family) => assign_element(MANHOLE, Vec::new(), Some(family)),
+            ElementRequest::CodeAndFamily(target) => {
+                assign_element(MANHOLE, vec![code(target)], Some(MANHOLE_FAMILY))
+            }
+            ElementRequest::Reference(reference) => {
+                assign_element(reference, Vec::new(), Some(MANHOLE_FAMILY))
+            }
+        }
+    }
+}
+
+fn element_request() -> impl Strategy<Value = ElementRequest> {
+    prop_oneof![
+        3 => target().prop_map(ElementRequest::ByCode),
+        2 => prop_oneof![Just(MANHOLE_FAMILY), Just("agua.valvula"), Just("no.existe")]
+            .prop_map(ElementRequest::ByFamily),
+        1 => target().prop_map(ElementRequest::CodeAndFamily),
+        1 => prop_oneof![
+            Just("oficial/pozos/pozo-inspeccion"),
+            Just("oficial/pozos/pozo-inspeccion@9.9"),
+        ]
+        .prop_map(ElementRequest::Reference),
+    ]
 }
 
 fn live_codes(p: &Project) -> Vec<String> {
@@ -171,6 +265,7 @@ impl Op {
                 "archivo": { "ruta": "no-existe.entrega" },
             }))
             .expect("an import command with only its file reads"),
+            Op::AssignElement { request } => request.command(code),
         }
     }
 }
@@ -222,6 +317,7 @@ fn op() -> impl Strategy<Value = Op> {
             Just("importar_topografia"),
         ]
         .prop_map(|op| Op::ImportMissing { op }),
+        2 => element_request().prop_map(|request| Op::AssignElement { request }),
     ]
 }
 
@@ -296,8 +392,9 @@ proptest! {
             let before = State::of(session.proyecto());
 
             let mut bare = session.proyecto().clone();
-            let bare_result = aplicar(&mut bare, command.clone());
-            let session_result = session.aplicar(command.clone());
+            let bare_result = apply(&mut bare, command.clone());
+            let steps = session.historial().map_or(0, History::undo_steps);
+            let session_result = apply_in_session(&mut session, command.clone());
             prop_assert_eq!(
                 bare_result.is_ok(),
                 session_result.is_ok(),
@@ -316,6 +413,15 @@ proptest! {
             }
 
             let after = State::of(&bare);
+            if after.revision == before.revision
+                && matches!(command, Comando::AsignarElemento { .. })
+            {
+                // CA-11: the element the nodes already had changes nothing and leaves no step.
+                same_state(&after, &before, &format!("unchanged {command:?}"))?;
+                same_state(&State::of(session.proyecto()), &before, &format!("session {command:?}"))?;
+                prop_assert_eq!(session.historial().map_or(0, History::undo_steps), steps);
+                continue;
+            }
             prop_assert_eq!(after.revision, before.revision + 1, "{:?}", command);
             prop_assert_eq!(after.journal, before.journal + 1, "{:?}", command);
             same_state(&State::of(session.proyecto()), &after, &format!("session {command:?}"))?;
@@ -381,6 +487,8 @@ struct Edit {
     vertex: (f64, f64, f64),
     node_data: Vec<(String, Dato)>,
     link_data: Vec<(String, Dato)>,
+    /// An `asignar_elemento` before the edits, taken or refused (F25-06, CA-17).
+    element: Option<ElementRequest>,
 }
 
 fn edit() -> impl Strategy<Value = Edit> {
@@ -393,23 +501,42 @@ fn edit() -> impl Strategy<Value = Edit> {
         (utm(), decimal(-100.0, 6000.0, 4)),
         prop::collection::vec(dato(), 0..4),
         prop::collection::vec(dato(), 0..4),
+        prop::option::of(element_request()),
     )
         .prop_map(
-            |(origin, node, node_at, invert, link, ((ve, vn), vz), node_data, link_data)| Edit {
+            |(
                 origin,
                 node,
                 node_at,
                 invert,
                 link,
-                vertex: (ve, vn, vz),
+                ((ve, vn), vz),
                 node_data,
                 link_data,
+                element,
+            )| {
+                Edit {
+                    origin,
+                    node,
+                    node_at,
+                    invert,
+                    link,
+                    vertex: (ve, vn, vz),
+                    node_data,
+                    link_data,
+                    element,
+                }
             },
         )
 }
 
 impl Edit {
     fn apply(&self, p: &mut Project) {
+        if let Some(request) = &self.element {
+            let command = request.command(|t| t.resolve(&live_codes(p)));
+            // A refused request leaves the project as it was (`comando-fallido-intacto`).
+            let _taken_or_refused = apply(p, command);
+        }
         p.origin = P2::new(self.origin.0, self.origin.1);
         let n = self.node.index(p.nodes.len());
         let node = &mut p.nodes[n];
@@ -1043,33 +1170,25 @@ fn a_library_piece_path_that_leaves_its_folder_is_refused() {
 }
 
 /// Audit SEG-02: the channel does not record a library the project would refuse to open with.
+/// Since F25-06 the bake is the only command that names one (`asignar_modelo` left, D136).
 #[test]
-fn assigning_a_model_from_a_library_outside_the_folder_is_refused() {
-    use redes_core::api::FuentesMemoria;
+fn baking_into_a_library_outside_the_folder_is_refused() {
     let p = demo();
-    let code = p
-        .nodes
-        .iter()
-        .find(|n| !n.deleted && n.family == "saneamiento.pozo")
-        .expect("the demo has a manhole")
-        .code
-        .clone();
-    let assign = |biblioteca: &str| Comando::AsignarModelo {
-        modelo: Some("pozo".into()),
-        codigos: vec![code.clone()],
-        familia: None,
-        subtipo: None,
+    let recipe = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/blender/build_manhole.receta.json")
+        .to_string_lossy()
+        .into_owned();
+    let bake = |biblioteca: &str| Comando::AsignarPiezasHorneadas {
+        receta: recipe.clone(),
         biblioteca: biblioteca.into(),
     };
-    let inside = FuentesMemoria::new().con("biblioteca.json", manifest_with_piece("pozo.glb"));
     let mut q = p.clone();
-    aplicar_con(&mut q, assign("biblioteca.json"), &inside).expect("a library inside is used");
+    aplicar_con(&mut q, bake("biblioteca.json"), &FuentesDisco).expect("a library inside is used");
 
     for outside in PATHS_THAT_LEAVE {
-        let fuentes = FuentesMemoria::new().con(outside, manifest_with_piece("pozo.glb"));
         let mut q = p.clone();
-        let Err(e) = aplicar_con(&mut q, assign(outside), &fuentes) else {
-            panic!("biblioteca = {outside}: the model was assigned");
+        let Err(e) = aplicar_con(&mut q, bake(outside), &FuentesDisco) else {
+            panic!("biblioteca = {outside}: the pieces were assigned");
         };
         assert_eq!(e.code().as_str(), "E_PROJ_RUTA_FUERA", "{outside}: {e}");
         assert_eq!(q.biblioteca, p.biblioteca, "{outside}: the project changed");

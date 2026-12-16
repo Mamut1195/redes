@@ -7,15 +7,18 @@
 //! The commands of the channel also choose the reference surface, take a surface out, save the
 //! validation rules and set the terrain's look (F15-14c, D46 P7): a step keeps the surfaces'
 //! arrangement by name, copies only a surface that one side lacks, and both sides of the look and
-//! the rules when they changed. The points of a surface kept on both sides, the city context and
-//! the sources are not tracked by differences: an import replaces the design, the surface and the
-//! sources at once, so its step keeps both whole projects, shared (F18-02).
+//! the rules when they changed. A step also keeps the pinned library trees an element assignment
+//! put in or took out (F25-06), never the trees both sides keep. The points of a surface kept on
+//! both sides, the city context and the sources are not tracked by differences: an import replaces
+//! the design, the surface and the sources at once, so its step keeps both whole projects, shared
+//! (F18-02).
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use crate::base::{ReglasValidacion, TerrainLook};
 use crate::model::{EstadoProyecto, JournalEntry, Link, Node, Project};
+use crate::pinned_element::{PinnedElement, UndoCopies};
 use crate::terrain::Terrain;
 
 /// Steps kept by [`History::default`].
@@ -218,6 +221,66 @@ impl Settings {
     }
 }
 
+/// The pinned trees an edit put in or took out of the project (F25-06): on each side, by full
+/// reference, the tree it had (`None`: it had none), only for the references whose tree differs.
+/// A tree both sides keep is never copied.
+#[derive(Clone, Debug, Default)]
+struct TreeChange {
+    before: Vec<(String, Option<PinnedElement>)>,
+    after: Vec<(String, Option<PinnedElement>)>,
+}
+
+impl TreeChange {
+    fn between(before: &Project, after: &Project) -> Option<TreeChange> {
+        let (old, new) = (&before.elementos, &after.elementos);
+        let differ: BTreeSet<&String> = old
+            .keys()
+            .chain(new.keys())
+            .filter(|r| old.get(*r) != new.get(*r))
+            .collect();
+        if differ.is_empty() {
+            return None;
+        }
+        let side = |trees: &BTreeMap<String, PinnedElement>| {
+            differ
+                .iter()
+                .map(|r| ((*r).clone(), trees.get(*r).cloned()))
+                .collect()
+        };
+        Some(TreeChange {
+            before: side(old),
+            after: side(new),
+        })
+    }
+
+    fn put(&self, p: &mut Project, side: Side) {
+        let trees = match side {
+            Side::Before => &self.before,
+            Side::After => &self.after,
+        };
+        for (reference, tree) in trees {
+            match tree {
+                Some(tree) => p.elementos.insert(reference.clone(), tree.clone()),
+                None => p.elementos.remove(reference),
+            };
+        }
+    }
+
+    /// What the trees weigh as saved, plus the bytes of their copies still waiting for a save:
+    /// once undone, the step may be the last to hold them.
+    fn estimated_bytes(&self) -> usize {
+        self.before
+            .iter()
+            .chain(&self.after)
+            .filter_map(|(_, tree)| tree.as_ref())
+            .map(|tree| {
+                serde_json::to_vec(tree).map_or(0, |v| v.len())
+                    + tree.copies.pending.values().map(Vec::len).sum::<usize>()
+            })
+            .sum()
+    }
+}
+
 /// One reversible edit.
 #[derive(Clone, Debug)]
 pub struct Change {
@@ -230,6 +293,7 @@ pub struct Change {
     surfaces: Option<SurfaceChange>,
     /// Both sides, only when they differ.
     settings: Option<(Settings, Settings)>,
+    trees: Option<TreeChange>,
 }
 
 /// The fields the project indices are built from (`indice.rs`).
@@ -256,6 +320,7 @@ impl Change {
             reindex,
             surfaces: SurfaceChange::between(before, after),
             settings: Some((Settings::of(before), Settings::of(after))).filter(|(a, b)| a != b),
+            trees: TreeChange::between(before, after),
         }
     }
 
@@ -275,6 +340,9 @@ impl Change {
                 Side::Before => before.write(p),
                 Side::After => after.write(p),
             }
+        }
+        if let Some(trees) = &self.trees {
+            trees.put(p, side);
         }
         if self.reindex {
             p.reindexar();
@@ -299,6 +367,7 @@ impl Change {
                 .surfaces
                 .as_ref()
                 .map_or(0, SurfaceChange::estimated_bytes)
+            + self.trees.as_ref().map_or(0, TreeChange::estimated_bytes)
     }
 }
 
@@ -318,6 +387,22 @@ impl Step {
             (Step::Diff(change), side) => change.put(p, side),
             (Step::Whole { before, .. }, Side::Before) => *p = Project::clone(before),
             (Step::Whole { after, .. }, Side::After) => *p = Project::clone(after),
+        }
+    }
+
+    /// Every pinned tree this step can put back, on either side.
+    fn trees(&self) -> Box<dyn Iterator<Item = &PinnedElement> + '_> {
+        match self {
+            Step::Diff(change) => Box::new(
+                change
+                    .trees
+                    .iter()
+                    .flat_map(|t| t.before.iter().chain(&t.after))
+                    .filter_map(|(_, tree)| tree.as_ref()),
+            ),
+            Step::Whole { before, after } => {
+                Box::new(before.elementos.values().chain(after.elementos.values()))
+            }
         }
     }
 
@@ -397,6 +482,12 @@ impl History {
 
     pub fn redo_steps(&self) -> usize {
         self.redo.len()
+    }
+
+    /// The copies the pinned trees of every kept step cite, undo and redo (F25-06, DAT-01): a save
+    /// must keep them, since undoing or redoing brings their trees back.
+    pub fn cited_copies(&self) -> UndoCopies {
+        UndoCopies::of(self.undo.iter().chain(&self.redo).flat_map(Step::trees))
     }
 
     /// Estimated memory of every kept step, undo and redo.

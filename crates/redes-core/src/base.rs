@@ -2,6 +2,7 @@
 //! that belong to the layers above it, so those layers depend on `model` and never the other way
 //! round. Nothing here knows the project; it only depends on [`crate::geom`].
 
+mod breakdown_row;
 pub mod catalogue;
 mod clock;
 mod command;
@@ -12,6 +13,7 @@ mod terrain_look;
 mod validation_rules;
 pub mod zone;
 
+pub use breakdown_row::{Component, Dato};
 pub use clock::Clock;
 pub use command::{Comando, Fingerprint, ImportedFile, delivery_file_name};
 pub use command_spec::{COMMAND_SPECS, CommandField, CommandSpec, command_spec};
@@ -46,4 +48,5 @@ pub use validation_rules::{Rango, ReglasValidacion};
 ///   (F15-14a, D46 P5).
 /// - 10: a node keeps the library element its plan asked for (`elemento`) and the project the
 ///   elements it pinned (`elementos`), with their copies beside it (F25-05, D132).
-pub const SCHEMA_VERSION: u32 = 10;
+/// - 11: the journal's `asignar_modelo` gives way to `asignar_elemento` (F25-06, D136, D-3 (a)).
+pub const SCHEMA_VERSION: u32 = 11;

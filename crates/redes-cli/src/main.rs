@@ -17,7 +17,6 @@
 
 mod acta;
 mod aplicar;
-mod aplicar_modelo;
 mod assembly;
 mod cantidades;
 mod crear;
@@ -27,6 +26,7 @@ mod exportar;
 mod exportar_blender;
 mod exportar_ifc;
 mod ficha;
+mod fijar;
 mod hornear;
 mod layers;
 mod limpiar;
@@ -608,33 +608,40 @@ enum BibliotecaCmd {
         #[arg(long, conflicts_with_all = ["carpeta", "compartida"])]
         sin_oficial: bool,
     },
-    /// Asigna un modelo de la biblioteca a unos nodos (por código) o a los de una familia y
-    /// les pasa sus medidas.
-    ///
-    /// Escribe `modelo` en cada nodo y, en `datos`, el volumen y el área que mide el `.glb`, con
-    /// la fuente `modelo:<id>`; lo que el `.glb` no mide no se escribe, y no escribe peso: el
-    /// modelo no trae densidad (D26). No pisa un dato que venga de otra fuente: lo avisa. Las
-    /// anclas del modelo solo cambian el dibujo: el tubo se ve entrar por su puerto y sus vértices
-    /// siguen siendo los del diseño (D46 P1). `importar reimportar` conserva el modelo en los
-    /// objetos que siguen con la misma familia (F18-10).
+    /// Retirada con F25-06 (D136, D-2 (a)): sigue reconocida solo para fallar con la pista de
+    /// `biblioteca fijar`; no se publica en `redes esquema`.
+    #[command(hide = true)]
     Aplicar {
-        /// Identificador de la pieza en `biblioteca.json`.
+        /// Lo que se pida: no se lee.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        ignorado: Vec<String>,
+    },
+    /// Fija en unos nodos (por código) o en los de una familia un elemento de las capas, con su
+    /// versión exacta (F25-06, D136, docs/28 §6.3).
+    ///
+    /// Resuelve el árbol del elemento, lo valida y lo guarda en el proyecto con capa, versión y
+    /// huella de cada nivel, y su copia junto al `.redes`. Cada nodo conserva sus parámetros y su
+    /// fuente, que se comprueban contra el elemento nuevo. Todo o nada: si un nodo no puede
+    /// recibirlo, ninguno cambia. Una entrada del journal (`asignar_elemento`) guarda la
+    /// referencia completa y la huella; copiada a un lote (`redes aplicar --comandos`) fija lo
+    /// mismo. Sin capas encendidas solo acepta una referencia con capa que el proyecto ya fijó.
+    Fijar {
+        /// Referencia `[capa/]familia/nombre@MAYOR.MENOR`, con la versión exacta
+        /// (`biblioteca lista --versiones` dice cuáles hay).
         #[arg(long)]
-        modelo: String,
-        /// Código de un nodo al que se aplica; se repite para varios (como el selector del
-        /// inspector). Un tramo no lleva modelo a mano: se dibuja con la pieza que hornea su
-        /// receta (`biblioteca hornear`).
-        #[arg(long = "codigo", conflicts_with_all = ["familia", "subtipo"])]
+        elemento: String,
+        /// Código de un nodo que recibe el elemento; se repite para varios. Excluye --familia.
+        #[arg(long = "codigo")]
         codigos: Vec<String>,
-        /// Familia a la que se aplica (`agua.valvula`, `saneamiento.pozo`…).
-        #[arg(long, required_unless_present = "codigos")]
+        /// Familia Redes de los nodos que lo reciben (`agua.valvula`…). Excluye --codigo.
+        #[arg(long)]
         familia: Option<String>,
-        /// Restringe a un subtipo.
+        /// Restringe --familia a un subtipo.
         #[arg(long)]
         subtipo: Option<String>,
-        /// Carpeta del proyecto (donde vive `biblioteca.json`).
+        /// Apaga la capa oficial en esta orden (nunca en el proyecto; D142).
         #[arg(long)]
-        carpeta: Option<PathBuf>,
+        sin_oficial: bool,
     },
 }
 
@@ -664,6 +671,9 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     {
         return emit(refused_without_lock(&cmd_name, why), pretty, quiet);
     }
+    // A pinned version the layers this command uses now index differently: warned, never rewritten
+    // (F25-06, D-1 (a)).
+    let altered = layers::altered_on_opening(&p, without_official(&cli.cmd));
 
     // With --dry-run every command works on a copy, so the opened project, the one the envelope
     // names and the one saved, stays as the file is (F15-14b, D50).
@@ -682,6 +692,8 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     };
     env.command = cmd_name;
     env = env.with_project(&p, &path.display().to_string());
+    env.diagnostics.extend(altered.iter().cloned());
+    env.warnings.extend(altered);
 
     // Whoever changes the project commits, and a commit moves the revision: that, not a list of
     // command names, says what is written (F15-14b, D50). Without the lock it is not written.
@@ -692,18 +704,18 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         }
         env.warnings.push(without_lock_warning(why));
     }
-    if saves
-        && let Hold::Taken(held) = &held
-        && let Some(failed) = save(
+    if saves && let Hold::Taken(held) = &held {
+        match save(
             &p,
             SaveTo::Opened {
                 held,
                 revision: revision_on_disk,
             },
             &env.command,
-        )
-    {
-        return emit(failed, pretty, quiet);
+        ) {
+            Ok(saved) => env = with_copies_not_removed(env, &saved),
+            Err(failed) => return emit(*failed, pretty, quiet),
+        }
     }
     // Only now that the `.redes` on disk is `p`, and still held: a piece it cites stays (D147).
     if env.ok
@@ -714,6 +726,20 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         return emit(failed, pretty, quiet);
     }
     emit(env.within(elapsed(t0)), pretty, quiet)
+}
+
+/// Whether `cmd` turns the official layer off (`--sin-oficial`, D142): the commands on a project
+/// that take it.
+fn without_official(cmd: &Cmd) -> bool {
+    match cmd {
+        Cmd::Importar {
+            cmd: ImportarCmd::Plan { sin_oficial, .. },
+        }
+        | Cmd::Biblioteca {
+            cmd: BibliotecaCmd::Fijar { sin_oficial, .. },
+        } => *sin_oficial,
+        _ => false,
+    }
 }
 
 /// `W_SIN_CERROJO`: a command that did not save ran without the `.redes`'s lock, and why.
@@ -743,7 +769,8 @@ fn writes_files_while_running(cmd: &Cmd) -> bool {
         Cmd::Perfil(args) => args.salida.is_some(),
         Cmd::Acta(args) => args.salida.is_some(),
         Cmd::Vista(_) | Cmd::Exportar { .. } => true,
-        Cmd::Biblioteca { cmd } => !matches!(cmd, BibliotecaCmd::Aplicar { .. }),
+        // `fijar` writes its copies in the save of `run`, under the lock (D147).
+        Cmd::Biblioteca { cmd } => !matches!(cmd, BibliotecaCmd::Fijar { .. }),
         Cmd::Proyecto { cmd } => !matches!(cmd, ProyectoCmd::Info | ProyectoCmd::Aprobar),
         // They change the project only through the channel, and `run` alone saves it; an
         // import's terrain or orthophoto files are written by that save (D50).
@@ -789,7 +816,7 @@ fn run_without_project(cli: &Cli, dry: bool) -> Option<Answer> {
             (None, None) => return None,
         },
         Cmd::Biblioteca {
-            cmd: BibliotecaCmd::Aplicar { .. },
+            cmd: BibliotecaCmd::Fijar { .. },
         } => return None,
         Cmd::Biblioteca { cmd } => biblioteca(cmd, dry),
         Cmd::Esquema { familia } => esquema(familia.as_deref()),
@@ -845,29 +872,28 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         Cmd::Cantidades(args) => return cantidades::report(p, path, &args, dry),
         Cmd::Vista(args) => return vista::render(p, &args, dry),
         Cmd::Biblioteca {
+            cmd: BibliotecaCmd::Hornear(args),
+        } => return hornear::from_project(p, path, &args, dry),
+        Cmd::Biblioteca {
             cmd:
-                BibliotecaCmd::Aplicar {
-                    modelo,
+                BibliotecaCmd::Fijar {
+                    elemento,
                     codigos,
                     familia,
                     subtipo,
-                    carpeta,
+                    sin_oficial,
                 },
-        } => aplicar_modelo::ejecutar(
+        } => fijar::ejecutar(
             p,
-            path,
-            &aplicar_modelo::Pedido {
-                modelo: &modelo,
-                codigos: &codigos,
-                familia: familia.as_deref(),
-                subtipo: subtipo.as_deref(),
-                carpeta: carpeta.as_deref(),
+            fijar::Pedido {
+                elemento,
+                codigos,
+                familia,
+                subtipo,
+                sin_oficial,
             },
             dry,
         ),
-        Cmd::Biblioteca {
-            cmd: BibliotecaCmd::Hornear(args),
-        } => return hornear::from_project(p, path, &args, dry),
         Cmd::Proyecto {
             cmd: ProyectoCmd::Info,
         } => project_info(p, path),
@@ -928,7 +954,8 @@ enum SaveTo<'a> {
 /// The only place the CLI writes a project (F15-14b, D50): the end of `run` for an opened one, and
 /// the commands that create one. Always under the `.redes`'s lock, and an opened one only if the
 /// `.redes` on disk is still the revision it opened (D147).
-fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Option<Envelope> {
+/// The failure is boxed: an envelope is large and a save mostly goes in.
+fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Result<api::Saved, Box<Envelope>> {
     let storage = api::DiskStorage;
     let created;
     let (held, base) = match to {
@@ -938,12 +965,32 @@ fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Option<Envelope> {
                 created = hold;
                 (&created, None)
             }
-            Err(e) => return Some(io_error(command, &e)),
+            Err(e) => return Err(Box::new(io_error(command, &e))),
         },
     };
-    api::guardar_retenido(&storage, held, p, base)
-        .err()
-        .map(|e| io_error(command, &e))
+    api::guardar_retenido(&storage, held, p, base).map_err(|e| Box::new(io_error(command, &e)))
+}
+
+/// A copy the save could not take out once the `.redes` was written (B2): the order still went
+/// in, `ok: true`, and `data.copias_sin_borrar` names each copy by its folder beside the project,
+/// with what the system answered.
+fn with_copies_not_removed(mut env: Envelope, saved: &api::Saved) -> Envelope {
+    if saved.copies_not_removed.is_empty() {
+        return env;
+    }
+    let left: Vec<serde_json::Value> = saved
+        .copies_not_removed
+        .iter()
+        .map(|c| json!({ "copia": c.copy, "motivo": c.why }))
+        .collect();
+    let mut data = match env.data.take() {
+        Some(serde_json::Value::Object(data)) => data,
+        Some(other) => serde_json::Map::from_iter([("resultado".to_string(), other)]),
+        None => serde_json::Map::new(),
+    };
+    data.insert("copias_sin_borrar".into(), json!(left));
+    env.data = Some(serde_json::Value::Object(data));
+    env
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1237,8 +1284,8 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
             licencia.as_deref(),
             autor.as_deref(),
         ),
-        // `aplicar` and `hornear` without `--catalogo`/`--parametros` need the open project: the
-        // main flow resolves them.
+        // `hornear` without `--catalogo`/`--parametros` needs the open project: the main flow
+        // resolves it.
         BibliotecaCmd::Hornear(_) => Envelope::fail(
             hornear::CMD,
             vec![Diagnostic::new(
@@ -1247,12 +1294,13 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
                 "biblioteca hornear sin --catalogo ni --parametros necesita un proyecto: use -p <archivo.redes>",
             )],
         ),
-        BibliotecaCmd::Aplicar { .. } => Envelope::fail(
-            "biblioteca.aplicar",
+        BibliotecaCmd::Aplicar { .. } => retired_aplicar(),
+        BibliotecaCmd::Fijar { .. } => Envelope::fail(
+            fijar::CMD,
             vec![Diagnostic::new(
                 "E_ARG_MISSING",
                 Severity::Error,
-                "biblioteca aplicar necesita un proyecto: use -p <archivo.redes>",
+                "biblioteca fijar necesita un proyecto: use -p <archivo.redes>",
             )],
         ),
         BibliotecaCmd::Importar { .. } => Envelope::fail(
@@ -1573,6 +1621,7 @@ fn command_id(c: &Cmd) -> &'static str {
             BibliotecaCmd::Lista { .. } => "biblioteca.lista",
             BibliotecaCmd::Limpiar { .. } => limpiar::CMD,
             BibliotecaCmd::Aplicar { .. } => "biblioteca.aplicar",
+            BibliotecaCmd::Fijar { .. } => fijar::CMD,
             BibliotecaCmd::Cantidades { .. } => "biblioteca.cantidades",
             BibliotecaCmd::Hornear(_) => hornear::CMD,
             BibliotecaCmd::Resolver(_) => assembly::RESOLVE_CMD,
@@ -1651,6 +1700,22 @@ fn open_project(cli: &Cli, dry: bool) -> Result<(Project, PathBuf, Hold), Envelo
         Err(e) => Err(io_error("proyecto.abrir", &e)),
     }
 }
+
+/// `biblioteca aplicar` left with `asignar_modelo` (F25-06, D136, D-2 (a)): it fails, with or
+/// without a project and whatever it asks, and says how a piece is given to a node now.
+fn retired_aplicar() -> Envelope {
+    Envelope::fail(
+        "biblioteca.aplicar",
+        vec![Diagnostic::new(
+            ErrorCode::ArgInvalid.as_str(),
+            Severity::Error,
+            "`redes biblioteca aplicar` ya no existe: una pieza se da a un nodo fijando un elemento de la biblioteca (F25-06, D136); el proyecto no cambia",
+        )
+        .hint(RETIRED_APLICAR_HINT)],
+    )
+}
+
+const RETIRED_APLICAR_HINT: &str = "Use `redes biblioteca fijar --elemento <capa/familia/nombre@MAYOR.MENOR> (--codigo C… | --familia F [--subtipo S])`; `redes biblioteca lista --versiones` dice las referencias. Una pieza propia entra antes como elemento de la capa usuario con `redes biblioteca importar --glb <pieza.glb> --familia F --capa usuario --licencia L --autor A`.";
 
 fn esquema(filtro: Option<&str>) -> Envelope {
     let mut fams = Vec::new();
@@ -1763,6 +1828,10 @@ fn describe_leaves(cmd: &clap::Command, parent: &str, out: &mut Vec<serde_json::
     } else {
         format!("{parent} {}", cmd.get_name())
     };
+    // A retired command is still recognised to say what replaced it, but no longer published.
+    if cmd.is_hide_set() {
+        return;
+    }
     if cmd.has_subcommands() {
         for sub in cmd.get_subcommands() {
             describe_leaves(sub, &name, out);

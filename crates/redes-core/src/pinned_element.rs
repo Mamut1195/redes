@@ -6,12 +6,14 @@
 //! connections and support are here, so `validar` and the placement read them without opening a
 //! library, and a project opens on another machine with no library at all.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::base::Component;
 
 /// Where the copies of the pinned elements go, relative to the project's folder.
 pub const PINNED_ELEMENTS_DIR: &str = "biblioteca/elementos";
@@ -107,7 +109,18 @@ pub struct PinnedSheet {
     /// `<tipo>: <cita>`, or `None` when the sheet gives no source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fuente: Option<String>,
+    /// The rows of the element's own breakdown, when it passes `validar`: what the bill counts for
+    /// each node that uses it, with their sources (F25-06, D-2 (a)). The levels below it are F25-07.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub despiece: Vec<Component>,
+    /// Why the element is drawn and not counted: it brings no breakdown, or its breakdown does
+    /// not pass `validar` (`W_DESPIECE_*`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sin_despiece: Option<String>,
 }
+
+/// Why a pinned element without breakdown rows is not counted.
+pub const NO_BREAKDOWN: &str = "el elemento no trae despiece: se dibuja y no se cuenta";
 
 /// A connection of a pinned element, in its frame (metres, Z up).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -162,6 +175,28 @@ pub struct ElementCopies {
 impl PartialEq for ElementCopies {
     fn eq(&self, _: &ElementCopies) -> bool {
         true
+    }
+}
+
+/// The fingerprints of every element of the pinned trees a session's undo and redo steps can put
+/// back (F25-06, DAT-01): a save from that session keeps their copies, because undoing or redoing
+/// makes the project cite them again and the tree put back may carry no bytes to write them anew.
+/// Empty for a save without history, as the CLI's.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UndoCopies(BTreeSet<String>);
+
+impl UndoCopies {
+    pub(crate) fn of<'a>(trees: impl Iterator<Item = &'a PinnedElement>) -> UndoCopies {
+        UndoCopies(
+            trees
+                .flat_map(|t| &t.tree)
+                .map(|e| e.fingerprint.clone())
+                .collect(),
+        )
+    }
+
+    pub fn fingerprints(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(String::as_str)
     }
 }
 

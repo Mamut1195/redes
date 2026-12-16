@@ -88,6 +88,8 @@ pub fn write_rescue_in(
         revision_base,
         proyecto: p,
     };
+    // Its copies are written and cited under the hold a save of the folder takes (B1).
+    let _copies = crate::project_io::hold_copies(storage, p, project_path)?;
     let (json, _) =
         crate::project_io::store_beside_and_serialize(storage, p, project_path, || {
             serde_json::to_string_pretty(&rescue)

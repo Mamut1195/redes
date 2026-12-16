@@ -113,6 +113,12 @@ impl Cache {
         self.proxies_calculados
     }
 
+    /// The pieces that could not be read are tried again: a pinned element's copy appears beside
+    /// the project when it is saved (F25-06).
+    pub fn forget_failures(&mut self) {
+        self.fallos.clear();
+    }
+
     /// Carga (o devuelve de la caché) la malla de una pieza del manifiesto.
     pub fn malla(&mut self, carpeta: &Path, pieza: &Entrada) -> Option<Malla> {
         if let Some(m) = self.mallas.get(&pieza.id) {

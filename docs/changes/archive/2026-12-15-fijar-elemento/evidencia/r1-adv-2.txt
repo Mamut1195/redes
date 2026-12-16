@@ -1,0 +1,165 @@
+ESCENARIO 2 (FIA-R2/SEG-01): dos procesos (Start-Job) corren en bucle 200 veces cada uno:
+  A: redes -p a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@(1.1|1.0 alterno) --codigo VL-111
+  B: lo mismo sobre b.redes. Tras cada iteracion cada proceso lee a.redes y b.redes y comprueba que existe biblioteca\elementos\<huella16>\elemento.json de cada arbol fijado.
+duracion: 27 s
+--- A:
+[a.redes it 29] exit 7 : E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5)
+[a.redes it 59] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[a.redes it 65] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[a.redes it 76] b.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[a.redes it 92] exit 7 : E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5)
+[a.redes it 103] b.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[a.redes it 123] exit 7 : E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5)
+[a.redes it 142] exit 7 : E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5)
+[a.redes it 147] exit 7 : E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5)
+[a.redes it 172] exit 7 : E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5)
+[a.redes it 173] b.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[a.redes it 178] exit 7 : E_IO_PERMISSION E_IO_PERMISSION: <tmp>\adv-f25-06\e2\biblioteca/elementos\5bbe3b97ce565348: el .redes se guard├│, pero no se pudo borrar esta copia de un elemento que ya no usa (Access is denied. (os error 5)); se vuelve a intentar al guardar otra vez
+[a.redes it 181] exit 7 : E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5)
+[a.redes] fin: 200 iteraciones, fallos CLI=8, observaciones de copia faltante=5
+--- B:
+[b.redes it 42] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[b.redes it 44] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[b.redes it 48] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[b.redes it 57] exit 7 : E_IO_NOT_FOUND E_IO_NOT_FOUND: The system cannot find the path specified. (os error 3)
+[b.redes it 63] exit 7 : E_IO_NOT_FOUND E_IO_NOT_FOUND: The system cannot find the path specified. (os error 3)
+[b.redes it 79] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 88] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[b.redes it 89] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 99] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 118] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[b.redes it 119] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 120] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[b.redes it 129] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 130] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[b.redes it 131] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 135] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 136] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[b.redes it 139] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 160] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[b.redes it 169] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 191] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 195] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 197] a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc
+[b.redes it 198] a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348
+[b.redes] fin: 200 iteraciones, fallos CLI=2, observaciones de copia faltante=33
+=== final
+a:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+b:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+copia: 52f654ff43db78fc
+redes -p a.redes proyecto info -> copias_danadas:
+"copias_danadas":[]
+redes -p b.redes proyecto info -> copias_danadas:
+"copias_danadas":[]
+=== ESCENARIO 2b: 8 rondas; en cada ronda A y B corren a la vez N iteraciones (N impar/par variado) y al TERMINAR ambos (sin escritores) se mira si algun .redes cita una copia que falta (estado persistente) y que dice proyecto info.
+ronda 1 (A=21, B=22 iteraciones): sano | copias en disco: copia: 52f654ff43db78fc,copia: 5bbe3b97ce565348
+ronda 2 (A=20, B=21 iteraciones): sano | copias en disco: copia: 52f654ff43db78fc,copia: 5bbe3b97ce565348
+ronda 3 (A=23, B=24 iteraciones): sano | copias en disco: copia: 52f654ff43db78fc,copia: 5bbe3b97ce565348
+ronda 4 (A=22, B=23 iteraciones): sano | copias en disco: copia: 52f654ff43db78fc,copia: 5bbe3b97ce565348
+ronda 5 (A=25, B=26 iteraciones): sano | copias en disco: copia: 52f654ff43db78fc,copia: 5bbe3b97ce565348
+ronda 6 (A=24, B=25 iteraciones): sano | copias en disco: copia: 52f654ff43db78fc,copia: 5bbe3b97ce565348
+ronda 7 (A=19, B=20 iteraciones): sano | copias en disco: copia: 52f654ff43db78fc,copia: 5bbe3b97ce565348
+ronda 8 (A=18, B=19 iteraciones): sano | copias en disco: copia: 52f654ff43db78fc,copia: 5bbe3b97ce565348
+=== ESCENARIO 2c: A (a.redes) se detiene al primer guardado tras el cual a.redes cita una copia que falta; B (b.redes) se detiene al ver la senal. Luego, sin escritores, se mira el estado final (persistente). Hasta 4 intentos.
+intento 1:
+[a.redes] A en it 86 (exit 0): a.redes cita oficial/valvulas/valvula-bridada@1.0 y falta 52f654ff43db78fc -> se detiene
+[b.redes] B se detiene en it 91 al ver la senal
+  ESTADO FINAL sin escritores: a cita:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+  b cita:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+copia: 52f654ff43db78fc
+  redes -p a.redes proyecto info -> "copias_danadas":[]
+  redes -p b.redes proyecto info -> "copias_danadas":[]
+intento 2:
+[a.redes] A en it 173 (exit 0): a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348 -> se detiene
+[b.redes] B se detiene en it 182 al ver la senal
+  ESTADO FINAL sin escritores: a cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+  b cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 5bbe3b97ce565348
+  redes -p a.redes proyecto info -> "copias_danadas":[]
+  redes -p b.redes proyecto info -> "copias_danadas":[]
+intento 3:
+[a.redes] A fin sin detenerse (200 it)
+[b.redes] B se detiene en it 204 al ver la senal
+  ESTADO FINAL sin escritores: a cita:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+  b cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 52f654ff43db78fc
+copia: 5bbe3b97ce565348
+  redes -p a.redes proyecto info -> "copias_danadas":[]
+  redes -p b.redes proyecto info -> "copias_danadas":[]
+intento 4:
+[a.redes] A fin sin detenerse (200 it)
+[b.redes] B se detiene en it 206 al ver la senal
+  ESTADO FINAL sin escritores: a cita:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+  b cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 52f654ff43db78fc
+copia: 5bbe3b97ce565348
+  redes -p a.redes proyecto info -> "copias_danadas":[]
+  redes -p b.redes proyecto info -> "copias_danadas":[]
+=== ESCENARIO 2d: igual que 2c, pero el proceso principal vigila la senal cada 20 ms y mata el job de B (Stop-Job) en cuanto aparece.
+intento 1:
+[a.redes] A fin sin detenerse (200 it)
+  ESTADO FINAL sin escritores: a cita:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+  b cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 52f654ff43db78fc
+copia: 5bbe3b97ce565348
+  redes -p a.redes proyecto info -> "copias_danadas":[]
+  redes -p b.redes proyecto info -> "copias_danadas":[]
+intento 2:
+[a.redes] A en it 9 (exit 0): a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348 -> se detiene
+  ESTADO FINAL sin escritores: a cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+  b cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 5bbe3b97ce565348
+  redes -p a.redes proyecto info -> "copias_danadas":[]
+  redes -p b.redes proyecto info -> "copias_danadas":[]
+intento 3:
+[a.redes] A en it 127 (exit 0): a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348 -> se detiene
+  ESTADO FINAL sin escritores: a cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+  b cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 5bbe3b97ce565348
+  redes -p a.redes proyecto info -> "copias_danadas":[]
+  redes -p b.redes proyecto info -> "copias_danadas":[]
+intento 4:
+[a.redes] A fin sin detenerse (200 it)
+  ESTADO FINAL sin escritores: a cita:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+  b cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 52f654ff43db78fc
+copia: 5bbe3b97ce565348
+  redes -p a.redes proyecto info -> "copias_danadas":[]
+  redes -p b.redes proyecto info -> "copias_danadas":[]
+intento 5:
+[a.redes] A en it 35 (exit 0): a.redes cita oficial/valvulas/valvula-bridada@1.1 y falta 5bbe3b97ce565348 -> se detiene
+  ESTADO FINAL sin escritores: a cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+  b cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 5bbe3b97ce565348
+  redes -p a.redes proyecto info -> "copias_danadas":[]
+  redes -p b.redes proyecto info -> "copias_danadas":[]
+intento 6:
+[a.redes] A fin sin detenerse (200 it)
+  ESTADO FINAL sin escritores: a cita:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+  b cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 52f654ff43db78fc
+copia: 5bbe3b97ce565348
+  redes -p a.redes proyecto info -> "copias_danadas":[]
+  redes -p b.redes proyecto info -> "copias_danadas":[]

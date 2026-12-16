@@ -28,8 +28,8 @@ Las fuentes de esta tabla son las que escribes en la `fuente` de cada fila del d
   mide el `.glb` en metros e importa con `--escala 1` (con otra escala el despiece no vale).
 - **Z arriba en Blender.** El exportador escribe Y arriba (`+Y Up`, por defecto) y Redes lo vuelve a
   Z arriba al leerlo.
-- **Paso del agua según X**: la entrada hacia −X y la salida hacia +X. `biblioteca aplicar` no gira
-  la pieza según el tubo (docs/23), así que modela siempre en ese marco.
+- **Paso del agua según X**: la entrada hacia −X y la salida hacia +X. no des por hecho que Redes
+  gire la pieza según el tubo (docs/23), así que modela siempre en ese marco.
 - **Origen**: da igual dónde quede; `importar` centra la pieza en planta y apoya su base en z = 0.
   Lo que fija la altura en la red es el ancla `solera` (§4).
 - **Escala de los objetos en 1.** Aplica las transformaciones (`Ctrl+A → All Transforms`) antes de
@@ -75,13 +75,13 @@ Las anclas son *empties* (`Add → Empty → Plain Axes`), sin malla. Redes las 
 
 | Nombre del *empty* | Dónde va | Qué hace |
 |---|---|---|
-| `entrada` | en la cara de entrada (−X), en el eje en planta y **a la cota de la solera del tubo** (el fondo interior) | el tramo que sale del nodo entra por aquí (`biblioteca aplicar`) |
+| `entrada` | en la cara de entrada (−X), en el eje en planta y **a la cota de la solera del tubo** (el fondo interior) | el tramo que sale del nodo entra por aquí (`biblioteca fijar`) |
 | `salida` | igual en la cara de salida (+X) | el tramo que llega al nodo entra por aquí |
 | `entrada__TB-12`, `salida__TB-13` | como arriba, con el código del tramo | si la pieza es para un objeto concreto |
 | `solera` | en el fondo interior del paso, en el eje | la pieza se apoya con este punto en la cota de solera del objeto; sin él, la base va a la cota de tapa |
 
 Los tramos de Redes van por su **solera** (cota del fondo interior), por eso las anclas van ahí y no
-en el eje del tubo. `biblioteca aplicar` dice en `conexiones_ancladas` cuántos extremos movió.
+en el eje del tubo. Las anclas solo cambian el dibujo: los vértices del diseño no se mueven (D46 P1).
 
 ## 5. Exportar
 

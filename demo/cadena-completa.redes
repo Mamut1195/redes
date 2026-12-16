@@ -1,5 +1,5 @@
 {
-  "schema": "redes.project/10",
+  "schema": "redes.project/11",
   "id": "prj_5b6987da",
   "name": "Cadena completa · San Bartolo",
   "crs": "EPSG:32717",
@@ -2451,6 +2451,7 @@
         "espesor_pared": 0.25,
         "material": "hormigon",
         "numero_brazos": 2,
+        "numero_pozos_ventilacion": 2,
         "profundidad_lecho": 1.5,
         "tipo_distribucion": "brazo_giratorio",
         "tipo_medio": "piedra"

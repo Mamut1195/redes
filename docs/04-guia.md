@@ -976,9 +976,9 @@ D55): `{"op": "reimportar", "archivo": {"ruta": "plan-v2.json", "huella": {"byte
 "blake3": "…"}}, "formato": "plan", "aceptar_bajas": false, "tolerancia_pos": 0.01,
 "tolerancia_cota": 0.001}`, y la revisión del proyecto sube en uno; las altas, bajas, cambiados y reiniciados van en el sobre. Un proyecto
 **aprobado** pasa a `en_revision` si cambió el diseño. Se conservan el terreno (salvo que la entrega
-traiga uno), el entorno, la biblioteca y, en cada objeto que sigue con la misma familia, el modelo 3D
-de `biblioteca aplicar` o de `biblioteca hornear` y sus datos con fuente `modelo:<id>`, aunque su
-diseño haya cambiado; no cuenta como cambio (F18-10, D64). Un objeto que vuelve con otra familia lo
+traiga uno), el entorno, la biblioteca y, en cada objeto que sigue con la misma familia, la pieza
+de `biblioteca hornear`, aunque su diseño haya cambiado; no cuenta como cambio (F18-10, D64). El
+elemento que se fijó con `biblioteca fijar` aún no se traslada al reimportar (pendiente: F25-24). Un objeto que vuelve con otra familia lo
 pierde, y una pieza horneada cuyo parámetro cambió se apunta de nuevo con `biblioteca hornear`.
 
 ### 5.3 Revisar
@@ -1018,7 +1018,7 @@ el texto es obligatorio (`E_ARG_MISSING`).
   "…"}}}`. Así se puede decir de qué entrega sale un `.redes`. Un plan que nombra catálogos es
   una sola entrada. La ortofoto se divide en teselas en memoria y las teselas se escriben al guardar, junto al
   `.redes`; con `--dry-run` no se escribe nada.
-- El journal guarda el comando completo (`redes.project/10`, F15-14a): `{"op": "observar",
+- El journal guarda el comando completo (desde `redes.project/9`, F15-14a): `{"op": "observar",
   "codigo": "CL-014", "texto": "…", "ubicacion": {…}}`, `{"op": "cerrar_observacion", "codigo":
   "CL-014", "id": 1, "texto": "…"}`, `{"op": "aprobar_objeto", "codigo": "CL-014",
   "cerrar_todas": "…"}`; las ids cerradas van en el sobre. `proyecto aprobar` exige cero
@@ -1031,7 +1031,7 @@ el texto es obligatorio (`E_ARG_MISSING`).
   archivo, que no cambia.
 - **Sin autor (D2):** la observación solo guarda el usuario del sistema (`autor`, `autor_cierre`)
   si se arranca con `REDES_JOURNAL_USUARIO=1`, igual que el journal.
-- El proyecto se guarda como `redes.project/10`, la única versión que abre la app antes de v1
+- El proyecto se guarda como `redes.project/11` (F25-06), la única versión que abre la app antes de v1
   (D10): un `.redes` de otra versión falla con `E_PROJ_SCHEMA` y se regenera reimportando la
   entrega (`redes proyecto nuevo` + `redes importar plan|dxf`). Un plan que no sea `redes.plan/1`
   falla con `E_FMT_VERSION`.
@@ -1233,10 +1233,15 @@ redes -p la-esperanza.redes aplicar --comandos entrega\lote.json
   estado del objeto, observación, contadores de la importación); los avisos (`W_*`) de cada
   comando van en los diagnósticos del sobre. `--dry-run` aplica el lote sobre una copia y no
   escribe nada, como toda orden (D50).
-- `asignar_modelo` y `asignar_piezas_horneadas` entran en el lote como los demás (F15-14e); su
-  `biblioteca` (y la `receta` de las piezas horneadas) se leen desde la carpeta del lote, como toda
-  ruta relativa del lote. Con `redes biblioteca aplicar`, la `biblioteca` es relativa a la carpeta
-  del proyecto.
+- `asignar_piezas_horneadas` entra en el lote como los demás (F15-14e); su `biblioteca` y su
+  `receta` se leen desde la carpeta del lote, como toda ruta relativa del lote. `asignar_modelo`
+  ya no existe (F25-06, D136): un lote que lo trae falla con `E_FMT_UNSUPPORTED`.
+- `asignar_elemento` (F25-06) es lo que guarda `biblioteca fijar`: `{"op": "asignar_elemento",
+  "elemento": "oficial/valvulas/compuerta-bridada@1.1", "codigos": ["VL-111"]}`, o `familia` (y
+  `subtipo`) en vez de `codigos`. Busca el elemento en las capas que dan las variables, con la
+  oficial siempre encendida (el lote no tiene `--sin-oficial`). Una entrada copiada del journal trae
+  `huella`: si los bytes de esa versión cambiaron en la capa, el lote se rechaza
+  (`E_BIB_VERSION_PUBLICADA`, con las dos huellas) y nada se escribe.
 
 ### 5.4 Grabar una demo (o una prueba de interfaz)
 
@@ -1693,7 +1698,7 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
 - Blender se busca en `--blender`, `$REDES_BLENDER`, la instalación estándar y el `PATH`. Si todo
   está en la caché no hace falta; si falta alguna pieza y no hay Blender: `E_BLENDER_NO_ENCONTRADO`,
   sin tocar nada. El visor nunca necesita Blender.
-- Con `-p`, `--carpeta` (aquí y en `biblioteca aplicar`) debe quedar dentro de la carpeta del
+- Con `-p`, `--carpeta` debe quedar dentro de la carpeta del
   proyecto, escrita relativa o absoluta: el `.redes` la cita relativa; fuera, `E_PROJ_RUTA_FUERA`.
 - Un objeto sin todos los datos de la receta **no se hornea ni se rellena**: sale en `sin_hornear`
   con `faltan`, avisa `W_PARAMETRO_FALTANTE` y se sigue viendo la pieza de respaldo.
@@ -1865,28 +1870,34 @@ la misma función y el mismo número que la fila de `objetos` de `cantidades --g
 en ámbar «peso: — (<motivo>)» si el componente no tiene densidad. Un componente en unidades no
 lleva peso.
 
-**Piezas propias del usuario (F20-15).** Una pieza que no tiene receta se modela en Blender con la
-skill `skills/redes-modelado` y se importa con su despiece al lado:
+**Piezas propias del usuario (F20-15, F25-06).** Una pieza que no tiene receta se modela en Blender
+con la skill `skills/redes-modelado`, entra con su despiece al lado como elemento de la capa
+usuario y se fija en los nodos:
 
 ```powershell
-redes biblioteca importar --glb modelo\valvula.glb --familia agua.valvula --subtipo compuerta --carpeta . --licencia MIT --autor "Estudio X"
-redes -p x.redes biblioteca aplicar --modelo valvula --familia agua.valvula --subtipo compuerta
+redes biblioteca importar --glb modelo\valvula.glb --familia agua.valvula --subtipo compuerta --capa usuario --licencia MIT --autor "Estudio X"
+redes -p x.redes biblioteca fijar --elemento usuario/agua-valvula/valvula@1.0 --familia agua.valvula --subtipo compuerta
 redes -p x.redes cantidades --grupo despiece
 ```
 
-`biblioteca aplicar --codigo VL-101 --codigo VL-102` asigna la pieza solo a esos nodos (el código de un
-tramo da `E_ARG_INVALID`: un tramo se dibuja con la pieza que hornea su receta, D64), como el
-selector «Modelos de la biblioteca» del inspector; los dos anotan el mismo `asignar_modelo` en el
-journal y se deshacen igual (F15-14e). Si la pieza declara anclas `entrada`/`salida`, el tubo se
-dibuja naciendo en ellas, pero sus vértices no se mueven: el `.redes`, el DXF y las cantidades
-siguen con los del diseño (D46 P1).
+`importar` da la referencia del elemento en `data.referencia`. `biblioteca fijar --codigo VL-101
+--codigo VL-102` lo fija solo en esos nodos (el código de un tramo da `E_ARG_INVALID`: un tramo se
+dibuja con la pieza que hornea su receta, D64), como el selector «Elemento» del inspector; los dos
+anotan el mismo `asignar_elemento` en el journal y se deshacen igual. Cada nodo cuenta las filas
+del despiece del elemento con su fuente y su densidad (D51); el conteo por niveles del árbol es
+F25-07. Si la pieza declara anclas `entrada`/`salida`, el tubo se dibuja naciendo en ellas, pero
+sus vértices no se mueven: el `.redes`, el DXF y las cantidades siguen con los del diseño (D46 P1).
+`redes biblioteca aplicar` y el selector «Modelos de la biblioteca» se retiraron con
+`asignar_modelo` (F25-06, D136): la orden falla con `E_ARG_INVALID` y la pista de `fijar`.
 
 `importar` busca `modelo\valvula.despiece.json` (`redes.despiece/1`) y lo comprueba contra los
 objetos del `.glb`: componentes con objeto, objetos declarados, volúmenes dentro de máx(0,5 %;
 1 cm³), mallas cerradas y múltiples, piezas exactas, unidades en metros y fuente en cada fila. `data.despiece.estado` dice
 `valido`, `ausente` o `invalido` y cada problema sale como aviso `W_DESPIECE_*` (`ok` sigue en
-`true`). Sin despiece válido la pieza se dibuja, pero sale en `sin_despiece` con el motivo y no se
-cuenta; el inspector dice «sin despiece: motivo» en ámbar.
+`true`; con `--capa`, `biblioteca validar --elemento` da el estado). Un despiece que no está en
+metros (`unidades`) o no es `redes.despiece/1` no entra en el elemento. Sin despiece válido la pieza
+se dibuja, pero sale en `sin_despiece` con el motivo y no se cuenta; el inspector dice «sin
+despiece: motivo» en ámbar.
 
 **Elemento de la biblioteca jerárquica (F25-01, docs/28).** Un elemento es una carpeta
 `<familia>/<nombre>/<MAYOR.MENOR>/` con su `elemento.json` (`redes.biblioteca/1`) y su `.glb`.
@@ -1982,8 +1993,8 @@ redes biblioteca importar --glb mi_valvula.glb --familia agua.valvula --capa usu
   Blender corre una copia de la receta: la capa oficial nunca se escribe.
 - `importar --glb … --capa usuario|empresa` deja una pieza propia (F20-15) como elemento de esa capa:
   el `.glb` tal cual, su `<pieza>.despiece.json`, el `apoyo` de su ancla `solera`, la licencia
-  (obligatoria) y `--nivel 0|1` (1 por omisión). Sin `--capa` sigue entrando en la biblioteca del
-  proyecto, para `biblioteca aplicar`.
+  (obligatoria) y `--nivel 0|1` (1 por omisión); se fija con `biblioteca fijar`. Sin `--capa` sigue
+  entrando en la biblioteca del proyecto, que ninguna orden asigna ya a mano desde F25-06.
 
 **Ensambles: `resolver` y `arbol` (F25-04, D129).** Un equipo, una sala o una instalación nombra
 sus componentes por referencia (`"ref": "pernos/hexagonal-iso4017@1"`, con `cantidad`,
@@ -2056,6 +2067,98 @@ redes -p red.redes importar plan --archivo plan.json [--sin-oficial]
 - `validar` también avisa `elemento_conexion` (una conexión sin tubo o un tubo sin conexión) y
   `elemento_parametro` (un parámetro que contradice al nodo, como `dn_mm` frente a
   `diametro_nominal`): se muestran, no se corrigen.
+
+**Cambiar el elemento o la versión de un nodo: `fijar` (F25-06, D136).** Publicar una versión
+nueva no cambia ningún proyecto: el revisor la pide a mano, nodo por nodo o por familia.
+
+```powershell
+redes -p red.redes biblioteca fijar --elemento oficial/valvulas/compuerta-bridada@1.1 --codigo VL-111
+redes -p red.redes biblioteca fijar --elemento valvulas/compuerta-bridada@1.1 --familia agua.valvula --subtipo compuerta
+redes -p red.redes biblioteca fijar --elemento usuario/valvulas/compuerta-bridada@1.1 --codigo VL-111 --dry-run
+```
+
+- `--elemento` es `[capa/]familia/nombre@MAYOR.MENOR`, con la versión exacta (`biblioteca lista
+  --versiones` dice cuáles hay). Sin capa gana la más cercana y avisa `W_ELEMENTO_SOMBREADO`.
+- Los nodos van por `--codigo` (se repite; un código repetido cuenta una vez) **o** por `--familia`
+  `[--subtipo]`, nunca los dos ni ninguno. Un elemento se fija en nodos, no en tramos.
+- Las capas son las de `lista` (mismas variables); `--sin-oficial` apaga la oficial en esta orden.
+  Sin ninguna capa encendida solo vale una referencia con capa que el proyecto ya fijó.
+- Resuelve el árbol una vez, valida cada elemento como `biblioteca validar` y comprueba los
+  parámetros que el nodo ya tenía (los del plan, con su fuente, que se conservan) y su familia
+  contra el elemento nuevo. Todo o nada: si un nodo no puede recibirlo, ninguno cambia.
+- Guarda como toda orden: bajo el cerrojo del `.redes` (D147), con la copia del árbol nuevo en
+  `biblioteca\elementos\<huella>\` y sin la del árbol que ya no usa ningún nodo (si ningún otro
+  `.redes` ni rescate de la carpeta la cita). La carpeta de copias la comparten los `.redes` de la
+  carpeta: cada guardado la retiene (`biblioteca\elementos.cerrojo`) mientras escribe y borra copias.
+- Si una copia no se puede borrar (otro programa la tiene abierta), la orden sale igual `ok:true` y
+  `data.copias_sin_borrar` dice cuál (`copia`: `biblioteca/elementos/<huella>`, y `motivo`); se
+  puede borrar a mano.
+- El sobre `biblioteca.fijar` trae `data.aplicados` (cuántos nodos cambiaron), `data.codigos`,
+  `data.referencia` (la completa, con la capa que ganó), `data.huella` (BLAKE3 de su
+  `elemento.json`), `data.revision` y `data.guardado`, y los avisos de las capas. Con `--dry-run` el
+  sobre es el mismo con `guardado: false`, y no se escribe nada.
+- Un nodo que ya tiene esa referencia no cambia: `aplicados: 0`, la revisión no sube y el journal no
+  gana entrada.
+- El journal gana una entrada `asignar_elemento` con la referencia completa, la huella y, si se pidió
+  por código, los códigos. Esa entrada, copiada a un lote (§5.3.2), fija lo mismo en otro proyecto.
+- Rechazos (`ok:false`, salida ≠ 0, nada escrito; el mensaje nombra la referencia y el nodo):
+  `E_BIB_REFERENCIA` (referencia mal formada, `@MAYOR` sin menor, elemento o versión que no está en
+  las capas encendidas, parámetro del nodo fuera de lo que declara el elemento; la pista dice
+  `biblioteca lista --versiones`); el `E_BIB_*` de `validar` si el elemento no pasa; `E_ARG_INVALID`
+  (familia del elemento distinta de la del nodo, un tramo, códigos y familia a la vez o ninguno);
+  `E_STATE_NOT_FOUND` (un código que no existe, una familia sin nodos); `E_BIB_VERSION_PUBLICADA` (la
+  huella pedida en un lote no es la de esa versión en la capa, o la del árbol que el proyecto ya
+  fijó; la huella se compara sin distinguir mayúsculas). La pista depende de la causa: otra
+  familia, un tramo, o cómo nombrar los nodos.
+
+**`W_ELEMENTO_ALTERADO`: una versión fijada que la capa trae con otra huella (F25-06, D-1 (a)).**
+Toda orden de la CLI que abre un proyecto con elementos fijados (`cantidades`, `validar`, `proyecto
+info`, `fijar`…) compara la huella de cada elemento de cada árbol fijado con la que anota el
+`indice.json` de su capa, con las capas de la orden (`--sin-oficial` apaga la oficial donde la orden
+lo admite). Si difiere, alguien alteró una versión publicada, y el sobre trae el aviso con la
+referencia, los nodos que la usan y las dos huellas (`details.referencia`, `details.nodos`,
+`details.huella_proyecto`, `details.huella_capa`; el mensaje no nombra la carpeta de la capa).
+
+- El proyecto sigue con su copia: se dibuja y se cuenta igual, y la orden no reescribe nada.
+- Qué hacer: `redes biblioteca validar --capa <raíz>` dice qué cambió en la capa. Una versión
+  publicada no se altera: se publica otra (`@1.1`) y se fija a mano con `biblioteca fijar`.
+- Solo se lee el índice de cada capa, nunca un manifiesto: unos bytes cambiados sin rehacer el índice
+  no dan el aviso (los ve `validar --capa`). Una capa sin índice o con el índice ilegible no avisa, ni
+  una versión que la capa ya no tiene (en su índice o en su carpeta). Un proyecto sin elementos
+  fijados no lee ninguna capa.
+- Costo: leer el `indice.json` de cada capa de la que el proyecto fijó algo y buscar (sin abrirlo) el
+  manifiesto de cada elemento fijado; sin recorrer la capa. Medido en release con la capa oficial y
+  30 árboles fijados: +2 ms por orden (`docs/changes/archive/2026-12-15-fijar-elemento/evidencia/07-aviso-alterado.txt`);
+  en una carpeta de red o con 5 000 elementos, sin verificar.
+- Publicar `@1.1` sin fijarla no cambia nada: el proyecto sigue en `@1.0`, sin aviso.
+- La app no lo comprueba al abrir (D-1 (a)).
+
+**En la app: el selector «Elemento» del inspector (F25-06).** Con un nodo seleccionado, la sección
+«Elemento» de la tarjeta dice qué elemento tiene fijado (o «sin elemento de la biblioteca») y trae
+el botón **Cambiar elemento** (clave `elemento-elegir`).
+
+- Las capas son las de la CLI: la app lee al arrancar `REDES_BIBLIOTECA_USUARIO` (o
+  `%APPDATA%\Redes\biblioteca`), `REDES_BIBLIOTECA` (su `elementos\`) y `REDES_BIBLIOTECA_OFICIAL` (o
+  `biblioteca\` junto al programa). La oficial no se apaga desde la app: esa preferencia es del
+  panel Bibliotecas (F25-14).
+- Abrir un proyecto no lee ninguna capa (D-1 (a)). La app las lee la primera vez que se pulsa
+  **Cambiar elemento**, y una sola vez por sesión: si una capa cambia, se ve al volver a abrir la app.
+- Lista los elementos de las capas encendidas cuya `familia_redes` es la del nodo, cada uno con sus
+  versiones (`1.1 · oficial`), de la capa más cercana que la tiene. La fijada dice «(actual)».
+  Cada versión tiene la clave `elemento-version-<capa>/<familia>/<nombre>@<versión>`.
+- Elegir una aplica `asignar_elemento` con esa referencia (con capa) para el nodo, como
+  `redes biblioteca fijar --elemento <ref> --codigo <nodo>`: deja el mismo proyecto, la misma entrada
+  del journal y, al guardar, las mismas copias. `Ctrl Z` lo deshace (nodo, árbol fijado y entrada) y
+  `Ctrl Y` lo rehace. El elemento nuevo se dibuja con su modelo cuando se guarda, porque se dibuja
+  desde la copia junto al `.redes`; hasta entonces el nodo lleva su pieza de respaldo.
+- Elegir la versión que el nodo ya tiene no cambia nada («VL-111 ya tiene …»).
+- Un rechazo (parámetro del nodo fuera de lo que declara la versión, elemento que no pasa
+  `validar`…) pone en la barra de estado «No se fijó <ref> en <nodo>: <motivo>», y el proyecto no
+  cambia.
+- Sin ninguna capa encendida dice «No hay bibliotecas encendidas», con las variables que las
+  encienden. Una capa que no se puede leer da «No se pudieron leer las bibliotecas: <motivo>». Si
+  ninguna capa trae elementos de la familia del nodo: «Ninguna biblioteca encendida trae elementos
+  de <familia>».
 
 ### 5.8 Paquete portable (F11, F17-10)
 

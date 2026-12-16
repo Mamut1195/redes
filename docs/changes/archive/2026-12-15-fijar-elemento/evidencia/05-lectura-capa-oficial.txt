@@ -1,0 +1,9 @@
+# F25-06 ticket 05, REN: primera lectura de las capas (Library::load) con la capa oficial del repo
+# orden: target\release\redes.exe biblioteca lista --capa oficial  (REDES_BIBLIOTECA_OFICIAL=biblioteca-oficial, APPDATA vacio)
+# fecha: 2026-12-15; maquina: portatil RTX 3060, disco local; meta.duration_ms incluye armar el sobre
+corrida 1 : duration_ms=60 elementos=36 indice=recorrida
+corrida 2 : duration_ms=52 elementos=36 indice=recorrida
+corrida 3 : duration_ms=53 elementos=36 indice=recorrida
+corrida 4 : duration_ms=54 elementos=36 indice=recorrida
+corrida 5 : duration_ms=54 elementos=36 indice=recorrida
+corrida 6 : duration_ms=53 elementos=36 indice=recorrida

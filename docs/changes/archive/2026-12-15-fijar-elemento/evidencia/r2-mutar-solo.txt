@@ -1,0 +1,151 @@
+
+=== copias-borra-lo-del-rescate
+== Mutacion: copias-borra-lo-del-rescate - borrar la copia que cita el rescate u otro proyecto de la carpeta (F25-06, CA-12, D148)
+   Detectada por library_pin::tests::assign_element::undo_and_save::ca12_a_copy_
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-con-rescate-ilegible
+== Mutacion: copias-con-rescate-ilegible - borrar copias aunque el rescate u otro proyecto de la carpeta no se pueda leer (F25-06, CA-12, D148)
+   Detectada por library_pin::tests::assign_element::undo_and_save::b1_an_unreadable_neighbour
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-antes-del-redes
+== Mutacion: copias-antes-del-redes - borrar las copias antes de escribir el .redes (F25-06, FIA)
+   Detectada por library_pin::tests::assign_element::undo_and_save::fia_a_save_that_cannot_write
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-sin-nombrar-la-que-queda
+== Mutacion: copias-sin-nombrar-la-que-queda - callar la copia que no se pudo borrar tras escribir el .redes (F25-06, B2, error-tragado)
+   Detectada por library_pin::tests::assign_element::undo_and_save::fia_b2_
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-sin-cerrojo
+== Mutacion: copias-sin-cerrojo - escribir y borrar copias sin retener la carpeta de copias: otro guardado de la carpeta se cruza (F25-06, B1)
+   Detectada por library_pin::tests::assign_element::undo_and_save::b1_copies_are_written_and_taken_out_only_while
+Todas las mutaciones fueron detectadas.
+exit 0
+=== rescate-sin-cerrojo
+== Mutacion: rescate-sin-cerrojo - escribir las copias del rescate sin retener la carpeta de copias (F25-06, B1, D148)
+   Detectada por library_pin::tests::assign_element::undo_and_save::b1_a_save_or_a_rescue_that_cannot_hold
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-cerrojo-solo-con-elementos
+== Mutacion: copias-cerrojo-solo-con-elementos - borrar sin cerrojo las copias de un proyecto que ya no fija nada (F25-06, B1)
+   Detectada por library_pin::tests::assign_element::undo_and_save::b1_copies_are_written_and_taken_out_only_while
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-faltantes-sin-rechazo
+== Mutacion: copias-faltantes-sin-rechazo - guardar un .redes que cita una copia que ya no esta y no tiene sus bytes (F25-06, B1)
+   Detectada por library_pin::tests::assign_element::undo_and_save::b1_undoing_after_another_project
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-faltantes-sin-pendientes
+== Mutacion: copias-faltantes-sin-pendientes - rechazar el guardado de un elemento recien fijado cuyas copias aun estan en memoria (F25-06, B1)
+   Detectada por library_pin::tests::assign_element::undo_and_save::ca12_a_save_takes_out
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-solo-lo-que-dejo-de-citar
+== Mutacion: copias-solo-lo-que-dejo-de-citar - borrar una copia que este proyecto nunca cito, quiza en el historial de otra ventana (F25-06, B1)
+   Detectada por library_pin::tests::assign_element::undo_and_save::b1_a_save_takes_out_only_the_copies_it_stopped_citing
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-vecino-en-mayusculas
+== Mutacion: copias-vecino-en-mayusculas - no contar b.REDES ni su rescate como vecinos y borrar sus copias (F25-06, B1, r1-adv-3)
+   Detectada por library_pin::tests::assign_element::undo_and_save::b1_a_neighbour_or_rescue_named_in_capitals
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-carpeta-en-mayusculas
+== Mutacion: copias-carpeta-en-mayusculas - tomar por otra la carpeta de copia escrita en mayusculas (F25-06, B1)
+   Detectada por library_pin::tests::assign_element::undo_and_save::b1_a_copy_folder_in_capitals
+Todas las mutaciones fueron detectadas.
+exit 0
+=== copias-sin-historial
+== Mutacion: copias-sin-historial - guardar borra la copia que cita el historial de deshacer: Ctrl Z deja el .redes sin ella (F25-06, DAT-01)
+   Detectada por library_pin::tests::assign_element::undo_and_save::dat01_
+Todas las mutaciones fueron detectadas.
+exit 0
+=== cli-copias-sin-borrar-fuera-del-sobre
+== Mutacion: cli-copias-sin-borrar-fuera-del-sobre - no decir en el sobre que copia quedo sin borrar (F25-06, B2)
+   Detectada por b2_a_copy_held_open
+Todas las mutaciones fueron detectadas.
+exit 0
+=== app-aviso-sin-la-copia
+== Mutacion: app-aviso-sin-la-copia - la barra de estado no dice que copia quedo sin borrar (F25-06, B2)
+   Detectada por b2_a_save_that_left_a_copy_is_a_save
+Todas las mutaciones fueron detectadas.
+exit 0
+=== fijar-huella-en-mayusculas
+== Mutacion: fijar-huella-en-mayusculas - rechazar la huella correcta escrita en mayusculas (F25-06, observacion 1)
+   Detectada por library_pin::tests::assign_element::obs1_a_fingerprint_in_capitals
+Todas las mutaciones fueron detectadas.
+exit 0
+=== fijar-huella-comparada-con
+== Mutacion: fijar-huella-comparada-con - decir «la capa trae» cuando se compara con la copia del proyecto (F25-06, observacion 1)
+   Detectada por library_pin::tests::assign_element::obs1_a_fingerprint_in_capitals
+Todas las mutaciones fueron detectadas.
+exit 0
+=== fijar-pista-de-familia
+== Mutacion: fijar-pista-de-familia - dar la pista de --codigo/--familia a un nodo de otra familia (F25-06, observacion 1)
+   Detectada por library_pin::tests::assign_element::obs1_another_family
+Todas las mutaciones fueron detectadas.
+exit 0
+=== fijar-pista-de-tramo
+== Mutacion: fijar-pista-de-tramo - dar la pista de --codigo/--familia a un tramo (F25-06, observacion 1)
+   Detectada por library_pin::tests::assign_element::obs1_another_family
+Todas las mutaciones fueron detectadas.
+exit 0
+=== app-rechazo-bajo-otro-nodo
+== Mutacion: app-rechazo-bajo-otro-nodo - dejar el rechazo del selector bajo otro nodo (F25-06, observacion 2)
+   Detectada por obs2_a_refusal_is_shown_only_under_the_node
+Todas las mutaciones fueron detectadas.
+exit 0
+=== app-fuente-vacia
+== Mutacion: app-fuente-vacia - mostrar «fuente:» vacia en vez de «—» (F25-06, observacion 2)
+   Detectada por obs2_an_element_without_source
+Todas las mutaciones fueron detectadas.
+exit 0
+=== asignar-elemento-sin-rechazo-por-huella
+== Mutacion: asignar-elemento-sin-rechazo-por-huella - aplicar un lote cuya huella no es la de la version publicada (F25-06)
+   Detectada por library_pin::tests::assign_element::ca05_
+Todas las mutaciones fueron detectadas.
+exit 0
+=== guardar-comprueba-despues
+== Mutacion: guardar-comprueba-despues - escribir el terreno y el .redes antes de comprobar la revision en disco (C4, CA-10)
+   Detectada por ca10_a_save_over_a_newer_revision_is_refused_and_writes_nothing
+Todas las mutaciones fueron detectadas.
+exit 0
+=== pieza-fijada-sin-densidad
+== Mutacion: pieza-fijada-sin-densidad - perder la densidad declarada de una fila del elemento fijado y no pesar su linea (F25-06, D51)
+   Detectada por a_declared_density_weighs_its_line_of_the_bill
+Todas las mutaciones fueron detectadas.
+exit 0
+=== elemento-copia-al-guardar
+== Mutacion: elemento-copia-al-guardar - guardar en otra carpeta sin llevar las copias de los elementos (F25-05)
+   Detectada por library_pin::tests::the_save_writes_the_copies_and_the_project_opens_and_saves_elsewhere_without_layers
+Todas las mutaciones fueron detectadas.
+exit 0
+=== fijar-familia-del-nodo
+== Mutacion: fijar-familia-del-nodo - fijar un elemento en un nodo de otra familia (F25-06)
+   Detectada por library_pin::tests::ca07_
+Todas las mutaciones fueron detectadas.
+exit 0
+=== fijar-familia-con-capas
+== Mutacion: fijar-familia-con-capas - no comprobar la familia del elemento que dan las capas (F25-06)
+   Detectada por library_pin::tests::ca07_
+Todas las mutaciones fueron detectadas.
+exit 0
+=== fijar-familia-sin-capas
+== Mutacion: fijar-familia-sin-capas - no comprobar sin capas la familia del elemento ya fijado (F25-06)
+   Detectada por library_pin::tests::ca07_an_element_of_another_family_names_both_families
+Todas las mutaciones fueron detectadas.
+exit 0
+=== app-escritor-sin-historial
+== Mutacion: app-escritor-sin-historial - el guardado en segundo plano pierde las copias del historial que le pidio la ventana (F25-06, DAT-01, CA-02)
+   Detectada por ca_02_with_a_save_between_choosing_and_undoing
+Todas las mutaciones fueron detectadas.
+exit 0
+=== app-guardar-sin-historial
+== Mutacion: app-guardar-sin-historial - la app guarda sin las copias que cita su historial de deshacer (F25-06, DAT-01, CA-02)
+   Detectada por dat_01_saving_between_choosing_and_undoing
+Todas las mutaciones fueron detectadas.
+exit 0

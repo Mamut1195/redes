@@ -25,7 +25,7 @@ expression: schema
       ],
       [
         "E_PROJ_SCHEMA",
-        "el .redes no es de la versión vigente (redes.project/10): antes de v1 no se convierte; se regenera reimportando la entrega",
+        "el .redes no es de la versión vigente (redes.project/11): antes de v1 no se convierte; se regenera reimportando la entrega",
         4
       ],
       [
@@ -365,12 +365,12 @@ expression: schema
       ],
       [
         "E_BIB_VERSION_PUBLICADA",
-        "biblioteca importar --elemento: la capa ya tiene esa versión del elemento con otro contenido; una versión publicada no se toca: publique otra MAYOR.MENOR (D140). Si el contenido es el mismo, no es error: no se copia nada",
+        "biblioteca importar --elemento: la capa ya tiene esa versión del elemento con otro contenido; una versión publicada no se toca: publique otra MAYOR.MENOR (D140). Si el contenido es el mismo, no es error: no se copia nada. biblioteca fijar o un lote con asignar_elemento: la huella pedida no es la del manifiesto de esa versión en la capa (sus bytes cambiaron); el proyecto no cambia",
         5
       ],
       [
         "E_BIB_REFERENCIA",
-        "biblioteca validar, resolver o arbol: un componente o una unión del elemento no se sostiene: referencia mal formada ([capa/]familia/nombre@MAYOR[.MENOR]), elemento o versión que no está en las capas encendidas, componente de nivel mayor que el elemento que lo usa, parámetro que el componente no declara o fuera de sus valores o de su rango (nunca se ajusta), cantidad 0 o distinta del número de instancias, instancia con posición no finita o giro no unitario, o unión que nombra una parte o una conexión que no hay; el mensaje nombra el archivo y el campo",
+        "biblioteca validar, resolver, arbol o fijar: un componente o una unión del elemento no se sostiene: referencia mal formada ([capa/]familia/nombre@MAYOR[.MENOR]), elemento o versión que no está en las capas encendidas, componente de nivel mayor que el elemento que lo usa, parámetro que el componente no declara o fuera de sus valores o de su rango (nunca se ajusta), cantidad 0 o distinta del número de instancias, instancia con posición no finita o giro no unitario, o unión que nombra una parte o una conexión que no hay; el mensaje nombra el archivo y el campo. En fijar, también la versión sin menor (se fija una exacta), sin capas una referencia que el proyecto no tiene fijada, y los parámetros de un nodo fuera de lo que declara el elemento: el mensaje nombra el elemento y el nodo",
         1
       ],
       [
@@ -646,6 +646,11 @@ expression: schema
       [
         "W_ELEMENTO_NO_ENCONTRADO",
         "importar plan: el elemento que el plan pide para un nodo no está en ninguna capa encendida (o su versión no existe, sus parámetros salen de lo declarado o no pasa `biblioteca validar`); la importación sigue, el nodo se dibuja con su pieza de respaldo, `validar` da `elemento_sin_biblioteca` y la lista de materiales pone «sin dato» (docs/28 §8.4)",
+        0
+      ],
+      [
+        "W_ELEMENTO_ALTERADO",
+        "toda orden de la CLI que abre un proyecto con elementos fijados: el índice de la capa encendida anota otra huella para una versión que el proyecto fijó (alguien alteró una versión publicada); el aviso nombra la referencia, los nodos y las dos huellas. El proyecto sigue con su copia, se dibuja y se cuenta igual y no se reescribe nada; `biblioteca validar --capa <raíz>` dice qué cambió en la capa (docs/28 §6.3)",
         0
       ],
       [
@@ -1732,33 +1737,33 @@ expression: schema
       {
         "argumentos": [
           {
-            "ayuda": "Identificador de la pieza en `biblioteca.json`",
-            "nombre": "modelo",
+            "ayuda": "Referencia `[capa/]familia/nombre@MAYOR.MENOR`, con la versión exacta (`biblioteca lista --versiones` dice cuáles hay)",
+            "nombre": "elemento",
             "requerido": true
           },
           {
-            "ayuda": "Código de un nodo al que se aplica; se repite para varios (como el selector del inspector). Un tramo no lleva modelo a mano: se dibuja con la pieza que hornea su receta (`biblioteca hornear`)",
+            "ayuda": "Código de un nodo que recibe el elemento; se repite para varios. Excluye --familia",
             "nombre": "codigo",
             "requerido": false
           },
           {
-            "ayuda": "Familia a la que se aplica (`agua.valvula`, `saneamiento.pozo`…)",
+            "ayuda": "Familia Redes de los nodos que lo reciben (`agua.valvula`…). Excluye --codigo",
             "nombre": "familia",
             "requerido": false
           },
           {
-            "ayuda": "Restringe a un subtipo",
+            "ayuda": "Restringe --familia a un subtipo",
             "nombre": "subtipo",
             "requerido": false
           },
           {
-            "ayuda": "Carpeta del proyecto (donde vive `biblioteca.json`)",
-            "nombre": "carpeta",
+            "ayuda": "Apaga la capa oficial en esta orden (nunca en el proyecto; D142)",
+            "nombre": "sin-oficial",
             "requerido": false
           }
         ],
-        "descripcion": "Asigna un modelo de la biblioteca a unos nodos (por código) o a los de una familia y les pasa sus medidas",
-        "nombre": "biblioteca aplicar"
+        "descripcion": "Fija en unos nodos (por código) o en los de una familia un elemento de las capas, con su versión exacta (F25-06, D136, docs/28 §6.3)",
+        "nombre": "biblioteca fijar"
       },
       {
         "argumentos": [
@@ -2201,33 +2206,33 @@ expression: schema
         {
           "campos": [
             {
-              "nombre": "modelo",
-              "requerido": false,
-              "tipo": "texto"
+              "nombre": "elemento",
+              "requerido": true,
+              "tipo": "texto: referencia [capa/]familia/nombre@MAYOR.MENOR; en el journal, la completa con la capa que ganó"
             },
             {
               "nombre": "codigos",
               "requerido": false,
-              "tipo": "lista de códigos"
+              "tipo": "lista de códigos de nodo; en el journal, los canónicos"
             },
             {
               "nombre": "familia",
               "requerido": false,
-              "tipo": "texto"
+              "tipo": "texto: familia Redes de los nodos; excluye codigos"
             },
             {
               "nombre": "subtipo",
               "requerido": false,
-              "tipo": "texto"
+              "tipo": "texto: solo con familia"
             },
             {
-              "nombre": "biblioteca",
-              "requerido": true,
-              "tipo": "texto: ruta del biblioteca.json; relativa a la carpeta del proyecto, o a la del lote en un lote"
+              "nombre": "huella",
+              "requerido": false,
+              "tipo": "texto: BLAKE3 del manifiesto del elemento; la escribe el canal en el journal; si la trae la petición y no coincide, se rechaza"
             }
           ],
-          "descripcion": "presentación: un modelo de la biblioteca para unos objetos, por código o por familia y subtipo (redes biblioteca aplicar)",
-          "op": "asignar_modelo"
+          "descripcion": "cambia el elemento de la biblioteca de unos nodos, o su versión, por código o por familia y subtipo, con las capas encendidas; todo o nada; el journal guarda la referencia completa y la huella (redes biblioteca fijar)",
+          "op": "asignar_elemento"
         },
         {
           "campos": [

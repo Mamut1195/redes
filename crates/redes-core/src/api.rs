@@ -30,11 +30,14 @@ pub use crate::model::{
     COTA_SOLERA, Dato, ElementId, EstadoObjeto, EstadoProyecto, JournalEntry, Link,
     NO_DECLARED_HEIGHTS, Node, PipeDrawing, Project, SIN_DATO, journal_identity,
 };
+pub use crate::pinned_element::UndoCopies;
 pub use crate::project_io::{
-    ProjectHold as ProyectoRetenido, find_upwards, find_upwards_in, hold as retener_proyecto,
-    load as abrir, load_from as abrir_de, revision_on_disk as revision_en_disco, save as guardar,
-    save_held as guardar_retenido, save_if_unchanged as guardar_si_no_cambio,
-    save_in as guardar_en, store_pyramid_cache,
+    CopyNotRemoved, ProjectHold as ProyectoRetenido, Saved, find_upwards, find_upwards_in,
+    hold as retener_proyecto, load as abrir, load_from as abrir_de,
+    revision_on_disk as revision_en_disco, save as guardar, save_held as guardar_retenido,
+    save_if_unchanged as guardar_si_no_cambio,
+    save_if_unchanged_keeping as guardar_si_no_cambio_conservando, save_in as guardar_en,
+    store_pyramid_cache,
 };
 pub use crate::project_io::{RESCUE_SCHEMA as ESQUEMA_RESCATE, rescue_path as ruta_de_rescate};
 pub use crate::redes_err;
@@ -276,6 +279,7 @@ pub mod biblioteca {
         anclas_de_glb, anclas_normalizadas, cantidades_glb, color_sugerido, leer_glb, mesh_objects,
         normalizar_glb, revisar, triangulos_de_glb,
     };
+    pub use crate::breakdown::BREAKDOWN_SCHEMA;
     pub use crate::gltf::{Vertice, glb_desde_vertices};
     pub use crate::library_assembly::{
         Assembly, AssemblyComponent, AssemblyError, AssemblyNode, ElementKey, MAX_ASSEMBLY_DEPTH,
@@ -290,8 +294,8 @@ pub mod biblioteca {
         COMPANY_ELEMENTS_DIR, ElementRef, INDEX_FILE, INDEX_SCHEMA, Imported, IndexEntry,
         IndexState, Layer, LayerCheck, LayerIndex, LayerWarning, Library, LibraryRoots,
         OFFICIAL_LIBRARY_ENV, OFFICIAL_PACKAGE_DIR, RECIPE_CONTRACT_SUFFIX, Resolution, Resolved,
-        USER_LIBRARY_ENV, Version, VersionRequest, check_layer, company_library_root,
-        import_element, layer_recipes, official_library_root, user_library_root, write_index,
+        RootsFromEnvironment, USER_LIBRARY_ENV, Version, VersionRequest, check_layer,
+        import_element, layer_recipes, library_roots, write_index,
     };
     pub use crate::library_layers::{
         SHADOWED_WARNING, STALE_INDEX_WARNING, UNREADABLE_ELEMENT_WARNING,
@@ -301,7 +305,10 @@ pub mod biblioteca {
         ImportedPiece, MANIFEST, PieceRequest, import_piece, prune_stale_pieces,
         record_baked_pieces,
     };
-    pub use crate::library_pin::{ELEMENT_NOT_FOUND_WARNING, WARNING_CODES as PIN_WARNING_CODES};
+    pub use crate::library_pin::{
+        AlteredElement, ELEMENT_NOT_FOUND_WARNING, WARNING_CODES as PIN_WARNING_CODES,
+        altered_elements,
+    };
     pub use crate::library_placement::{
         ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, damaged_copies, drawn_piece_id,
         draws_element, element_pieces, element_placement, pinned_element_of,
@@ -318,7 +325,8 @@ pub mod biblioteca {
         valve_sets,
     };
     pub use crate::user_piece::{
-        Problem, check_user_breakdown, invalid_breakdown_reason, missing_breakdown_reason,
+        PIECE_UNITS, Problem, check_user_breakdown, invalid_breakdown_reason,
+        missing_breakdown_reason,
     };
 }
 
