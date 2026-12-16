@@ -14,7 +14,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 |---|---|---|---|
 | 01 | construido (cadena horneada con Blender 5.1; tiempo y tamaño en `evidencia/01-tamano-y-horneado.md`) | cambio/vista-de-cerca | 39743f39 |
 | 02 | construido (pruebas CA-15 y CA-16 y dos mutaciones; sin código de producción; dudas de CA-15 y CA-16 abajo) | cambio/vista-de-cerca | este commit (… VR-03, ticket 02) |
-| 03 | listo | — | — |
+| 03 | construido (bocas al eje, D149; pruebas CA-01, CA-02, FIA y CA-05 con el binario real; 7 mutaciones; captura `out/vista-de-cerca/03-vl111-bridas.png`) | cambio/vista-de-cerca | este commit (… VR-01) |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
@@ -57,3 +57,15 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   1. (a)+(b): la captura de CA-16 es la de TB-111 a 1,5 m; la spec queda enmendada con la razón (a 2,5 m de VL-110 no cae ninguna unión).
   2. La junta no se inventa (D16): CA-16 la exige solo si un catálogo declara su material. Ticket aparte para el cierre: catálogo de la cadena demo que declare la junta como dato de ejemplo con fuente de demo, y rehornear.
   3. Aceptada la lectura de CA-15 (el único cambio es la pieza que dibuja cada objeto). Ticket aparte para el cierre: `proyecto diff` clasifica `modelo` como diseño y no compara el `modelo` de los tramos.
+- 03 (16/12): `library_placement::base_height` pone primero las bocas emparejadas en el eje
+  dibujado de sus tubos (promedio; un tubo sin cota o una boca sin Z no entran), después el `apoyo`
+  y después la solera (D149). `ElementPlacement` gana `placed_by` (`PlacedBy::PipeAxes(tramos)`,
+  `Support`, `Invert`, reexportado en `api::biblioteca`) y `support_offset_m` (altura por el apoyo
+  − altura por las bocas, solo con apoyo y tubos): VL-111 fijada a la bridada oficial da −0,50 m,
+  sin aplicarlo. La prueba existente `the_support_goes_to_the_invert_and_names_its_anchor` pasa a
+  `ca02_…` con un elemento sin tubos emparejados (listada en la spec). CA-05 va en
+  `crates/redes-cli/tests/vista_de_cerca.rs` (fija con el binario real sobre una copia de la
+  cadena y compara el extremo dibujado de TB-111/TB-112 con su boca por `model_placement`). La
+  escena de Blender (`blender_scene::add_nodes`) dibuja por `modelo`, no por el elemento fijado:
+  comparte `model_placement`, pero hoy no exporta VL-111 como elemento. Orquestador (16/12):
+  ticket aparte, fuera de este cambio (la escena de Blender exporta el elemento fijado).

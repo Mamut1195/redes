@@ -8310,10 +8310,60 @@ $mutaciones = @(
     @{
         Nombre = "elemento-apoyo-signo"
         Archivo = "crates/redes-core/src/library_placement.rs"
-        Patron = 'return node\.z_invert - support\[2\];'
-        Reemplazo = 'return node.z_invert + support[2];'
-        Prueba = "library_placement::tests::the_support_goes_to_the_invert_and_names_its_anchor"
-        Que = "subir el elemento en vez de apoyarlo en la solera (F25-05)"
+        Patron = '\|support\| node\.z_invert - support\[2\]'
+        Reemplazo = '|support| node.z_invert + support[2]'
+        Prueba = "library_placement::tests::ca02_without_met_pipes_the_support_goes_to_the_invert_and_names_its_anchor"
+        Que = "subir el elemento en vez de apoyarlo en la solera (F25-05, CA-02 de VR-01)"
+    },
+    @{
+        Nombre = "elemento-apoyo-manda"
+        Archivo = "crates/redes-core/src/library_placement.rs"
+        Patron = 'if on_axes\.is_empty\(\) \{'
+        Reemplazo = 'if on_axes.is_empty() || by_support.is_some() {'
+        Prueba = "library_placement::tests::ca01_met_pipes_put_the_mouths_on_their_axis_and_the_support_is_only_told"
+        Que = "el apoyo vuelve a mandar aunque haya tubos emparejados: la valvula 0,50 m bajo el eje (VR-01, D149)"
+    },
+    @{
+        Nombre = "elemento-apoyo-manda-escena"
+        Archivo = "crates/redes-core/src/library_placement.rs"
+        Patron = 'if on_axes\.is_empty\(\) \{'
+        Reemplazo = 'if on_axes.is_empty() || by_support.is_some() {'
+        Prueba = "ca05_tb111_and_tb112_enter_the_flanges_of_the_pinned_valve"
+        Paquete = "redes-cli"
+        Destino = "vista_de_cerca"
+        Que = "el apoyo vuelve a mandar: TB-111 y TB-112 no entran por las bridas de VL-111 fijada (VR-01, CA-05)"
+    },
+    @{
+        Nombre = "elemento-bocas-sin-z"
+        Archivo = "crates/redes-core/src/library_placement.rs"
+        Patron = 'let origin = axis - mouths\[c\]\.connection\.pos\[2\];'
+        Reemplazo = 'let origin = axis;'
+        Prueba = "library_placement::tests::ca01_met_pipes_put_the_mouths_on_their_axis_and_the_support_is_only_told"
+        Que = "poner el origen en el eje en vez de las bocas (VR-01, D149)"
+    },
+    @{
+        Nombre = "elemento-un-solo-tubo"
+        Archivo = "crates/redes-core/src/library_placement.rs"
+        Patron = 'let base_m = on_axes\.iter\(\)\.map\(\|\(h, _\)\| h\)\.sum::<f64>\(\) / on_axes\.len\(\) as f64;'
+        Reemplazo = 'let base_m = on_axes[0].0;'
+        Prueba = "library_placement::tests::mouths_on_different_axes_sit_on_the_average_and_a_pipe_without_height_is_left_out"
+        Que = "colocar por un solo tubo en vez del promedio de sus bocas (VR-01, D149)"
+    },
+    @{
+        Nombre = "elemento-boca-sin-cota"
+        Archivo = "crates/redes-core/src/library_placement.rs"
+        Patron = 'origin\.is_finite\(\)\.then_some'
+        Reemplazo = 'true.then_some'
+        Prueba = "library_placement::tests::mouths_on_different_axes_sit_on_the_average_and_a_pipe_without_height_is_left_out"
+        Que = "promediar una boca sin cota: el elemento sale NaN (VR-01, FIA)"
+    },
+    @{
+        Nombre = "elemento-diferencia-apoyo-signo"
+        Archivo = "crates/redes-core/src/library_placement.rs"
+        Patron = '\|on_support\| on_support - base_m'
+        Reemplazo = '|on_support| base_m - on_support'
+        Prueba = "library_placement::tests::ca01_met_pipes_put_the_mouths_on_their_axis_and_the_support_is_only_told"
+        Que = "dar la diferencia con el apoyo al reves (VR-01, D149)"
     },
     @{
         Nombre = "elemento-sin-malla"

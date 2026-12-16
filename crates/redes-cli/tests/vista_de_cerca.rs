@@ -394,6 +394,119 @@ fn ca15_the_baked_chain_is_the_same_network_as_the_unbaked_one() {
     }
 }
 
+const FLANGED_VALVE: &str = "oficial/valvulas/valvula-bridada@1.0";
+/// The drawn end of a pipe and its mouth agree to this (m).
+const ON_THE_MOUTH_M: f64 = 1e-3;
+
+/// A copy of the chain with VL-111 pinned to the official flanged valve by the real binary, with
+/// the repo's official layer only.
+fn chain_with_the_flanged_valve(name: &str) -> PathBuf {
+    let project = copy_the_chain(name);
+    let dir = project.parent().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_redes"))
+        .arg("-p")
+        .arg(&project)
+        .args([
+            "biblioteca",
+            "fijar",
+            "--elemento",
+            FLANGED_VALVE,
+            "--codigo",
+            "VL-111",
+        ])
+        .current_dir(dir)
+        .env(
+            "REDES_BIBLIOTECA_OFICIAL",
+            repo().join("biblioteca-oficial"),
+        )
+        .env("REDES_BIBLIOTECA", dir.join("empresa-ausente"))
+        .env("REDES_BIBLIOTECA_USUARIO", dir.join("usuario-ausente"))
+        .env_remove("APPDATA")
+        .output()
+        .expect("runs the binary");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    project
+}
+
+/// CA-05 (D149): with VL-111 pinned to the official flanged valve, the scene draws TB-111 and
+/// TB-112 from the valve's mouths: the drawn end of each pipe (the axis the scene lays them along)
+/// is at its mouth ± 1 mm, its mouth placed by `model_placement`, the placement the views share
+/// with the exports. The valve's `apoyo` would sit it 0.50 m lower: it is not applied.
+#[test]
+fn ca05_tb111_and_tb112_enter_the_flanges_of_the_pinned_valve() {
+    use redes_core::bake::{model_placement, piece_anchors};
+    use redes_core::library_placement::{drawn_piece_id, element_pieces};
+    use redes_core::pipe_layout::{NodeAnchors, drawn_axis_local};
+
+    let project = chain_with_the_flanged_valve("vista-cerca-ca05");
+    let dir = project.parent().unwrap();
+    let p = redes_core::project_io::load(&project).unwrap();
+    let mut library =
+        redes_core::biblioteca::Biblioteca::cargar(&dir.join("biblioteca.json")).unwrap();
+    library.piezas.extend(element_pieces(&p, dir));
+    let piece_of = |n: &redes_core::model::Node| {
+        let id = drawn_piece_id(&p, n)?;
+        library.piezas.iter().find(|e| e.id == id)
+    };
+    let mut anchors = NodeAnchors::default();
+    for n in p.nodes.iter().filter(|n| !n.deleted) {
+        if let Some(piece) = piece_of(n).filter(|e| !e.anclas.is_empty()) {
+            anchors.insert(n.id, piece_anchors(&p, n, piece));
+        }
+    }
+
+    let valve = p.node_by_code("VL-111").unwrap();
+    let piece = piece_of(valve).expect("VL-111 draws its pinned element");
+    assert_eq!(piece.id, format!("elemento:{FLANGED_VALVE}"));
+    let at = model_placement(&p, valve, piece);
+    let turn = at.rotation_deg.to_radians();
+    let valve_anchors = &anchors[&valve.id];
+    for code in ["TB-111", "TB-112"] {
+        let link = p.links.iter().find(|l| l.code == code).unwrap();
+        let (name, mouth) = valve_anchors
+            .iter()
+            .find(|(name, _)| name.ends_with(&format!("__{code}")))
+            .unwrap_or_else(|| panic!("{code} meets a connection of VL-111: {valve_anchors:?}"));
+        let axis = drawn_axis_local(&p, link, &anchors);
+        let end = if link.from == valve.id {
+            axis[0]
+        } else {
+            axis[axis.len() - 1]
+        };
+        let [mx, my, mz] = mouth.map(f64::from);
+        let expected = [
+            valve.pos.x - p.origin.x + mx * turn.cos() - my * turn.sin(),
+            valve.pos.y - p.origin.y + mx * turn.sin() + my * turn.cos(),
+            at.base_m + mz,
+        ];
+        assert!(
+            (end[2] - expected[2]).abs() < ON_THE_MOUTH_M,
+            "{code} ends at {:.4} m, its mouth {name} is at {:.4} m",
+            end[2],
+            expected[2]
+        );
+        let plan = (end[0] - expected[0]).hypot(end[1] - expected[1]);
+        assert!(
+            plan < ON_THE_MOUTH_M,
+            "{code} ends {plan:.4} m from {name} in plan"
+        );
+    }
+    let placed = redes_core::library_placement::element_placement(&p, valve).unwrap();
+    assert!(
+        (placed.base_m - at.base_m).abs() < ON_THE_MOUTH_M,
+        "the views and the exports place VL-111 alike"
+    );
+    let offset = placed.support_offset_m.expect("the valve has a support");
+    assert!(
+        (offset + 0.50).abs() < ON_THE_MOUTH_M,
+        "the support would sit it 0.50 m lower, not applied: {offset}"
+    );
+}
+
 /// CA-14: the versioned chain opens (`ok:true`, exit 0); every link draws a baked piece with its
 /// file beside the chain, and every node a recipe draws has its piece or is reported unbaked with
 /// `W_PARAMETRO_FALTANTE` and what it lacks.

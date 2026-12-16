@@ -4,9 +4,10 @@
 //! The element turns about Z so its connections face the pipes that reach the node: each pipe
 //! meets the free connection of its DN closest to its direction, and among the turns that put a
 //! connection on a pipe the one that meets most pipes, then the one that sends the water in at an
-//! `entrada` and out at a `salida`, then the straightest wins. Its `apoyo` goes to the node's
-//! invert; without one, its connections go to the axis of their pipes. The pipes are drawn from
-//! the mouth of their connection (`<conexión>__<tramo>`, as `pipe_layout::wall_offset` reads it).
+//! `entrada` and out at a `salida`, then the straightest wins. Its met connections go to the drawn
+//! axis of their pipes; only with none met does its `apoyo` go to the node's invert (D149). The
+//! pipes are drawn from the mouth of their connection (`<conexión>__<tramo>`, as
+//! `pipe_layout::wall_offset` reads it).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -120,6 +121,29 @@ pub struct ElementPlacement {
     pub free_connections: Vec<String>,
     /// Pipes that reach the node and meet no free connection of their DN.
     pub unmet_links: Vec<String>,
+    /// What gave [`ElementPlacement::base_m`].
+    pub placed_by: PlacedBy,
+    /// Height the support would give the origin minus the one its mouths on the pipes give (m):
+    /// only with a support and met pipes, told and never applied (D149).
+    pub support_offset_m: Option<f64>,
+}
+
+/// What a pinned element's height comes from (D149).
+#[derive(Clone, Debug, PartialEq)]
+pub enum PlacedBy {
+    /// Its met connections on the drawn axis of these pipes, by code (on average).
+    PipeAxes(Vec<String>),
+    /// No pipe met: its support on the node's invert.
+    Support,
+    /// No pipe met and no support: its origin on the node's invert.
+    Invert,
+}
+
+/// The height of an element's origin and what gave it.
+struct BaseHeight {
+    base_m: f64,
+    placed_by: PlacedBy,
+    support_offset_m: Option<f64>,
 }
 
 /// A pipe as it reaches a node: its direction away from the node, its DN and its flow.
@@ -185,9 +209,12 @@ pub fn element_placement(p: &Project, node: &Node) -> Option<ElementPlacement> {
     if let Some(support) = pinned.support {
         anchors.insert(ANCLA_SOLERA.to_string(), lowered(support));
     }
+    let base = base_height(p, node, pinned, &pipes, &mouths, &meeting.pairs);
     Some(ElementPlacement {
         rotation_deg: meeting.rotation_deg,
-        base_m: base_height(p, node, pinned, &pipes, &mouths, &meeting.pairs),
+        base_m: base.base_m,
+        placed_by: base.placed_by,
+        support_offset_m: base.support_offset_m,
         anchors,
         free_connections: (0..mouths.len())
             .filter(|c| !meeting.pairs.iter().any(|&(_, m)| m == *c))
@@ -320,8 +347,9 @@ fn normalised(deg: f64) -> f64 {
     if d > 180.0 { d - 360.0 } else { d }
 }
 
-/// The height of the element's origin: its support on the node's invert; else its met
-/// connections on the axis of their pipes, on average; else the node's invert.
+/// The height of the element's origin (D149): its met connections on the drawn axis of their
+/// pipes, on average; else its support on the node's invert; else the node's invert. With a
+/// support and met pipes, the support's height is only told, as its difference.
 fn base_height(
     p: &Project,
     node: &Node,
@@ -329,23 +357,34 @@ fn base_height(
     pipes: &[PipeAt],
     mouths: &[Mouth],
     pairs: &[(usize, usize)],
-) -> f64 {
-    if let Some(support) = pinned.support {
-        return node.z_invert - support[2];
-    }
-    let on_axes: Vec<f64> = pairs
+) -> BaseHeight {
+    let by_support = pinned.support.map(|support| node.z_invert - support[2]);
+    let on_axes: Vec<(f64, &str)> = pairs
         .iter()
         .filter_map(|&(l, c)| {
             let link = pipes[l].link;
             let invert = drawn_invert_at(p, link, !pipes[l].incoming).ok()?;
             let axis = invert + drawing_bore_m(p, link) * 0.5;
-            Some(axis - mouths[c].connection.pos[2])
+            let origin = axis - mouths[c].connection.pos[2];
+            origin.is_finite().then_some((origin, link.code.as_str()))
         })
         .collect();
     if on_axes.is_empty() {
-        node.z_invert
-    } else {
-        on_axes.iter().sum::<f64>() / on_axes.len() as f64
+        let (base_m, placed_by) = match by_support {
+            Some(on_support) => (on_support, PlacedBy::Support),
+            None => (node.z_invert, PlacedBy::Invert),
+        };
+        return BaseHeight {
+            base_m,
+            placed_by,
+            support_offset_m: None,
+        };
+    }
+    let base_m = on_axes.iter().map(|(h, _)| h).sum::<f64>() / on_axes.len() as f64;
+    BaseHeight {
+        base_m,
+        placed_by: PlacedBy::PipeAxes(on_axes.iter().map(|(_, c)| c.to_string()).collect()),
+        support_offset_m: by_support.map(|on_support| on_support - base_m),
     }
 }
 

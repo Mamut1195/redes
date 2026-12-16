@@ -137,16 +137,124 @@ fn a_pipe_of_another_dn_meets_no_connection_and_a_mouth_stays_free() {
     assert_eq!(at.free_connections, vec!["salida".to_string()]);
 }
 
-#[test]
-fn the_support_goes_to_the_invert_and_names_its_anchor() {
+/// A connection whose mouth sits `z` above the element's origin.
+fn raised(name: &str, x: f64, z: f64, dn_mm: u32) -> PinnedConnection {
+    PinnedConnection {
+        pos: [x, 0.0, z],
+        ..connection(name, x, dn_mm)
+    }
+}
+
+/// The valve of the chain demo (D149): mouths 0.10 m above its origin, its support at the origin,
+/// and the node's invert 0.6 m under the drawn axis of its pipes (2500 m).
+fn flanged_valve_over_a_deep_invert() -> Project {
     let mut p = line_through_valve(0.0);
-    let mut element = valve(vec![connection("entrada", -0.105, 150)]);
+    p.node_by_code_mut("VL-111").unwrap().z_invert = 2499.4;
+    let mut element = valve(vec![
+        raised("entrada", -0.14, 0.10, 150),
+        raised("salida", 0.14, 0.10, 150),
+    ]);
+    element.support = Some([0.0, 0.0, 0.0]);
+    pin(&mut p, element);
+    p
+}
+
+/// CA-01 (D149): with its connections met by its pipes the element puts its mouths on their drawn
+/// axis, whatever its support asks; the support's height is only told as the difference.
+#[test]
+fn ca01_met_pipes_put_the_mouths_on_their_axis_and_the_support_is_only_told() {
+    let p = flanged_valve_over_a_deep_invert();
+    let before = serde_json::to_string(&p).unwrap();
+    let at = placed(&p);
+    for (anchor, mouth) in [("entrada__TB-1", -0.14), ("salida__TB-2", 0.14)] {
+        let a = at.anchors[anchor];
+        assert_eq!(a, [mouth, 0.0, 0.10], "{anchor} keeps its name and mouth");
+        let height = at.base_m + f64::from(a[2]);
+        assert!(
+            (height - 2500.0).abs() < 1e-3,
+            "{anchor} on the axis of its pipe: {height}"
+        );
+    }
+    assert_eq!(at.anchors[ANCLA_SOLERA], [0.0, 0.0, 0.0]);
+    assert_eq!(
+        at.placed_by,
+        PlacedBy::PipeAxes(vec!["TB-1".into(), "TB-2".into()])
+    );
+    let offset = at.support_offset_m.expect("support and pipes: two heights");
+    assert!(
+        (offset - (2499.4 - 2499.9)).abs() < 1e-9,
+        "the support would sit it 0.50 m lower: {offset}"
+    );
+    assert_eq!(
+        serde_json::to_string(&p).unwrap(),
+        before,
+        "no vertex nor height of the project changes (D46 P1)"
+    );
+}
+
+/// CA-02: with no connection met by a pipe the support goes to the node's invert; without support
+/// either, the origin does.
+#[test]
+fn ca02_without_met_pipes_the_support_goes_to_the_invert_and_names_its_anchor() {
+    let mut p = line_through_valve(0.0);
+    let mut element = valve(vec![raised("entrada", -0.105, 0.10, 200)]);
     element.support = Some([0.0, 0.0, -0.4]);
     pin(&mut p, element);
     let node = p.node_by_code("VL-111").unwrap();
     let at = placed(&p);
+    assert!(at.met.is_empty(), "no pipe of its DN: {:?}", at.met);
     assert!((at.base_m - (node.z_invert + 0.4)).abs() < 1e-9);
     assert_eq!(at.anchors[ANCLA_SOLERA], [0.0, 0.0, -0.4]);
+    assert_eq!(at.placed_by, PlacedBy::Support);
+    assert_eq!(at.support_offset_m, None);
+
+    p.elementos.get_mut(VALVE).unwrap().support = None;
+    let node = p.node_by_code("VL-111").unwrap();
+    let at = placed(&p);
+    assert!((at.base_m - node.z_invert).abs() < 1e-9);
+    assert_eq!(at.placed_by, PlacedBy::Invert);
+    assert!(!at.anchors.contains_key(ANCLA_SOLERA));
+    assert_eq!(at.support_offset_m, None);
+}
+
+/// FIA (D149): mouths whose pipes run at different axes sit on the average; a pipe without a
+/// drawn height at the node does not enter it, nor gives a NaN.
+#[test]
+fn mouths_on_different_axes_sit_on_the_average_and_a_pipe_without_height_is_left_out() {
+    let mut p = flanged_valve_over_a_deep_invert();
+    let tb2 = p.links.iter_mut().find(|l| l.code == "TB-2").unwrap();
+    for q in &mut tb2.path {
+        q.z = 2500.2;
+    }
+    let at = placed(&p);
+    assert!(
+        (at.base_m - (2500.1 - 0.10)).abs() < 1e-9,
+        "the average of both axes: {}",
+        at.base_m
+    );
+
+    let tb2 = p.links.iter_mut().find(|l| l.code == "TB-2").unwrap();
+    tb2.sin_dato.push(crate::model::COTA_SOLERA.into());
+    let at = placed(&p);
+    assert!(at.base_m.is_finite());
+    assert!(
+        (at.base_m - (2500.0 - 0.10)).abs() < 1e-9,
+        "only TB-1 gives a height: {}",
+        at.base_m
+    );
+    assert_eq!(at.placed_by, PlacedBy::PipeAxes(vec!["TB-1".into()]));
+
+    let tb2 = p.links.iter_mut().find(|l| l.code == "TB-2").unwrap();
+    tb2.sin_dato.retain(|k| k != crate::model::COTA_SOLERA);
+    let salida = &mut p.elementos.get_mut(VALVE).unwrap().connections[1];
+    salida.pos[2] = f64::NAN;
+    let at = placed(&p);
+    assert!(
+        (at.base_m - (2500.0 - 0.10)).abs() < 1e-9,
+        "a mouth without height gives none: {}",
+        at.base_m
+    );
+    assert_eq!(at.placed_by, PlacedBy::PipeAxes(vec!["TB-1".into()]));
 }
 
 #[test]

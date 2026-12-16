@@ -310,8 +310,8 @@ pub mod biblioteca {
         altered_elements,
     };
     pub use crate::library_placement::{
-        ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, damaged_copies, drawn_piece_id,
-        draws_element, element_pieces, element_placement, pinned_element_of,
+        ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, PlacedBy, damaged_copies,
+        drawn_piece_id, draws_element, element_pieces, element_placement, pinned_element_of,
     };
     pub use crate::library_ref::REFERENCE_FORM;
     pub use crate::pinned_element::{
