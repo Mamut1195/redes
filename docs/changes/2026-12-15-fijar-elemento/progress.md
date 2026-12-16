@@ -104,3 +104,10 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   - Dudas 2–4, 6 y 7: aceptadas tal como las propone el implementador.
   - Duda 5: `biblioteca::aplicar_a` con sus dos pruebas unitarias, `reimportar::keep_model_data` y la rama `modelo:` de `cantidades.rs` que ya nadie llama se retiran en este ticket, como parte del retiro de D-2 (a), si `codegraph impact` confirma que no tienen llamadores. Si la rama `modelo:` sigue sirviendo a lo horneado (D64), se queda.
 - 15/12, ticket 06 construido: `codegraph impact aplicar_a` solo dio sus dos pruebas → retirado con ellas; `keep_model_data` tiene llamador (`keep_library_presentation`, desde `preparar`) → se queda; la rama `modelo:` de `cantidades.rs` está en la comparación de volúmenes de lo horneado (D64) → se queda. El despiece del elemento fijado va en la `ficha` del árbol (`despiece`, `sin_despiece`), así entra en `/11` y en `guardar-abrir-identidad` (los 36 elementos oficiales traen despiece). Hallazgo previo de F25-12 que este conteo hacía peligroso: `importar --glb --capa` no miraba `unidades` ni `schema` del `.despiece.json`; ahora no copia uno que no está en metros. Sin `--capa`, `biblioteca importar --glb` sigue escribiendo en `biblioteca.json`, que ya ninguna orden asigna a mano (ver Dudas del informe).
+- 15/12, respuestas del orquestador a las dudas del ticket 06:
+  1. Aceptado (`W_DESPIECE_NO_DECLARADO` por parte en `pieza_propia.rs`): misma intención, se dibuja y no se cuenta; `revisar` lo verifica contra CA-18.
+  2. Bien atrapado: el despiece en mm ya no se cuenta como metros (`W_DESPIECE_INVALIDO`). Va a `revisar` como cambio de comportamiento de `importar --glb --capa` (F25-12) fuera de la letra del ticket, con su prueba.
+  3–4. De acuerdo.
+  5. Ticket aparte de F25: pista de `importar --glb` sin `--capa` hacia `--capa usuario` + `fijar`.
+  6. De acuerdo (atributo que ya traía el generador).
+  7. `keep_model_data` se revisa con F25-07.
