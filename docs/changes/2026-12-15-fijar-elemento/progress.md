@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/fijar-elemento`
 Estación actual: construir (puerta 2 aprobada el 15/12: desglose tal cual, dudas 1–5 sí, 6 no)
-Siguiente paso: ticket 06 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: ticket 08 (cierre: demo, cifras y documentos) · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -112,3 +112,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   6. De acuerdo (atributo que ya traía el generador).
   7. `keep_model_data` se revisa con F25-07.
 - 15/12, ticket 07 construido: `W_ELEMENTO_ALTERADO` lee solo el `indice.json` de cada capa de la que el proyecto fijó algo y busca (sin abrirlo) el manifiesto de cada elemento; no usa `Library::load`, que recorre la capa y, con el índice desactualizado, abre los manifiestos. Una primera versión que validaba el índice contra las carpetas costaba 54–61 ms por orden; la final, +2 ms (evidencia/07-aviso-alterado.txt). Consecuencia: un índice que no nombra todas las carpetas se usa igual para las versiones que sí anota y cuya carpeta sigue (ver Dudas del informe).
+- 15/12, respuestas del orquestador a las dudas del ticket 07:
+  1. Aceptado leer solo `indice.json` (2 ms frente a 54–61 ms): es lo acordado en la puerta 2 (duda 3), y el aviso falso posible solo ocurre si alguien ya alteró una versión publicada. Recorrer las carpetas queda para `validar --capa`.
+  2. De acuerdo (mismo ticket aparte que la duda 6 de la puerta 2).
+  3–5. Anotado; «Siguiente paso» corregido aquí.
