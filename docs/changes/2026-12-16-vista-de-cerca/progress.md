@@ -12,7 +12,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | construido (cadena horneada con Blender 5.1; tiempo y tamaño en `evidencia/01-tamano-y-horneado.md`) | cambio/vista-de-cerca | ver `git log --grep VR-03` |
+| 01 | construido (cadena horneada con Blender 5.1; tiempo y tamaño en `evidencia/01-tamano-y-horneado.md`) | cambio/vista-de-cerca | 39743f39 |
 | 02 | listo | — | — |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
