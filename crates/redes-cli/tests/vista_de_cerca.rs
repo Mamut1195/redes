@@ -14,6 +14,7 @@ use redes_core::bake::LoadedRecipe;
 
 const NO_BLENDER: &str = "Z:/no-blender-here/blender.exe";
 const CHAIN: &str = "cadena-completa.redes";
+const DIVERGED: &str = "the versioned chain and `redes proyecto cadena` diverge: run scripts/hornear-cadena.ps1 (Blender 5.1)";
 const REBAKE: &str = "the versioned chain is not up to date with the recipes: run scripts/hornear-cadena.ps1 (Blender 5.1)";
 
 fn repo() -> PathBuf {
@@ -163,6 +164,234 @@ fn ca13_the_versioned_chain_rebakes_from_its_cache_without_blender_byte_for_byte
         .filter(|f| before.get(*f) != after.get(*f))
         .collect();
     assert!(changed.is_empty(), "{REBAKE}: changed {changed:?}");
+}
+
+/// The chain `redes proyecto cadena` makes today, unbaked, in a scratch folder.
+fn unbaked_chain(name: &str) -> PathBuf {
+    let project = scratch_dir(name).join(CHAIN);
+    let out = Command::new(env!("CARGO_BIN_EXE_redes"))
+        .args(["--quiet", "proyecto", "cadena", "--salida"])
+        .arg(&project)
+        .env_remove("REDES_RECETAS")
+        .env("REDES_BLENDER", NO_BLENDER)
+        .output()
+        .expect("runs the binary");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    project
+}
+
+fn saved(project: &Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(project).unwrap()).unwrap()
+}
+
+/// A node or link as saved, without the baked piece it draws.
+fn without_piece(object: &serde_json::Value) -> serde_json::Value {
+    let mut object = object.clone();
+    if let Some(fields) = object.as_object_mut() {
+        fields.remove("modelo");
+    }
+    object
+}
+
+/// What `field` (`nodes` or `links`) differs in between the two chains besides the piece, by code.
+fn design_differences(
+    raw: &serde_json::Value,
+    baked: &serde_json::Value,
+    field: &str,
+) -> Vec<String> {
+    let by_code = |v: &serde_json::Value| -> BTreeMap<String, serde_json::Value> {
+        v[field]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| (o["code"].as_str().unwrap().to_string(), without_piece(o)))
+            .collect()
+    };
+    let (raw, baked) = (by_code(raw), by_code(baked));
+    raw.keys()
+        .chain(baked.keys())
+        .filter(|code| raw.get(*code) != baked.get(*code))
+        .cloned()
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
+/// The findings of `redes validar` by rule, objects and measured value (mm).
+fn findings(project: &Path) -> Vec<String> {
+    let (code, v) = redes(project, &["validar"]);
+    assert_eq!((code, &v["ok"]), (0, &serde_json::json!(true)), "{v}");
+    let mut out: Vec<String> = v["data"]["hallazgos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|h| {
+            let measured = h["medido"].as_f64().map(|m| format!("{:.6}", m));
+            format!("{} {} {:?}", h["regla"], h["objetos"], measured)
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// The review state of every object, by code (`redes objeto lista`).
+fn review_states(project: &Path) -> BTreeMap<String, String> {
+    let (code, v) = redes(project, &["objeto", "lista"]);
+    assert_eq!(code, 0, "{v}");
+    v["data"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| {
+            (
+                o["codigo"].as_str().unwrap().to_string(),
+                o["estado"].to_string(),
+            )
+        })
+        .collect()
+}
+
+/// CA-15: baking is presentation. Against the chain `redes proyecto cadena` makes unbaked, the
+/// versioned one only changes the piece each object draws (`modelo`): same design, same findings
+/// of `validar`, same review state per object, a journal that only gains the bakes, and the same
+/// design rows in `cantidades` plus the breakdown of every piece, each row with its source. If the
+/// chain generator and the versioned chain diverge, the failure names the objects.
+#[test]
+fn ca15_the_baked_chain_is_the_same_network_as_the_unbaked_one() {
+    let raw = unbaked_chain("vista-cerca-ca15-cruda");
+    let baked = copy_the_chain("vista-cerca-ca15");
+
+    let (code, diff) = redes(
+        &baked,
+        &[
+            "proyecto",
+            "diff",
+            "--a",
+            raw.to_str().unwrap(),
+            "--b",
+            baked.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(code, 0, "{diff}");
+    let summary = &diff["data"]["resumen"];
+    assert_eq!(
+        (
+            &summary["altas"],
+            &summary["bajas"],
+            &summary["cambios_revision"]
+        ),
+        (
+            &serde_json::json!(0),
+            &serde_json::json!(0),
+            &serde_json::json!(0)
+        ),
+        "{DIVERGED}: {summary}"
+    );
+    let not_the_piece: Vec<String> = diff["data"]["modificados"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|o| {
+            o["cambios"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|c| c["campo"] != "modelo" || c["antes"] != "—")
+                .map(move |c| format!("{}: {}", o["codigo"], c["campo"]))
+        })
+        .collect();
+    assert!(
+        not_the_piece.is_empty(),
+        "{DIVERGED}: design changes {not_the_piece:?}"
+    );
+
+    let (raw_saved, baked_saved) = (saved(&raw), saved(&baked));
+    for field in ["nodes", "links"] {
+        let changed = design_differences(&raw_saved, &baked_saved, field);
+        assert!(changed.is_empty(), "{DIVERGED}: {field} {changed:?} differ");
+    }
+    for (key, value) in raw_saved.as_object().unwrap() {
+        if !["nodes", "links", "journal", "revision"].contains(&key.as_str()) {
+            assert_eq!(&baked_saved[key], value, "{DIVERGED}: {key} differs");
+        }
+    }
+    let gained: Vec<&String> = baked_saved
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|k| raw_saved.get(k.as_str()).is_none())
+        .collect();
+    assert_eq!(gained, ["biblioteca"], "{DIVERGED}");
+    let non_bake = |v: &serde_json::Value| -> Vec<serde_json::Value> {
+        v["journal"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["comando"]["op"] != "asignar_piezas_horneadas")
+            .map(|e| e["comando"].clone())
+            .collect()
+    };
+    assert_eq!(non_bake(&baked_saved), non_bake(&raw_saved), "{DIVERGED}");
+
+    assert_eq!(findings(&baked), findings(&raw), "{DIVERGED}");
+    assert_eq!(review_states(&baked), review_states(&raw), "{DIVERGED}");
+    let review = |p: &Path| redes(p, &["proyecto", "info"]).1["data"]["revision_objetos"].clone();
+    assert_eq!(review(&baked), review(&raw));
+
+    let quantities = |p: &Path, group: &str| {
+        let (code, v) = redes(p, &["cantidades", "--grupo", group]);
+        assert_eq!(code, 0, "{v}");
+        v["data"].clone()
+    };
+    assert_eq!(
+        quantities(&baked, "todo"),
+        quantities(&raw, "todo"),
+        "{DIVERGED}: the design rows of cantidades differ"
+    );
+    let (raw_pieces, baked_pieces) = (quantities(&raw, "despiece"), quantities(&baked, "despiece"));
+    assert_eq!(baked_pieces["uniones"], raw_pieces["uniones"]);
+    assert_eq!(raw_pieces["objetos"].as_array().unwrap().len(), 0);
+    let rows: Vec<&serde_json::Value> = baked_pieces["objetos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|o| o["filas"].as_array().unwrap())
+        .collect();
+    assert!(!rows.is_empty(), "the baked pieces add their breakdown");
+    for o in baked_pieces["objetos"].as_array().unwrap() {
+        for row in o["filas"].as_array().unwrap() {
+            let sourced = row["fuente"].as_str().is_some_and(|f| !f.trim().is_empty());
+            let unknown_with_reason =
+                row["cantidad"].is_null() && row["motivo"].as_str().is_some_and(|m| !m.is_empty());
+            assert!(
+                sourced || unknown_with_reason,
+                "{}: a breakdown row without a source: {row}",
+                o["codigo"]
+            );
+        }
+    }
+    for line in baked_pieces["despiece"].as_array().unwrap() {
+        let sourced = line["fuentes"].as_array().is_some_and(|f| !f.is_empty());
+        let reasoned = line["motivos"].as_array().is_some_and(|m| !m.is_empty());
+        assert!(
+            if line["cantidad"].is_null() {
+                reasoned
+            } else {
+                sourced
+            },
+            "a breakdown line without its source or reason: {line}"
+        );
+    }
+    for unbaked in baked_pieces["sin_despiece"].as_array().unwrap() {
+        assert!(
+            unbaked["motivo"].as_str().is_some_and(|m| !m.is_empty()),
+            "{unbaked}"
+        );
+    }
 }
 
 /// CA-14: the versioned chain opens (`ok:true`, exit 0); every link draws a baked piece with its

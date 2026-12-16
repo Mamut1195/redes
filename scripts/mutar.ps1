@@ -10142,6 +10142,24 @@ $mutaciones = @(
         Prueba = "ca13_a_bake_that_changes_a_piece_commits"
         Que = "no hacer commit de un horneado que da otra pieza a un objeto (vista de cerca, CA-13)"
     }
+    @{
+        Nombre = "escena-respaldo-con-tubo-horneado"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'let Some\(seg\) = pipes\.by_link\.get\(&l\.id\) else \{'
+        Reemplazo = 'let Some(seg) = pipes.by_link.get(&l.id).filter(|_| false) else {'
+        Prueba = "ca16_the_pipes_of_vl110_draw_their_baked_segment_not_the_fallback_tube"
+        Destino = "vista_de_cerca"
+        Que = "dibujar el tubo de respaldo aunque el tramo tenga su segmento horneado (vista de cerca, CA-16)"
+    }
+    @{
+        Nombre = "escena-respaldo-y-tubo-horneado"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'let mut left_out = b\.add_pipes\(p, layers, pipes\);'
+        Reemplazo = 'let mut left_out = { b.add_pipes(p, layers, pipes); std::collections::HashSet::new() };'
+        Prueba = "ca16_the_pipes_of_vl110_draw_their_baked_segment_not_the_fallback_tube"
+        Destino = "vista_de_cerca"
+        Que = "dibujar tambien el tubo de respaldo bajo el segmento horneado (vista de cerca, CA-16)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

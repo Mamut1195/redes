@@ -13,7 +13,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | # | Estado | Rama | Commit |
 |---|---|---|---|
 | 01 | construido (cadena horneada con Blender 5.1; tiempo y tamaño en `evidencia/01-tamano-y-horneado.md`) | cambio/vista-de-cerca | 39743f39 |
-| 02 | listo | — | — |
+| 02 | construido (pruebas CA-15 y CA-16 y dos mutaciones; sin código de producción; dudas de CA-15 y CA-16 abajo) | cambio/vista-de-cerca | este commit (… VR-03, ticket 02) |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
@@ -40,3 +40,16 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Orden recomendado en serie: 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09. El 01 no puede correr a la
   vez que una compilación.
 - 16/12, orquestador: duda 1 del ticket 01 pasa al 02 (CA-16): comprobar si los tubos se dibujan con su segmento horneado o con el de respaldo; si es el respaldo, diagnosticar por qué y arreglarlo aquí solo si cabe en CA-16, si no parar y preguntar (VR-04 está fuera de alcance).
+- 02 (16/12), diagnóstico de la duda 1: los tubos de VL-110 **sí** se dibujan con su segmento
+  horneado (`crates/redes-core/tests/vista_de_cerca.rs`, CA-16: en la cadena sin hornear la misma
+  prueba falla con el tubo de respaldo a 0,0787 m del eje; en la versionada dibuja la campana a
+  0,0844 m y ningún triángulo del respaldo). No se ve unión a 2,5 m porque el segmento mide 6 m
+  (ancla `salida` del `.glb`, receta: Plastigama Wavin, ficha Presión E/C, p. 2) y se tiende desde
+  la boca de VL-110: la primera campana de TB-111 cae a unos 6 m, fuera del cuadro, y TB-110 llega
+  a la válvula con un cuerpo cortado (las capturas a 2,5 m y a 8 m no muestran ninguna unión). La campana solo sobresale 5,7 mm del cuerpo (0,0844 frente a
+  0,0787 m). Con `--objeto TB-111 --distancia 1.5` se ven campana y espiga. El tubo no trae anillo
+  de junta: la receta solo lo dibuja si un catálogo declara su material (`gasket_material` nulo,
+  D16). Sin cambio de código: nada que arreglar en la escena.
+- 02 (16/12): `redes proyecto diff` clasifica `modelo` (la pieza horneada) como `clase: "diseno"`:
+  la prueba de CA-15 exige que el único cambio sea `modelo` de «—» a una pieza (71 nodos; los
+  tramos no se comparan por `modelo`) y que nodos y tramos sin `modelo` sean idénticos.
