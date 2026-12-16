@@ -1,6 +1,6 @@
 # Progreso: Vista de cerca (VR-01, VR-02, VR-03, VR-08)
 
-Rama de integración: por crear (tras la puerta 2)
+Rama de integración: `cambio/vista-de-cerca` (sale de `fabrica/retro-2026-12-16`; se entregan juntas)
 Estación actual: construir (puerta 2 aprobada el 16/12: desglose tal cual, dudas 1–6 sí)
 Siguiente paso: ticket 01 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: —
@@ -39,3 +39,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   «después» de abrir y del primer cuadro: `evidencia/01-rendimiento-cadena.md`.
 - Orden recomendado en serie: 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09. El 01 no puede correr a la
   vez que una compilación.
+- 16/12, orquestador: duda 1 del ticket 01 pasa al 02 (CA-16): comprobar si los tubos se dibujan con su segmento horneado o con el de respaldo; si es el respaldo, diagnosticar por qué y arreglarlo aquí solo si cabe en CA-16, si no parar y preguntar (VR-04 está fuera de alcance).
