@@ -432,6 +432,42 @@ fn ca08_a_dn110_link_seen_from_200_m_is_picked_within_10_pt_only() {
     assert_eq!(picks(&p, &cam, off(-20.0)), None);
 }
 
+/// CA-08, up close: the reach is measured from the edge of the drawn pipe, its radius on screen
+/// plus 14 pt (VR-02, answer to the doubts of ticket 05): a click on the body of a near pipe,
+/// or 10 pt off its edge, picks it; 20 pt off its edge, not.
+#[test]
+fn ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe() {
+    let (mut p, code) = longest_straight(chain());
+    let l = p.links.iter_mut().find(|l| l.code == code).unwrap();
+    l.d_mm = 400;
+    let p = only(p, &code);
+    let radius_m = p.link_by_code(&code).unwrap().diametro_exterior_m() * 0.5;
+    let axis = drawn(&p, &code);
+    let (a, b) = (axis[0], *axis.last().unwrap());
+    let mid = along(&axis, 0.5);
+    let cam = looking_at(mid, [-(b[1] - a[1]), b[0] - a[0]], 3.0, 10.0);
+    let focal = 300.0 / 22.5f64.to_radians().tan();
+    let radius_px = (radius_m * focal / cam.depth(exaggerated(&cam, mid))) as f32;
+    assert!(
+        radius_px > redes_core::seleccion::ALCANCE_TRAMO,
+        "the pipe is drawn {radius_px} pt thick each side"
+    );
+    let towards = |share: f64| on_screen(&cam, along(&axis, share));
+    let (sa, sb, sm) = (towards(0.49), towards(0.51), on_screen(&cam, mid));
+    let run = [sb[0] - sa[0], sb[1] - sa[1]];
+    let len = run[0].hypot(run[1]);
+    let normal = [-run[1] / len, run[0] / len];
+    let off = |pt: f32| [sm[0] + normal[0] * pt, sm[1] + normal[1] * pt];
+    for side in [1.0, -1.0] {
+        assert_eq!(
+            picks(&p, &cam, off(side * (radius_px + 10.0))).as_deref(),
+            Some(code.as_str()),
+            "10 pt off the edge"
+        );
+        assert_eq!(picks(&p, &cam, off(side * (radius_px + 20.0))), None);
+    }
+}
+
 /// The camera of the app's `--scene iso`: centred on the network's nodes and paths, 1.25 times
 /// its plan diagonal away, with the app's vertical exaggeration.
 fn iso(p: &Project) -> Camera {

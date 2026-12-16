@@ -10331,6 +10331,51 @@ $mutaciones = @(
         Destino = "escena"
         Prueba = "ca09_a_click_on_the_drawn_body"
         Que = "la marca del nodo es solo su tapa y no baja hasta la solera (vista de cerca, CA-09)"
+    },
+    @{
+        Nombre = "clic-sin-radio-del-tubo"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'ALCANCE_TRAMO \+ pipe_radius_px\(radius_px_at_1_m, ia \+ \(ib - ia\) \* t\)'
+        Reemplazo = 'ALCANCE_TRAMO'
+        Destino = "escena"
+        Prueba = "ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe"
+        Que = "medir los 14 pt desde el eje y no desde el borde del tubo dibujado (vista de cerca, CA-08)"
+    },
+    @{
+        Nombre = "clic-rejilla-sin-radio-del-tubo"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'ALCANCE_TRAMO \+ pipe_radius_px\(radius_px_at_1_m, ia\.max\(ib\)\)'
+        Reemplazo = 'ALCANCE_TRAMO'
+        Destino = "escena"
+        Prueba = "ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe"
+        Que = "repartir el tramo en las celdas sin el radio de su tubo: la rejilla no elige lo que el lineal elige (vista de cerca, CA-08)"
+    },
+    @{
+        Nombre = "clic-radio-sin-recorte"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'if depth <= NEAR_CUT_M \{\s*NEAR_KEPT_M\s*\} else \{\s*depth\s*\}'
+        Reemplazo = 'depth.abs()'
+        Destino = "escena"
+        Prueba = "ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe"
+        Que = "tomar el radio del extremo detras de la camara y no del recortado en el plano cercano (vista de cerca, CA-08)"
+    },
+    @{
+        Nombre = "acercar-sin-seleccion"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '(fn project_rows\(s: &State, mut right: El\) -> El \{)'
+        Reemplazo = '$1 right = right.child(zoom_key());'
+        Prueba = "ca11_without_a_selection_the_card_has_no_acercar"
+        Paquete = "redes-app"
+        Que = "la tarjeta muestra Acercar sin nada seleccionado (vista de cerca, CA-11)"
+    },
+    @{
+        Nombre = "acercar-sin-encuadre"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.on_press\(\|s: &mut State\| s\.enfocar\(\)\)'
+        Reemplazo = '.on_press(|_: &mut State| {})'
+        Prueba = "ca11_acercar_frames_the_clicked_pipe"
+        Paquete = "redes-app"
+        Que = "Acercar no pone la vista de revision: la camara queda como estaba (vista de cerca, CA-11)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

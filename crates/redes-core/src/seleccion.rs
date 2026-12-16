@@ -4,9 +4,10 @@
 //! (`pipe_layout::drawn_axis`), raised by the camera's vertical exaggeration and cut at the near
 //! plane as the painter cuts it, so a link counts though one end is behind the camera; and each
 //! node's mark, the run from its rim to its invert as wide as its piece on screen (never thinner
-//! than a far node's diamond). Reach stays in screen points: 14 pt to a run, 18 pt to a node (or
-//! its mark, if wider). A node beats a link only when the click falls on its drawn mark; off it,
-//! the nearest run wins, and without one the nearest node in reach.
+//! than a far node's diamond). Reach stays in screen points: 14 pt from the edge of the drawn pipe
+//! (its radius on screen plus 14 pt), 18 pt to a node (or its mark, if wider). A node beats a link
+//! only when the click falls on its drawn mark; off it, the nearest run wins, and without one the
+//! nearest node in reach.
 //!
 //! The grid projects the network once per camera and files each candidate in the cells within
 //! its reach; a click looks only at its cell. It picks exactly what the linear walk
@@ -15,7 +16,7 @@
 //! links, in project order).
 
 use crate::geom::P3;
-use crate::model::{Node, Project};
+use crate::model::{Link, Node, Project};
 use crate::pipe_layout::{NodeAnchors, drawn_axis};
 use crate::view::{Camera, FAR_NODE_PX, Proyector};
 
@@ -23,6 +24,10 @@ use crate::view::{Camera, FAR_NODE_PX, Proyector};
 pub const ALCANCE_NODO: f32 = 18.0;
 /// Alcance de un tramo en puntos (distancia a cada segmento de su recorrido dibujado).
 pub const ALCANCE_TRAMO: f32 = 14.0;
+/// `Proyector::segmento` cuts a segment whose end is this near the camera or behind (m)...
+const NEAR_CUT_M: f64 = 0.05;
+/// ...at this depth (m).
+const NEAR_KEPT_M: f64 = 0.06;
 /// Lado de la celda en puntos.
 const CELDA: f32 = 32.0;
 
@@ -30,8 +35,12 @@ const CELDA: f32 = 32.0;
 enum Kind {
     /// A node whose piece is drawn `mark_px` points around the run from its rim to its invert.
     Node { mark_px: f32 },
-    /// One segment of a link's drawn run.
-    Run,
+    /// One segment of a link's drawn run, its pipe `radius_px_at_1_m` points around the axis at
+    /// a depth of 1 m: `1 / depth` at each end (`a`, `b`) gives its radius along the segment.
+    Run {
+        radius_px_at_1_m: f32,
+        inverse_depth: [f32; 2],
+    },
 }
 
 /// A segment on screen (a point when both ends meet) that a click may pick.
@@ -45,30 +54,76 @@ struct Candidate {
 }
 
 impl Candidate {
+    /// The farthest a click can stand from the axis and still pick it (for filing in cells).
     fn reach(&self) -> f32 {
         match self.kind {
             Kind::Node { mark_px } => ALCANCE_NODO.max(mark_px),
-            Kind::Run => ALCANCE_TRAMO,
+            Kind::Run {
+                radius_px_at_1_m,
+                inverse_depth: [ia, ib],
+            } => ALCANCE_TRAMO + pipe_radius_px(radius_px_at_1_m, ia.max(ib)),
         }
     }
 
-    /// Distance to the click, if within reach.
+    /// Distance from the click to the axis, if within reach: a run's reach starts at the edge of
+    /// its pipe where the click is nearest.
     fn distance(&self, at: [f32; 2]) -> Option<f32> {
-        let d = distancia_a_segmento(at, self.a, self.b);
-        (d < self.reach()).then_some(d)
+        let (d, t) = nearest_on_segment(at, self.a, self.b);
+        let reach = match self.kind {
+            Kind::Node { .. } => self.reach(),
+            Kind::Run {
+                radius_px_at_1_m,
+                inverse_depth: [ia, ib],
+            } => ALCANCE_TRAMO + pipe_radius_px(radius_px_at_1_m, ia + (ib - ia) * t),
+        };
+        (d < reach).then_some(d)
     }
 }
 
 /// Distancia de `p` al segmento `a`–`b`, en pantalla.
 pub fn distancia_a_segmento(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
+    nearest_on_segment(p, a, b).0
+}
+
+/// Distance from `p` to the segment `a`–`b` and where along it (0 at `a`, 1 at `b`) the nearest
+/// point is.
+fn nearest_on_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> (f32, f32) {
     let ab = [b[0] - a[0], b[1] - a[1]];
     let len2 = ab[0] * ab[0] + ab[1] * ab[1];
     if len2 <= 1e-6 {
-        return ((p[0] - a[0]).powi(2) + (p[1] - a[1]).powi(2)).sqrt();
+        return (((p[0] - a[0]).powi(2) + (p[1] - a[1]).powi(2)).sqrt(), 0.0);
     }
     let t = (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / len2).clamp(0.0, 1.0);
     let q = [a[0] + ab[0] * t, a[1] + ab[1] * t];
-    ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt()
+    (((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt(), t)
+}
+
+/// How many points a pipe is drawn around its axis where `1 / depth` is `inverse_depth`, as the
+/// painter sizes it (`view::pipe_px`, never nearer than 1 m). On screen `1 / depth` changes
+/// linearly along a projected segment, so it is interpolated, not the radius.
+fn pipe_radius_px(radius_px_at_1_m: f32, inverse_depth: f32) -> f32 {
+    radius_px_at_1_m * inverse_depth.min(1.0)
+}
+
+/// `1 / depth` of a segment's end as it lands on screen: one behind the near plane is cut there.
+fn inverse_depth(pr: &Proyector, q: [f64; 3]) -> f32 {
+    let depth = pr.depth(q);
+    let kept = if depth <= NEAR_CUT_M {
+        NEAR_KEPT_M
+    } else {
+        depth
+    };
+    (1.0 / kept) as f32
+}
+
+/// Half the outer diameter the painter draws `l` with; 0 for a link drawn as a line.
+fn drawn_radius_m(l: &Link) -> f64 {
+    let d = l.diametro_exterior_m();
+    if l.drawn_as_line() || !d.is_finite() || d <= 0.0 {
+        0.0
+    } else {
+        d * 0.5
+    }
 }
 
 /// A local segment on screen, cut at the near plane as the painter cuts a pipe drawn as a line;
@@ -133,13 +188,18 @@ fn candidates(p: &Project, cam: &Camera) -> (Vec<String>, Vec<Candidate>) {
         drawn_axis(p, l, &anchors, &mut axis);
         let object = codes.len() as u32;
         let before = out.len();
+        let radius_px_at_1_m = (drawn_radius_m(l) * pr.focal()) as f32;
         for w in axis.windows(2) {
-            if let Some((a, b)) = on_screen(&pr, local(w[0]), local(w[1])) {
+            let (wa, wb) = (local(w[0]), local(w[1]));
+            if let Some((a, b)) = on_screen(&pr, wa, wb) {
                 out.push(Candidate {
                     object,
                     a,
                     b,
-                    kind: Kind::Run,
+                    kind: Kind::Run {
+                        radius_px_at_1_m,
+                        inverse_depth: [inverse_depth(&pr, wa), inverse_depth(&pr, wb)],
+                    },
                 });
             }
         }
@@ -166,7 +226,7 @@ fn choose<'a>(list: impl Iterator<Item = &'a Candidate>, at: [f32; 2]) -> Option
             continue;
         };
         match c.kind {
-            Kind::Run => keep_nearer(&mut run, d, c),
+            Kind::Run { .. } => keep_nearer(&mut run, d, c),
             Kind::Node { mark_px } => {
                 if d <= mark_px {
                     keep_nearer(&mut on_mark, d, c);

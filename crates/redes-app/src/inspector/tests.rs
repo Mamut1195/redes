@@ -449,3 +449,302 @@ fn ca04_the_card_of_a_pinned_valve_says_how_it_sits_and_the_fallback_stays() {
     );
     assert_eq!(notes_of(unbaked, "VL-110"), today);
 }
+
+// Vista de cerca (VR-02): a click on what is drawn picks it, and «Acercar» on the card frames it
+// as Foco and the search do.
+
+/// The versioned chain demo, as the app opens it.
+fn versioned_chain() -> State {
+    let path = repo().join("demo/cadena-completa.redes");
+    State::open(api::abrir(&path).unwrap(), Some(path), None)
+}
+
+fn args(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+/// CA-06's shot: `--scene validar --objeto VL-111 --distancia 2.5 --azimut 200 --elevacion 30`.
+const NEAR_VL_111: &[&str] = &[
+    "--scene",
+    "validar",
+    "--objeto",
+    "VL-111",
+    "--distancia",
+    "2.5",
+    "--azimut",
+    "200",
+    "--elevacion",
+    "30",
+];
+
+/// The chain at CA-06's shot, before the window opens, as `--scene validar` puts it.
+fn chain_near_vl_111() -> State {
+    let mut st = versioned_chain();
+    crate::validacion::escena(
+        &mut st,
+        &crate::validacion::Shot::from_args(&args(NEAR_VL_111)),
+    );
+    st
+}
+
+/// The app's window over `st`, as a `--script` plays it.
+fn window_over(st: State) -> Runtime<State> {
+    window_sized(st, crate::WINDOW_SIZE)
+}
+
+fn window_sized(st: State, size: (f32, f32)) -> Runtime<State> {
+    let mut rt = Runtime::new(
+        st,
+        crate::view,
+        size,
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    rt.on_key = crate::app_spec().on_key;
+    rt.frame(0.0);
+    rt.frame(1.0);
+    rt
+}
+
+/// Where a local point is drawn in the window: raised by the camera's exaggeration, projected
+/// and moved by the canvas's corner.
+fn in_window(rt: &Runtime<State>, q: [f64; 3]) -> (f32, f32) {
+    let cam = &rt.state.cam;
+    let zr = cam.target[2];
+    let raised = [q[0], q[1], (q[2] - zr) * cam.z_scale + zr];
+    let at = cam
+        .project(raised)
+        .expect("the point is in front of the camera");
+    let canvas = rt.state.canvas_rect;
+    (canvas[0] + at[0], canvas[1] + at[1])
+}
+
+/// The point of the drawn axis of `link` that stands `metres` (in plan) from node `node`.
+fn on_the_pipe_from(p: &Project, link: &str, node: &str, metres: f64) -> [f64; 3] {
+    let l = p.link_by_code(link).expect("the link exists");
+    let n = p.node_by_code(node).expect("the node exists");
+    let mut axis = api::escena::drawn_axis_local(p, l, &Default::default());
+    if l.from != n.id {
+        axis.reverse();
+    }
+    let centre = [n.pos.x - p.origin.x, n.pos.y - p.origin.y];
+    let plan = |q: [f64; 3]| (q[0] - centre[0]).hypot(q[1] - centre[1]);
+    for w in axis.windows(2) {
+        for i in 0..=1000 {
+            let t = f64::from(i) / 1000.0;
+            let q = [0, 1, 2].map(|k| w[0][k] + (w[1][k] - w[0][k]) * t);
+            if plan(q) >= metres {
+                return q;
+            }
+        }
+    }
+    panic!("{link} does not reach {metres} m from {node}")
+}
+
+/// A script's click: down and up at the same point, then a frame.
+fn click_at(rt: &mut Runtime<State>, (x, y): (f32, f32)) {
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(1.0 / 60.0);
+}
+
+/// A script's click on the element with `key`, which must be on screen.
+fn click_key(rt: &mut Runtime<State>, key: &str) {
+    rt.frame(1.0);
+    let at = rt.find(key).unwrap_or_else(|| panic!("{key} is on screen"));
+    click_at(rt, at);
+}
+
+fn inspector_code(rt: &Runtime<State>) -> Option<String> {
+    rt.elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("inspector-codigo"))
+        .and_then(|e| e.text)
+}
+
+/// CA-06: at 2.5 m from VL-111, a click on the drawn run of TB-112, 1 m from the valve, picks
+/// TB-112 (it gave «Nada seleccionado»: TB-112 ends 120 m behind the camera).
+fn tb_112_clicked_near_vl_111() -> Runtime<State> {
+    let mut rt = window_over(chain_near_vl_111());
+    let point = on_the_pipe_from(&rt.state.project, "TB-112", "VL-111", 1.0);
+    let at = in_window(&rt, point);
+    click_at(&mut rt, at);
+    rt
+}
+
+#[test]
+fn ca06_a_click_on_tb112_near_vl111_picks_it() {
+    let rt = tb_112_clicked_near_vl_111();
+    assert_eq!(rt.state.sel.as_deref(), Some("TB-112"));
+    assert_eq!(inspector_code(&rt).as_deref(), Some("TB-112"));
+}
+
+/// The camera as the status bar tells it (azimuth, elevation, distance) and its target.
+fn camera_of(s: &State) -> (f32, f32, f64, [f64; 3]) {
+    (s.cam.azimuth, s.cam.elevation, s.cam.distance, s.cam.target)
+}
+
+/// CA-11: «Acercar» after the click of CA-06 leaves the camera as `--seleccion TB-112` and as
+/// choosing TB-112 in the search do, and marks it focused as Foco does.
+#[test]
+fn ca11_acercar_frames_the_clicked_pipe_as_the_selection_option_and_the_search() {
+    let mut rt = tb_112_clicked_near_vl_111();
+    let before = camera_of(&rt.state);
+    click_key(&mut rt, "btn-acercar");
+    let zoomed = camera_of(&rt.state);
+    assert_ne!(zoomed, before, "Acercar moves the camera");
+    let link = rt.state.project.link_by_code("TB-112").map(|l| l.id);
+    assert_eq!(rt.state.opts.foco, link, "focused as Foco does");
+
+    let mut by_option = window_over(chain_near_vl_111());
+    crate::snapshot_scenes::select_requested(
+        &mut by_option.state,
+        &args(&["--seleccion", "TB-112"]),
+    )
+    .unwrap();
+    assert_eq!(camera_of(&by_option.state), zoomed, "as --seleccion TB-112");
+
+    let mut by_search = window_over(chain_near_vl_111());
+    by_search.state.choose_search_result("TB-112");
+    assert_eq!(camera_of(&by_search.state), zoomed, "as the search");
+}
+
+/// CA-11: without a selection the card has no «Acercar»; with one, it has it.
+#[test]
+fn ca11_without_a_selection_the_card_has_no_acercar() {
+    let mut st = versioned_chain();
+    st.sel = None;
+    st.rebuild();
+    let rt = laid_out(st);
+    assert!(rt.find("btn-acercar").is_none(), "{:?}", keys_of(&rt));
+    for code in ["VL-111", "TB-112"] {
+        let mut st = versioned_chain();
+        st.sel = Some(code.into());
+        st.rebuild();
+        assert!(laid_out(st).find("btn-acercar").is_some(), "{code}");
+    }
+}
+
+/// CA-11: an object with nothing to frame gives today's notice and leaves the camera.
+#[test]
+fn ca11_an_object_with_nothing_to_frame_says_so() {
+    let mut p = api::abrir(&repo().join("demo/cadena-completa.redes")).unwrap();
+    let n = p.nodes.iter_mut().find(|n| n.code == "VL-111").unwrap();
+    n.pos.x = f64::NAN;
+    n.pos.y = f64::NAN;
+    n.z_rim = f64::NAN;
+    n.z_invert = f64::NAN;
+    let mut st = State::open(p, None, None);
+    st.sel = Some("VL-111".into());
+    st.rebuild();
+    let mut rt = laid_out(st);
+    let before = camera_of(&rt.state);
+    click_key(&mut rt, "btn-acercar");
+    assert_eq!(
+        rt.state.aviso.as_deref(),
+        Some("VL-111: no hay nada que encuadrar")
+    );
+    let after = camera_of(&rt.state);
+    assert_eq!(format!("{after:?}"), format!("{before:?}"));
+}
+
+/// UX: the card's keys are pressed with the pointer, none takes Tab's focus; the keyboard reaches
+/// what «Acercar» does with `F`, the key of Foco: the same camera from the click of CA-06.
+#[test]
+fn the_focus_key_does_what_acercar_does() {
+    let mut by_button = tb_112_clicked_near_vl_111();
+    click_key(&mut by_button, "btn-acercar");
+    let mut by_key = tb_112_clicked_near_vl_111();
+    by_key.key(rune::KeyEvent {
+        key: rune::Key::Text(crate::keyboard::FOCUS_KEY.into()),
+        mods: rune::Mods::default(),
+    });
+    by_key.frame(1.0 / 60.0);
+    assert_eq!(camera_of(&by_key.state), camera_of(&by_button.state));
+    assert_eq!(by_key.state.opts.foco, by_button.state.opts.foco);
+}
+
+/// CA-09 (app): in `--scene iso`, a click on the middle of CL-403's drawn run picks CL-403; one
+/// on PZ-403's mark picks PZ-403; one on nothing deselects; and what the filter hides is not
+/// picked.
+#[test]
+fn ca09_in_iso_the_app_picks_cl403_on_its_run_and_pz403_on_its_mark() {
+    // In a 1280 × 800 window the 40 m of CL-403 are 7 pt from 3.3 km and its middle falls on the
+    // far diamond of TF-001, which wins as the node's drawn mark (CA-09); on a 1920 × 1080 screen
+    // the middle of the run is clear of both ends.
+    let iso = || {
+        let mut st = versioned_chain();
+        crate::camara_iso(&mut st);
+        window_sized(st, (1920.0, 1080.0))
+    };
+    let mut rt = iso();
+    let p = rt.state.project.clone();
+    let middle = {
+        let l = p.link_by_code("CL-403").unwrap();
+        let axis = api::escena::drawn_axis_local(&p, l, &Default::default());
+        let length = |a: [f64; 3], b: [f64; 3]| (b[0] - a[0]).hypot(b[1] - a[1]);
+        let total: f64 = axis.windows(2).map(|w| length(w[0], w[1])).sum();
+        let mut left = total * 0.5;
+        let mut at = axis[0];
+        for w in axis.windows(2) {
+            let s = length(w[0], w[1]);
+            if left <= s {
+                at = [0, 1, 2].map(|k| w[0][k] + (w[1][k] - w[0][k]) * left / s);
+                break;
+            }
+            left -= s;
+        }
+        at
+    };
+    let on_run = in_window(&rt, middle);
+    for n in p.nodes.iter().filter(|n| !n.deleted) {
+        let rim = in_window(&rt, [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_rim]);
+        assert!(
+            // A far node is a diamond 3.6 pt from its centre.
+            (rim.0 - on_run.0).hypot(rim.1 - on_run.1) > 4.0,
+            "the middle of CL-403 is clear of {}'s mark",
+            n.code
+        );
+    }
+    click_at(&mut rt, on_run);
+    assert_eq!(rt.state.sel.as_deref(), Some("CL-403"));
+    assert_eq!(inspector_code(&rt).as_deref(), Some("CL-403"));
+
+    let pz = p.node_by_code("PZ-403").unwrap();
+    let mark = in_window(
+        &rt,
+        [pz.pos.x - p.origin.x, pz.pos.y - p.origin.y, pz.z_rim],
+    );
+    click_at(&mut rt, mark);
+    assert_eq!(rt.state.sel.as_deref(), Some("PZ-403"));
+
+    // A point of the clear part of the view that nothing drawn reaches.
+    let grid = api::escena::RejillaSeleccion::nueva(&rt.state.project, &rt.state.cam);
+    let clear = crate::view_room::clear_area(rt.state.viewport);
+    let canvas = rt.state.canvas_rect;
+    let empty = (0..20)
+        .flat_map(|i| (0..20).map(move |j| (i, j)))
+        .map(|(i, j)| {
+            [
+                clear[0] + 20.0 + (clear[2] - 40.0) * i as f32 / 19.0,
+                clear[1] + 20.0 + (clear[3] - 40.0) * j as f32 / 19.0,
+            ]
+        })
+        .find(|at| grid.elegir(*at).is_none())
+        .expect("the iso view has room without objects");
+    click_at(&mut rt, (canvas[0] + empty[0], canvas[1] + empty[1]));
+    assert_eq!(rt.state.sel, None, "a click on nothing deselects");
+
+    let mut filtered = iso();
+    filtered.state.layers.filter.family = Some(Family::Manhole);
+    filtered.state.rebuild();
+    filtered.frame(1.0 / 60.0);
+    click_at(&mut filtered, on_run);
+    assert_ne!(
+        filtered.state.sel.as_deref(),
+        Some("CL-403"),
+        "the filter hides it"
+    );
+}

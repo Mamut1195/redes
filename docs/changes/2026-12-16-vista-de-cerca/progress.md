@@ -17,7 +17,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 03 | construido (bocas al eje, D149; pruebas CA-01, CA-02, FIA y CA-05 con el binario real; 7 mutaciones; captura `out/vista-de-cerca/03-vl111-bridas.png`) | cambio/vista-de-cerca | este commit (… VR-01) |
 | 04 | construido (regla `elemento_apoyo` y notas del inspector con el mismo umbral; pruebas CA-03 núcleo y CLI con el binario real, CA-04 núcleo y app, DAT; 7 mutaciones; capturas `out/vista-de-cerca/04-*.png`) | cambio/vista-de-cerca | este commit (… VR-01) |
 | 05 | construido (selección por segmentos del eje dibujado, recortados y con la exageración; marca dibujada del nodo; pruebas CA-07, CA-08, CA-09, CA-10, CA-12 y FIA; 7 mutaciones nuevas; armado de la rejilla antes y después en `evidencia/05-rejilla-seleccion.md`) | cambio/vista-de-cerca | este commit (… VR-02) |
-| 06 | listo | — | — |
+| 06 | construido (**Acercar** `btn-acercar` en la tarjeta, llama a `State::enfocar`; el alcance del tramo se mide desde el borde del tubo dibujado; pruebas de la app CA-06, CA-09, CA-11 y `F` = Acercar, núcleo CA-08 de cerca; 5 mutaciones; capturas `out/vista-de-cerca/06-*.png`) | cambio/vista-de-cerca | este commit (… VR-02) |
 | 07 | listo | — | — |
 | 08 | listo | — | — |
 | 09 | listo | — | — |
@@ -94,3 +94,15 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `banco_rejilla_seleccion`: el armado con 20 000 tramos sube de ~5 a ~12 ms encuadrada y de ~0,2 a
   ~5–6,5 ms de cerca (`evidencia/05-rejilla-seleccion.md`).
 - 16/12, respuestas del orquestador a las dudas del ticket 05: el coste de armar la rejilla (5 → 12 ms encuadrada con 20 000 tramos, una vez por cámara al primer clic) se acepta: un clic sigue por debajo de un cuadro y la evidencia está en `evidencia/05-rejilla-seleccion.md`. Un tubo cercano más gordo que 14 pt: el «trazo» de la spec es el tubo dibujado, así que el ticket 06 mide la tolerancia desde su borde en pantalla (radio dibujado + 14 pt), con su prueba, si no cambia lo que elige CA-08/CA-09.
+- 06 (16/12): la tarjeta gana **Acercar** (`btn-acercar`, `inspector::ZOOM_KEY`) en la fila de
+  **Reabrir**, solo con algo seleccionado; llama a `State::enfocar`, el mismo encuadre que **Foco**,
+  `F` y la búsqueda (no lo duplica). CA-06 ya pasaba con el 05 (sin causa extra). Tolerancia desde
+  el borde (respuesta a las dudas del 05): cada segmento de tramo guarda el radio dibujado de su
+  tubo a 1 m (`diametro_exterior_m / 2 · focal`, 0 si se dibuja como línea) y `1/profundidad` en
+  cada extremo (el recortado, en el plano cercano), que en pantalla varía lineal a lo largo del
+  segmento; el alcance es 14 pt más ese radio donde el clic cae más cerca (profundidad mínima 1 m,
+  como `view::pipe_px`). El orden entre candidatos sigue por distancia al eje. CA-08 (200 m) y CA-09
+  siguen igual. La app sin ventana a 1280 × 800 deja el medio de CL-403 (40 m a 3,3 km, 7 pt) sobre
+  el rombo de TF-001, que gana como marca del nodo: la prueba de la app de CA-09 usa 1920 × 1080
+  (la del núcleo, 1280 × 800 de lienzo). Los botones de la tarjeta no toman el foco con `Tab`
+  (ninguno es `focusable`); el teclado llega a lo que hace **Acercar** con `F`.
