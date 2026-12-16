@@ -23,7 +23,7 @@ Los 19 CA tienen prueba; ING (D4, D6, D149) y la lista de tests que cambian, sin
 ## Bloqueantes
 
 **B1 · DAT · `dat/proyecto-danado` · `--preferencias` reemplaza un archivo ajeno.** Con `--preferencias
-victima.redes` y Halo (botón o `H`), `victima.redes` pasa de 149 070 B a 56 B; igual con un `.json` de 6 KiB o de
+victima.redes` y Halo (botón o `H`), `victima.redes` pasa de 149 070 B a 56 B (`evidencia/r1-adv-3.txt`), e igual con un `.json` de 6 KiB o de
 otro `schema`, aunque la barra ya dijo «Preferencias ilegibles» (`evidencia/r1-adv-3.txt`). Además todo argumento
 terminado en `.redes` se abre como proyecto (`main.rs:1218`), y `--preferencias --sin-halo` toma la opción como
 ruta y crea un archivo `--sin-halo` (`r1-adv-6.txt`). Criterio: REVIEW «Proyecto dañado»; spec SEG («lo que no se
@@ -38,8 +38,7 @@ pasa solo a 1920 × 1080 (`inspector/tests.rs:674`). Criterio: CA-09. Cambio mí
 
 **B3 · REN · `ren/sin-medicion` · La rejilla de selección se rehace en cada clic.** `pick` la arma y `rebuild` la
 tira (`main.rs:1918`, `:567`): cada clic paga el armado entero (5 → 12 ms encuadrada con 20k, según
-`evidencia/05-rejilla-seleccion.md`); con 30 clics el p95 por cuadro pasa de unos 3,5 ms a 7–9,5 ms
-(`r1-adv-2.txt`); y el banco no midió tramos con muchos vértices. Criterio: spec Calidad REN («se arma una vez por
+`evidencia/05-rejilla-seleccion.md`); con 30 clics el p95 por cuadro pasa de unos 3,5 ms a 7–9,5 ms (`evidencia/r1-adv-2.txt`), y el banco no midió tramos con muchos vértices. Criterio: spec Calidad REN («se arma una vez por
 cámara… cada clic mira solo su celda») y D153. Cambio mínimo: invalidar la rejilla solo si cambian cámara,
 revisión o capas; descartar antes de `drawn_axis` lo que no toca la vista; fase del banco con 20 vértices por tramo.
 
