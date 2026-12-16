@@ -105,4 +105,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   siguen igual. La app sin ventana a 1280 × 800 deja el medio de CL-403 (40 m a 3,3 km, 7 pt) sobre
   el rombo de TF-001, que gana como marca del nodo: la prueba de la app de CA-09 usa 1920 × 1080
   (la del núcleo, 1280 × 800 de lienzo). Los botones de la tarjeta no toman el foco con `Tab`
-  (ninguno es `focusable`); el teclado llega a lo que hace **Acercar** con `F`.
+  (ninguno es `focusable`); el teclado llega a lo que hace **Acercar** con `F`.- 16/12, respuestas del orquestador a las dudas del ticket 06:
+  1. CA-09 en 1920 × 1080 se acepta: a 1280 × 800 y 3,3 km el rombo de TF-001 tapa el medio de CL-403 (7 pt) y gana el nodo por la regla de la spec. Ticket aparte para el cierre, con F24-12 (nivel símbolo): de lejos la marca de un nodo no debe tapar un tramo corto.
+  2. «Acercar» con teclado: se cumple con `F` (probado). Que toda la tarjeta sea alcanzable con `Tab` es un ticket aparte (afecta a todos sus botones).
+  3. El tubo elegido no cambia de color en la GPU de cerca: preexistente, al registro de hallazgos y ticket aparte en el cierre.
