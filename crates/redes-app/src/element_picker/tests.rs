@@ -446,6 +446,54 @@ fn ca_16_a_refused_choice_says_why_in_the_status_bar_and_changes_nothing() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Revisar, observación 2: the refusal belongs to the node it was for; the window over another
+/// node with that refusal pending does not show it, the one over its node does.
+#[test]
+fn obs2_a_refusal_is_shown_only_under_the_node_it_was_for() {
+    let dir = pinned_at_10("elemento-rechazo-otro-nodo");
+    let mut rt = window_over(&dir, "VL-111", official_layer_of(&dir));
+    press(&mut rt, "elemento-elegir");
+    press(
+        &mut rt,
+        "elemento-version-oficial/valvulas/compuerta-bridada@1.2",
+    );
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("elemento-rechazo").is_some());
+    let refused = (
+        rt.state.element_picker.refusal.clone(),
+        rt.state.element_picker.refused_on.clone(),
+    );
+    for (code, shown) in [("CA-1", false), ("VL-111", true)] {
+        let mut other = window_over(&dir, code, official_layer_of(&dir));
+        (
+            other.state.element_picker.refusal,
+            other.state.element_picker.refused_on,
+        ) = refused.clone();
+        press(&mut other, "elemento-elegir");
+        assert!(other.state.element_picker.is_open());
+        assert_eq!(other.find("elemento-rechazo").is_some(), shown, "{code}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Revisar, observación 2: an element whose plan gives no source says «fuente: —», never an
+/// empty «fuente:».
+#[test]
+fn obs2_an_element_without_source_says_a_dash() {
+    assert_eq!(
+        crate::inspector::element_source_line("  "),
+        format!("fuente: {}", api::SIN_DATO)
+    );
+    assert_eq!(
+        crate::inspector::element_source_line("Civil 3D, parte VL-111"),
+        "fuente: Civil 3D, parte VL-111"
+    );
+    let dir = pinned_at_10("elemento-fuente");
+    let rt = window_over(&dir, "VL-111", official_layer_of(&dir));
+    assert!(rt.find("elemento-fuente").is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Choosing the version a node already has changes nothing and leaves no step (CA-11).
 #[test]
 fn choosing_the_pinned_version_again_changes_nothing() {

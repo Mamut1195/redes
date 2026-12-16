@@ -1886,31 +1886,9 @@ pub fn color_sugerido(familia: &str) -> [f32; 3] {
     }
 }
 
-/// One row of a piece's breakdown, as the recipe writes it and the manifest keeps it.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct Component {
-    #[serde(rename = "componente")]
-    pub name: String,
-    #[serde(rename = "descripcion")]
-    pub description: String,
-    /// `None` is a quantity no datum gives, shown `—` with [`Component::reason`].
-    #[serde(rename = "cantidad")]
-    pub quantity: Option<f64>,
-    #[serde(rename = "unidad")]
-    pub unit: String,
-    pub material: Option<String>,
-    pub dn_mm: Option<u32>,
-    #[serde(rename = "clase")]
-    pub class: Option<String>,
-    #[serde(rename = "fuente")]
-    pub source: Option<String>,
-    #[serde(rename = "motivo")]
-    pub reason: Option<String>,
-    /// The density the component is weighed with (D26, F15-11c): the one a user's piece declares
-    /// for it, or the catalogue's that drew the piece. A recipe declares none.
-    #[serde(rename = "densidad", default, skip_serializing_if = "Option::is_none")]
-    pub density: Option<crate::model::Dato>,
-}
+/// One row of a piece's breakdown, as the recipe writes it and the manifest keeps it; it lives in
+/// `base` since a pinned element's sheet keeps it too (B4).
+pub use crate::base::Component;
 
 #[cfg(test)]
 mod tests {

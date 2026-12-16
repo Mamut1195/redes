@@ -507,13 +507,19 @@ impl State {
         // now be drawn from them (F25-06).
         let saved_pinned_copies = result.is_ok() && !self.project.elementos.is_empty();
         self.aviso = Some(match result {
-            Ok(()) => {
+            Ok(saved) => {
                 let mut rescue = None;
                 if edit == self.edits {
                     self.dirty = false;
                     rescue = self.remove_rescue_after_clean_save(&path);
                 }
-                format!("Guardado {}{}", path.display(), rescue.unwrap_or_default())
+                // A copy the save could not take out does not undo the save (B2).
+                let left = saved.notice().map(|n| format!("; {n}")).unwrap_or_default();
+                format!(
+                    "Guardado {}{}{left}",
+                    path.display(),
+                    rescue.unwrap_or_default()
+                )
             }
             // Told by its code, never by its message (D147): the window keeps its changes.
             Err(e) if e.code() == api::ErrorCode::ProjectChangedOnDisk => {
@@ -3824,6 +3830,27 @@ mod tests {
         let notice = s.aviso.clone().unwrap_or_default();
         assert!(notice.starts_with("No se pudo guardar") && notice.contains("disco ocupado"));
         assert!(notice.contains("E_IO_BLOQUEADO"), "{notice}");
+    }
+
+    /// B2 (r1-adv-4): a save that wrote the `.redes` but left a copy it meant to take out is a
+    /// save: the window is clean and the bar says which copy stayed, by its folder.
+    #[test]
+    fn b2_a_save_that_left_a_copy_is_a_save_and_names_the_copy() {
+        let mut s = super::State::new();
+        s.path = Some(PathBuf::from("con-copia.redes"));
+        s.saver = crate::saving::Saver::with_keeping_writer(
+            crate::saving::tests::writer_leaving_a_copy(),
+        );
+        s.mark_edited();
+        s.save();
+        s.finish_saving();
+        assert!(!s.dirty, "{:?}", s.aviso);
+        let notice = s.aviso.clone().unwrap_or_default();
+        assert!(
+            notice.starts_with("Guardado")
+                && notice.contains("biblioteca/elementos/5fc0885ea6e517da"),
+            "{notice}"
+        );
     }
 
     /// CA-13 (FIA-06): a save whose writer panics ends with `E_INTERNO` in the bar, says what to

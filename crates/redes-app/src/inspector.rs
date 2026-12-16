@@ -140,12 +140,23 @@ fn pinned_element_rows(p: &Project, n: &api::Node) -> Vec<El> {
     };
     rows.push(text(line).key(key).font(type_::LABEL).color(color).wrap());
     rows.push(
-        text(format!("fuente: {}", asked.source))
+        text(element_source_line(&asked.source))
+            .key("elemento-fuente")
             .font(type_::LABEL)
             .color(pal::muted())
             .wrap(),
     );
     rows
+}
+
+/// Where the plan took the element from, or «—» when it does not say (revisar, observación 2).
+pub(crate) fn element_source_line(source: &str) -> String {
+    let source = source.trim();
+    if source.is_empty() {
+        format!("fuente: {}", api::SIN_DATO)
+    } else {
+        format!("fuente: {source}")
+    }
 }
 
 /// Family · network over the code and its state, the subtype under them.

@@ -53,6 +53,8 @@ pub(crate) struct ElementPicker {
     pub(crate) reads: usize,
     /// Why the last choice was refused, until the next one.
     pub(crate) refusal: Option<String>,
+    /// The node that refusal was for: under another node it is not shown (revisar, observación 2).
+    refused_on: Option<String>,
 }
 
 /// What the picker offers for a node's family.
@@ -205,6 +207,7 @@ impl State {
             .sesion
             .aplicar_con_bibliotecas(comando, &api::FuentesDisco, &roots);
         self.element_picker.refusal = None;
+        self.element_picker.refused_on = None;
         self.aviso = Some(match result {
             Ok(efecto) if efecto.aplicados.unwrap_or(0) > 0 => {
                 self.take_session_project();
@@ -217,6 +220,7 @@ impl State {
                 let why = format!("No se fijó {reference} en {code}: {}", e.message());
                 // The status bar cuts a long reason; the picker keeps it whole under the list.
                 self.element_picker.refusal = Some(why.clone());
+                self.element_picker.refused_on = Some(code.clone());
                 why
             }
         });
@@ -275,7 +279,9 @@ pub(crate) fn rows(s: &State, n: &api::Node) -> Vec<El> {
             }
         }
     }
-    if let Some(why) = &picker.refusal {
+    if let Some(why) = &picker.refusal
+        && picker.refused_on.as_deref() == Some(n.code.as_str())
+    {
         rows.push(notice(why, "elemento-rechazo"));
     }
     rows

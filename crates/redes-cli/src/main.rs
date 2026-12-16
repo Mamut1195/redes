@@ -704,18 +704,18 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         }
         env.warnings.push(without_lock_warning(why));
     }
-    if saves
-        && let Hold::Taken(held) = &held
-        && let Some(failed) = save(
+    if saves && let Hold::Taken(held) = &held {
+        match save(
             &p,
             SaveTo::Opened {
                 held,
                 revision: revision_on_disk,
             },
             &env.command,
-        )
-    {
-        return emit(failed, pretty, quiet);
+        ) {
+            Ok(saved) => env = with_copies_not_removed(env, &saved),
+            Err(failed) => return emit(failed, pretty, quiet),
+        }
     }
     // Only now that the `.redes` on disk is `p`, and still held: a piece it cites stays (D147).
     if env.ok
@@ -954,7 +954,7 @@ enum SaveTo<'a> {
 /// The only place the CLI writes a project (F15-14b, D50): the end of `run` for an opened one, and
 /// the commands that create one. Always under the `.redes`'s lock, and an opened one only if the
 /// `.redes` on disk is still the revision it opened (D147).
-fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Option<Envelope> {
+fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Result<api::Saved, Envelope> {
     let storage = api::DiskStorage;
     let created;
     let (held, base) = match to {
@@ -964,12 +964,32 @@ fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Option<Envelope> {
                 created = hold;
                 (&created, None)
             }
-            Err(e) => return Some(io_error(command, &e)),
+            Err(e) => return Err(io_error(command, &e)),
         },
     };
-    api::guardar_retenido(&storage, held, p, base)
-        .err()
-        .map(|e| io_error(command, &e))
+    api::guardar_retenido(&storage, held, p, base).map_err(|e| io_error(command, &e))
+}
+
+/// A copy the save could not take out once the `.redes` was written (B2): the order still went
+/// in, `ok: true`, and `data.copias_sin_borrar` names each copy by its folder beside the project,
+/// with what the system answered.
+fn with_copies_not_removed(mut env: Envelope, saved: &api::Saved) -> Envelope {
+    if saved.copies_not_removed.is_empty() {
+        return env;
+    }
+    let left: Vec<serde_json::Value> = saved
+        .copies_not_removed
+        .iter()
+        .map(|c| json!({ "copia": c.copy, "motivo": c.why }))
+        .collect();
+    let mut data = match env.data.take() {
+        Some(serde_json::Value::Object(data)) => data,
+        Some(other) => serde_json::Map::from_iter([("resultado".to_string(), other)]),
+        None => serde_json::Map::new(),
+    };
+    data.insert("copias_sin_borrar".into(), json!(left));
+    env.data = Some(serde_json::Value::Object(data));
+    env
 }
 
 // ---------------------------------------------------------------------------------------------

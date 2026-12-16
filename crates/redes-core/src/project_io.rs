@@ -21,6 +21,41 @@ mod unused_copies;
 
 pub const EXT: &str = "redes";
 
+/// What a save that wrote its `.redes` left undone (F25-06, B2): the copies of elements it stopped
+/// citing that it could not take out. The save is done all the same.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Saved {
+    pub copies_not_removed: Vec<CopyNotRemoved>,
+}
+
+/// A copy folder a save meant to take out and could not.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CopyNotRemoved {
+    /// The folder, relative to the project's folder (`biblioteca/elementos/<16 hex>`).
+    pub copy: String,
+    /// What the system answered, without the path.
+    pub why: String,
+}
+
+impl Saved {
+    /// What to tell whoever saved, when a copy stayed.
+    pub fn notice(&self) -> Option<String> {
+        if self.copies_not_removed.is_empty() {
+            return None;
+        }
+        let copies: Vec<String> = self
+            .copies_not_removed
+            .iter()
+            .map(|c| format!("{} ({})", c.copy, c.why))
+            .collect();
+        Some(format!(
+            "el .redes se guardó; no se pudo borrar {}, que este proyecto ya no cita y ningún \
+             .redes ni rescate de la carpeta cita: puede borrarse a mano",
+            copies.join(", ")
+        ))
+    }
+}
+
 /// Guarda de forma atómica: el archivo del terreno primero (con su hash en el nombre) y luego el
 /// `.redes` por temporal y renombrado. Un corte a mitad deja el par viejo o el nuevo.
 ///
@@ -31,9 +66,10 @@ pub fn save(p: &Project, path: &Path) -> Result<(), RedesError> {
 
 /// [`save`] into `storage` (F15-08b, D61): the `.redes` and its sidecar files, without the disk
 /// when `storage` is a [`crate::storage::MemoryStorage`]. Only once the `.redes` is written do the
-/// files it no longer cites go, element copies included (F25-06).
+/// files it no longer cites go, element copies included (F25-06); a copy that cannot go stays and
+/// the save is done all the same ([`save_held`] names it).
 pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), RedesError> {
-    save_keeping(storage, p, path, &UndoCopies::default())
+    save_keeping(storage, p, path, &UndoCopies::default()).map(|_| ())
 }
 
 /// [`save_in`] that also keeps the element copies `kept` names: those a session's undo and redo
@@ -43,14 +79,69 @@ fn save_keeping(
     p: &Project,
     path: &Path,
     kept: &UndoCopies,
-) -> Result<(), RedesError> {
+) -> Result<Saved, RedesError> {
+    // From the first copy written to the last one taken out (B1).
+    let _copies = unused_copies::hold_copies(storage, p, path)?;
+    refuse_missing_copies(storage, p, path)?;
+    let stopped_citing = unused_copies::StoppedCiting::before_saving(storage, p, path, kept);
     let (json, stored) =
         store_beside_and_serialize(storage, p, path, || serde_json::to_string_pretty(p))?;
     storage
         .write(path, json.as_bytes())
         .map_err(|e| RedesError::io(&e))?;
     remove_stale_sidecars(storage, p, path, stored);
-    unused_copies::remove_unused_copies(storage, p, path, kept)
+    Ok(Saved {
+        copies_not_removed: stopped_citing.remove(storage, path),
+    })
+}
+
+/// Holds the folder of element copies beside `path` for a rescue file (D148), which writes copies
+/// as a save does (B1).
+pub(crate) fn hold_copies(
+    storage: &dyn Storage,
+    p: &Project,
+    path: &Path,
+) -> Result<Option<StorageLock>, RedesError> {
+    unused_copies::hold_copies(storage, p, path)
+}
+
+/// Refuses, before anything is written, a save of `p` that would cite a copy that is not beside
+/// `path` and that `p` has no bytes to write again (B1): a tree undone after another project of
+/// the folder took its copy out. A copy already missing or damaged on opening stays as it is,
+/// warned (DAT-14).
+fn refuse_missing_copies(
+    storage: &dyn Storage,
+    p: &Project,
+    path: &Path,
+) -> Result<(), RedesError> {
+    let folder = crate::storage::folder_of(path);
+    for pinned in p.elementos.values() {
+        let copies = &pinned.copies;
+        let elsewhere = copies
+            .opened_beside
+            .as_ref()
+            .is_some_and(|from| from.as_path() != folder);
+        if copies.damaged.is_some() || elsewhere {
+            continue;
+        }
+        let missing = pinned.tree.iter().flat_map(|e| &e.files).find(|file| {
+            !copies.pending.contains_key(&file.path)
+                && !storage
+                    .len(&folder.join(&file.path))
+                    .is_ok_and(|len| len == file.bytes)
+        });
+        if let Some(file) = missing {
+            return Err(redes_err!(
+                ProjectCopyDamaged,
+                "la copia {} que cita el proyecto ya no está junto al .redes (otro guardado de la \
+                 carpeta la quitó) y el proyecto no trae sus bytes para escribirla otra vez; no se \
+                 escribió nada: vuelva a la versión del elemento que está guardada (en la app, \
+                 Ctrl Y) o {RESTORE_COPY_HINT}",
+                file.path
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// What a save writes before the `.redes` itself: refuses a non-finite number, writes beside
@@ -219,11 +310,11 @@ pub fn save_held(
     held: &ProjectHold,
     p: &Project,
     opened: Option<u64>,
-) -> Result<(), RedesError> {
+) -> Result<Saved, RedesError> {
     if let Some(opened) = opened {
         refuse_if_changed(storage, &held.path, opened)?;
     }
-    save_in(storage, p, &held.path)
+    save_keeping(storage, p, &held.path, &UndoCopies::default())
 }
 
 fn refuse_if_changed(storage: &dyn Storage, path: &Path, opened: u64) -> Result<(), RedesError> {
@@ -245,7 +336,7 @@ pub fn save_if_unchanged(
     p: &Project,
     path: &Path,
     opened: u64,
-) -> Result<(), RedesError> {
+) -> Result<Saved, RedesError> {
     save_if_unchanged_keeping(storage, p, path, opened, &UndoCopies::default())
 }
 
@@ -258,7 +349,7 @@ pub fn save_if_unchanged_keeping(
     path: &Path,
     opened: u64,
     kept: &UndoCopies,
-) -> Result<(), RedesError> {
+) -> Result<Saved, RedesError> {
     let held = hold(storage, path)?;
     refuse_if_changed(storage, &held.path, opened)?;
     save_keeping(storage, p, &held.path, kept)

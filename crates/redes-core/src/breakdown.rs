@@ -21,7 +21,7 @@ use crate::catalogue::{AssignedCatalogue, material_key};
 use crate::families::Value;
 use crate::joint_breakdown::{JointCount, project_joints};
 use crate::model::{Link, Project, SIN_DATO};
-use crate::pinned_element::{NO_BREAKDOWN, PinnedElement, PinnedRow};
+use crate::pinned_element::{NO_BREAKDOWN, PinnedElement};
 use crate::recipe_params::{EXTRAS_PREFIX, FROM_CATALOGUE, ParamSource, SPEC_EXTRA};
 
 pub const BREAKDOWN_SCHEMA: &str = "redes.despiece/1";
@@ -483,26 +483,7 @@ fn pinned_rows(pinned: &PinnedElement) -> Result<Vec<Component>, String> {
             .clone()
             .unwrap_or_else(|| NO_BREAKDOWN.to_string()));
     }
-    Ok(sheet.despiece.iter().map(component_of).collect())
-}
-
-fn component_of(row: &PinnedRow) -> Component {
-    Component {
-        name: row.name.clone(),
-        description: row.description.clone(),
-        quantity: row.quantity,
-        unit: row.unit.clone(),
-        material: row.material.clone(),
-        dn_mm: row.dn_mm,
-        class: row.class.clone(),
-        source: row.source.clone(),
-        reason: row.reason.clone(),
-        density: row.density.as_ref().map(|d| crate::model::Dato {
-            valor: d.valor,
-            unidad: d.unidad.clone(),
-            fuente: d.fuente.clone(),
-        }),
-    }
+    Ok(sheet.despiece.clone())
 }
 
 /// Component of the bill line of a node whose library element was not found.

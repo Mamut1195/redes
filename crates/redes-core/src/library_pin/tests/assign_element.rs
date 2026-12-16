@@ -430,5 +430,87 @@ fn a_node_without_an_element_gets_one_with_no_parameters_and_an_empty_source() {
     assert_trees_match_nodes(&p);
 }
 
+fn with_fingerprint(elemento: &str, huella: &str) -> Comando {
+    Comando::AsignarElemento {
+        elemento: elemento.into(),
+        codigos: vec!["VL-111".into()],
+        familia: None,
+        subtipo: None,
+        huella: Some(huella.into()),
+    }
+}
+
+/// Revisar, observación 1: a node of another family and a link are refused each with its own way
+/// out (the targets' hint stays the CLI's, for both or neither).
+#[test]
+fn obs1_another_family_and_a_link_are_refused_with_their_own_hint() {
+    let mut p = valves_at_10(&["VL-111"]);
+    let err = assign(&mut p, &two_versions(), by_code(VALVE_11, &["CA-1"])).unwrap_err();
+    assert_eq!(err.code(), ErrorCode::ArgInvalid, "{err}");
+    assert!(
+        err.hint().is_some_and(|h| h.contains("misma familia")),
+        "{:?}",
+        err.hint()
+    );
+    let err = assign(&mut p, &two_versions(), by_code(VALVE_11, &["TB-1"])).unwrap_err();
+    assert!(
+        err.hint().is_some_and(|h| h.contains("hornear")),
+        "{:?}",
+        err.hint()
+    );
+    let err = assign(&mut p, &two_versions(), by_code(VALVE_11, &[])).unwrap_err();
+    assert_eq!(err.hint(), None, "the CLI says how to name the nodes");
+}
+
+/// Revisar, observación 1: a fingerprint is hex, so the right one in capitals pins and journals
+/// it as the layer writes it; one that differs from the tree the project already pinned says so,
+/// not «la capa trae».
+#[test]
+fn obs1_a_fingerprint_in_capitals_pins_and_a_mismatch_names_what_it_was_compared_with() {
+    let p = valves_at_10(&["VL-111"]);
+    let mut by_layer = p.clone();
+    assign(
+        &mut by_layer,
+        &two_versions(),
+        by_code(VALVE_11, &["VL-111"]),
+    )
+    .unwrap();
+    let fingerprint = by_layer.elementos[VALVE_11].fingerprint().to_string();
+
+    let mut upper = p.clone();
+    let asked = with_fingerprint(VALVE_11, &fingerprint.to_uppercase());
+    assign(&mut upper, &two_versions(), asked).unwrap();
+    assert_eq!(
+        pinned_reference(&upper, "VL-111").as_deref(),
+        Some(VALVE_11)
+    );
+    assert!(matches!(
+        &upper.journal.last().unwrap().command,
+        Comando::AsignarElemento { huella: Some(h), .. } if *h == fingerprint
+    ));
+
+    let mut kept = p.clone();
+    let err = assign(
+        &mut kept,
+        &two_versions(),
+        with_fingerprint(VALVE, &"0".repeat(64)),
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), ErrorCode::LibraryVersionPublished, "{err}");
+    assert!(
+        err.message().contains("el proyecto la fijó con")
+            && !err.message().contains("la capa trae"),
+        "{err}"
+    );
+    let mut new = p.clone();
+    let err = assign(
+        &mut new,
+        &two_versions(),
+        with_fingerprint(VALVE_11, &"0".repeat(64)),
+    )
+    .unwrap_err();
+    assert!(err.message().contains("la capa trae"), "{err}");
+}
+
 /// Undoing and saving the element a node was given (F25-06, ticket 03).
 mod undo_and_save;

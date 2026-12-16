@@ -2087,7 +2087,12 @@ redes -p red.redes biblioteca fijar --elemento usuario/valvulas/compuerta-bridad
   parámetros que el nodo ya tenía (los del plan, con su fuente, que se conservan) y su familia
   contra el elemento nuevo. Todo o nada: si un nodo no puede recibirlo, ninguno cambia.
 - Guarda como toda orden: bajo el cerrojo del `.redes` (D147), con la copia del árbol nuevo en
-  `biblioteca\elementos\<huella>\` y sin la del árbol que ya no usa ningún nodo.
+  `biblioteca\elementos\<huella>\` y sin la del árbol que ya no usa ningún nodo (si ningún otro
+  `.redes` ni rescate de la carpeta la cita). La carpeta de copias la comparten los `.redes` de la
+  carpeta: cada guardado la retiene (`biblioteca\elementos.cerrojo`) mientras escribe y borra copias.
+- Si una copia no se puede borrar (otro programa la tiene abierta), la orden sale igual `ok:true` y
+  `data.copias_sin_borrar` dice cuál (`copia`: `biblioteca/elementos/<huella>`, y `motivo`); se
+  puede borrar a mano.
 - El sobre `biblioteca.fijar` trae `data.aplicados` (cuántos nodos cambiaron), `data.codigos`,
   `data.referencia` (la completa, con la capa que ganó), `data.huella` (BLAKE3 de su
   `elemento.json`), `data.revision` y `data.guardado`, y los avisos de las capas. Con `--dry-run` el
@@ -2102,7 +2107,9 @@ redes -p red.redes biblioteca fijar --elemento usuario/valvulas/compuerta-bridad
   `biblioteca lista --versiones`); el `E_BIB_*` de `validar` si el elemento no pasa; `E_ARG_INVALID`
   (familia del elemento distinta de la del nodo, un tramo, códigos y familia a la vez o ninguno);
   `E_STATE_NOT_FOUND` (un código que no existe, una familia sin nodos); `E_BIB_VERSION_PUBLICADA` (la
-  huella pedida en un lote no es la de esa versión en la capa).
+  huella pedida en un lote no es la de esa versión en la capa, o la del árbol que el proyecto ya
+  fijó; la huella se compara sin distinguir mayúsculas). La pista depende de la causa: otra
+  familia, un tramo, o cómo nombrar los nodos.
 
 **`W_ELEMENTO_ALTERADO`: una versión fijada que la capa trae con otra huella (F25-06, D-1 (a)).**
 Toda orden de la CLI que abre un proyecto con elementos fijados (`cantidades`, `validar`, `proyecto

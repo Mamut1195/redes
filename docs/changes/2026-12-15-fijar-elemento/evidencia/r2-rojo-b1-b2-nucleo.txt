@@ -1,0 +1,97 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.30s
+     Running unittests src\lib.rs (target\debug\deps\redes_core-4662696ff897c1a0.exe)
+
+running 19 tests
+test library_pin::tests::assign_element::undo_and_save::a_refused_request_in_the_session_leaves_the_project_and_the_history_as_they_were ... ok
+test library_pin::tests::assign_element::undo_and_save::ca11_a_request_that_changes_nothing_leaves_no_step_to_undo ... ok
+test library_pin::tests::assign_element::undo_and_save::b1_a_save_takes_out_only_the_copies_it_stopped_citing ... FAILED
+test library_pin::tests::assign_element::undo_and_save::ca13_the_saved_project_copied_elsewhere_opens_without_layers_with_its_copies_and_quantities ... ok
+test library_pin::tests::assign_element::undo_and_save::b1_a_neighbour_or_rescue_named_in_capitals_keeps_the_copies_it_cites ... FAILED
+test library_pin::tests::assign_element::undo_and_save::dat01_a_save_without_history_keeps_nothing_more ... ok
+test library_pin::tests::assign_element::undo_and_save::b1_a_save_or_a_rescue_that_cannot_hold_the_folder_of_copies_writes_nothing ... FAILED
+test library_pin::tests::assign_element::undo_and_save::ca02_undo_gives_the_whole_project_back_saves_the_same_redes_and_redo_brings_1_1_again ... ok
+test library_pin::tests::assign_element::undo_and_save::b1_copies_are_written_and_taken_out_only_while_the_folder_of_copies_is_held ... FAILED
+test library_pin::tests::assign_element::undo_and_save::b1_a_copy_folder_in_capitals_is_the_copy_of_its_fingerprint ... FAILED
+test library_pin::tests::assign_element::undo_and_save::ca12_a_copy_another_project_of_the_folder_cites_stays ... ok
+test library_pin::tests::assign_element::undo_and_save::dat01_a_save_between_choosing_and_undoing_keeps_the_copies_the_history_cites ... ok
+test library_pin::tests::assign_element::undo_and_save::ca12_a_save_takes_out_the_copies_of_1_0_once_no_node_uses_it_and_keeps_the_shared_bolt ... ok
+test library_pin::tests::assign_element::undo_and_save::ca12_a_copy_the_rescue_cites_stays_and_an_unreadable_rescue_keeps_every_copy ... FAILED
+test library_pin::tests::assign_element::undo_and_save::dat_the_undo_step_keeps_only_the_trees_that_changed_and_counts_them ... ok
+test library_pin::tests::assign_element::undo_and_save::fia_b2_a_copy_that_cannot_be_removed_leaves_the_save_done_and_names_it ... FAILED
+test library_pin::tests::assign_element::undo_and_save::fia_a_save_that_cannot_write_the_redes_removes_no_copy ... ok
+test library_pin::tests::assign_element::undo_and_save::b1_undoing_after_another_project_took_the_copy_out_refuses_the_save_before_writing ... FAILED
+test library_pin::tests::assign_element::undo_and_save::b1_two_projects_of_one_folder_saved_at_once_never_cite_a_missing_copy ... FAILED
+
+failures:
+
+---- library_pin::tests::assign_element::undo_and_save::b1_a_save_takes_out_only_the_copies_it_stopped_citing stdout ----
+
+thread 'library_pin::tests::assign_element::undo_and_save::b1_a_save_takes_out_only_the_copies_it_stopped_citing' (33548) panicked at crates\redes-core\src\library_pin\tests\assign_element\undo_and_save.rs:729:5:
+assertion failed: storage.get(stranger).is_some()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- library_pin::tests::assign_element::undo_and_save::b1_a_neighbour_or_rescue_named_in_capitals_keeps_the_copies_it_cites stdout ----
+
+thread 'library_pin::tests::assign_element::undo_and_save::b1_a_neighbour_or_rescue_named_in_capitals_keeps_the_copies_it_cites' (7300) panicked at crates\redes-core\src\library_pin\tests\assign_element\undo_and_save.rs:687:9:
+obra/b.REDES cites @1.0
+
+---- library_pin::tests::assign_element::undo_and_save::b1_a_save_or_a_rescue_that_cannot_hold_the_folder_of_copies_writes_nothing stdout ----
+
+thread 'library_pin::tests::assign_element::undo_and_save::b1_a_save_or_a_rescue_that_cannot_hold_the_folder_of_copies_writes_nothing' (1968) panicked at crates\redes-core\src\library_pin\tests\assign_element\undo_and_save.rs:623:53:
+called `Result::unwrap_err()` on an `Ok` value: ()
+
+---- library_pin::tests::assign_element::undo_and_save::b1_copies_are_written_and_taken_out_only_while_the_folder_of_copies_is_held stdout ----
+
+thread 'library_pin::tests::assign_element::undo_and_save::b1_copies_are_written_and_taken_out_only_while_the_folder_of_copies_is_held' (21936) panicked at crates\redes-core\src\library_pin\tests\assign_element\undo_and_save.rs:613:5:
+assertion `left == right` failed
+  left: ["escribe obra\\biblioteca/elementos/5fc0885ea6e517da/elemento.json", "escribe obra\\biblioteca/elementos/5fc0885ea6e517da/modelo.glb", "escribe obra\\biblioteca/elementos/a18e6ad8acfb7123/elemento.json", "escribe obra\\biblioteca/elementos/a18e6ad8acfb7123/modelo.glb", "escribe obra/proyecto.redes", "escribe obra\\biblioteca/elementos/56b3afc70b04682b/elemento.json", "escribe obra\\biblioteca/elementos/56b3afc70b04682b/modelo.glb", "escribe obra/proyecto.redes", "borra obra\\biblioteca/elementos\\5fc0885ea6e517da"]
+ right: []
+
+---- library_pin::tests::assign_element::undo_and_save::b1_a_copy_folder_in_capitals_is_the_copy_of_its_fingerprint stdout ----
+
+thread 'library_pin::tests::assign_element::undo_and_save::b1_a_copy_folder_in_capitals_is_the_copy_of_its_fingerprint' (42060) panicked at crates\redes-core\src\library_pin\tests\assign_element\undo_and_save.rs:716:9:
+assertion `left == right` failed: obra\biblioteca/elementos\5FC0885EA6E517DA
+  left: false
+ right: true
+
+---- library_pin::tests::assign_element::undo_and_save::ca12_a_copy_the_rescue_cites_stays_and_an_unreadable_rescue_keeps_every_copy stdout ----
+
+thread 'library_pin::tests::assign_element::undo_and_save::ca12_a_copy_the_rescue_cites_stays_and_an_unreadable_rescue_keeps_every_copy' (36880) panicked at crates\redes-core\src\library_pin\tests\assign_element\undo_and_save.rs:261:5:
+without the rescue it stays: this save did not stop citing it
+
+---- library_pin::tests::assign_element::undo_and_save::fia_b2_a_copy_that_cannot_be_removed_leaves_the_save_done_and_names_it stdout ----
+
+thread 'library_pin::tests::assign_element::undo_and_save::fia_b2_a_copy_that_cannot_be_removed_leaves_the_save_done_and_names_it' (25668) panicked at crates\redes-core\src\library_pin\tests\assign_element\undo_and_save.rs:449:71:
+called `Result::unwrap()` on an `Err` value: Io { code: IoPermission, path: Some("obra\\biblioteca/elementos\\5fc0885ea6e517da"), detail: "el .redes se guardó, pero no se pudo borrar esta copia de un elemento que ya no usa (en uso); se vuelve a intentar al guardar otra vez" }
+
+---- library_pin::tests::assign_element::undo_and_save::b1_undoing_after_another_project_took_the_copy_out_refuses_the_save_before_writing stdout ----
+
+thread 'library_pin::tests::assign_element::undo_and_save::b1_undoing_after_another_project_took_the_copy_out_refuses_the_save_before_writing' (36612) panicked at crates\redes-core\src\library_pin\tests\assign_element\undo_and_save.rs:514:10:
+called `Result::unwrap_err()` on an `Ok` value: Saved { copies_not_removed: [] }
+
+---- library_pin::tests::assign_element::undo_and_save::b1_two_projects_of_one_folder_saved_at_once_never_cite_a_missing_copy stdout ----
+
+thread '<unnamed>' (10396) panicked at crates\redes-core\src\library_pin\tests\assign_element\undo_and_save.rs:656:25:
+assertion `left == right` failed: b.redes, vuelta 6
+  left: Some("la copia biblioteca/elementos/56b3afc70b04682b/elemento.json en C:\\Users\\JONNAT~1\\AppData\\Local\\Temp\\redes-b1-dos-guardados-30732-0 falta: se dibuja el respaldo de la pieza; restaure la copia (p. ej. desde git, sin core.autocrlf) o cree el proyecto de nuevo con `redes proyecto nuevo` e `importar plan`")
+ right: None
+
+thread 'library_pin::tests::assign_element::undo_and_save::b1_two_projects_of_one_folder_saved_at_once_never_cite_a_missing_copy' (53216) panicked at crates\redes-core\src\library_pin\tests\assign_element\undo_and_save.rs:642:5:
+a scoped thread panicked
+
+
+failures:
+    library_pin::tests::assign_element::undo_and_save::b1_a_copy_folder_in_capitals_is_the_copy_of_its_fingerprint
+    library_pin::tests::assign_element::undo_and_save::b1_a_neighbour_or_rescue_named_in_capitals_keeps_the_copies_it_cites
+    library_pin::tests::assign_element::undo_and_save::b1_a_save_or_a_rescue_that_cannot_hold_the_folder_of_copies_writes_nothing
+    library_pin::tests::assign_element::undo_and_save::b1_a_save_takes_out_only_the_copies_it_stopped_citing
+    library_pin::tests::assign_element::undo_and_save::b1_copies_are_written_and_taken_out_only_while_the_folder_of_copies_is_held
+    library_pin::tests::assign_element::undo_and_save::b1_two_projects_of_one_folder_saved_at_once_never_cite_a_missing_copy
+    library_pin::tests::assign_element::undo_and_save::b1_undoing_after_another_project_took_the_copy_out_refuses_the_save_before_writing
+    library_pin::tests::assign_element::undo_and_save::ca12_a_copy_the_rescue_cites_stays_and_an_unreadable_rescue_keeps_every_copy
+    library_pin::tests::assign_element::undo_and_save::fia_b2_a_copy_that_cannot_be_removed_leaves_the_save_done_and_names_it
+
+test result: FAILED. 10 passed; 9 failed; 0 ignored; 0 measured; 897 filtered out; finished in 0.40s
+
+error: test failed, to rerun pass `-p redes-core --lib`
+

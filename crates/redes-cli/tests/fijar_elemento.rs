@@ -551,6 +551,57 @@ fn ca11_the_reference_vl111_already_has_changes_nothing_and_saves_nothing() {
     );
 }
 
+/// The copy folder of `reference` beside the `red.redes` of `dir`, relative to `dir`.
+fn copy_of(dir: &Path, reference: &str) -> String {
+    let fingerprint = pinned_fingerprint(dir, reference);
+    format!("biblioteca/elementos/{}", &fingerprint[..16])
+}
+
+/// B2 (r1-adv-4): a copy that another process keeps open cannot be taken out once the `.redes` is
+/// written; `fijar` went in all the same: `ok:true`, exit 0, and `data.copias_sin_borrar` names
+/// the copy by its folder beside the project, without the folder of the project.
+#[cfg(windows)]
+#[test]
+fn b2_a_copy_held_open_stays_and_fijar_is_ok_naming_it_without_the_project_folder() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = pinned_at_10("fijar-b2-copia-abierta");
+    let old = copy_of(&dir, VALVE_10);
+    // Read and shared only for reading: removing it fails while it is open (os error 32).
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(dir.join(&old).join("elemento.json"))
+        .unwrap();
+    let (code, env) = fijar(&dir, &["--elemento", VALVE_11, "--codigo", "VL-111"]);
+    drop(held);
+    assert_eq!((code, &env["ok"]), (0, &json!(true)), "{env}");
+    assert_eq!(env["data"]["guardado"], true, "{env}");
+    assert_eq!(env["data"]["copias_sin_borrar"][0]["copia"], old, "{env}");
+    let folder = dir.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(
+        !env.to_string().contains(&folder),
+        "no path of the project's folder: {env}"
+    );
+    let project = saved(&dir.join("red.redes"));
+    assert_eq!(node(&project, "VL-111")["elemento"]["referencia"], VALVE_11);
+    assert!(dir.join(&old).is_dir(), "the copy stayed");
+}
+
+/// B1 (r1-adv-3): a project of the folder named in capitals (`otro.REDES`) cites its copies as any
+/// other: `fijar` on `red.redes` leaves the copy of `@1.0` it still cites.
+#[test]
+fn b1_a_project_named_in_capitals_keeps_the_copy_it_cites() {
+    let dir = pinned_at_10("fijar-b1-mayusculas");
+    let old = copy_of(&dir, VALVE_10);
+    std::fs::copy(dir.join("red.redes"), dir.join("otro.REDES")).unwrap();
+    let (code, env) = fijar(&dir, &["--elemento", VALVE_11, "--codigo", "VL-111"]);
+    assert_eq!(code, 0, "{env}");
+    assert!(dir.join(&old).is_dir(), "otro.REDES cites {old}");
+    let (code, info) = in_layers(&["-p", "otro.REDES", "proyecto", "info"], &dir);
+    assert_eq!(code, 0, "{info}");
+    assert_eq!(info["data"]["copias_danadas"], json!([]), "{info}");
+}
+
 #[test]
 fn ca14_dry_run_gives_the_same_envelope_unsaved_and_changes_no_file() {
     let dir = pinned_at_10("fijar-ca14");

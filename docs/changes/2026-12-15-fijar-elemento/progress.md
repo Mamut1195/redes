@@ -1,9 +1,9 @@
 # Progreso: Cambiar el elemento o la versión de un nodo (F25-06)
 
 Rama de integración: `cambio/fijar-elemento`
-Estación actual: revisar, ronda 1: CAMBIOS REQUERIDOS (verify.md: B1–B5)
-Siguiente paso: arreglo de la ronda 2 (B1–B5 y observaciones 1–3) · lanza: agente · puerta pendiente: ninguna hasta la 3
-Ronda de revisión: 0
+Estación actual: revisar, arreglo de la ronda 2 (B1–B5 y observaciones 1–3) construido
+Siguiente paso: ronda de cierre de revisar con un revisor nuevo sobre verify.md y el diff del arreglo · lanza: agente · puerta pendiente: ninguna hasta la 3
+Ronda de revisión: 1
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
 
@@ -118,3 +118,30 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   3–5. Anotado; «Siguiente paso» corregido aquí.
 - 15/12, ticket 08 construido: prueba de feature y demo de terminal de punta a punta (publicar sin fijar, fijar, la entrada del journal en un lote, el aviso de la versión alterada); la app no tiene guion en `demos/` porque `scripts/demo.ps1` toma un solo guion por feature (el `.tape` gana) y un `.app.json` nuevo entraría en `versioned_scripts.rs` sin una demo con elementos fijados; se grabó aparte con `redes-app --video` (release de `0513297`) sobre `redes proyecto cadena` con VL-111 fijada a `oficial/…/valvula-bridada@1.0` y la capa usuario de `out/f25-06/` (selector «Elemento», elegir `usuario/…@1.1`, `Ctrl Z`, `Ctrl Y`): `fijar-elemento-app.mp4` en la misma carpeta de demos, con su `.commit`. CA-02 y CA-16 siguen en las capturas `--snap` del ticket 05. `mutar.ps1` completo del bloque no se corrió aquí (cada ticket corrió `-Solo` sin sobrevivientes): queda para `revisar`.
 - 15/12: revisar ronda 1 = CAMBIOS REQUERIDOS (B1 copias compartidas, B2 poda fallida, B3 capturas, B4 tipos copiados, B5 lista de tests ampliada por el orquestador). Ver verify.md.
+- 16/12, arreglo de la ronda 2 (código): B1, la carpeta `biblioteca/elementos/` se retiene con el
+  cerrojo del puerto `Storage` (`lock_project` sobre `biblioteca/elementos`, archivo
+  `elementos.cerrojo`) desde escribir copias hasta podar, en el guardado y en el rescate, siempre
+  después del cerrojo del `.redes`; la poda solo saca lo que el `.redes` en disco citaba y el
+  guardado ya no cita, ni cita otro `.redes` o rescate de la carpeta (nombres sin distinguir
+  mayúsculas, también las carpetas hexadecimales); un guardado que citaría una copia que falta y
+  no tiene sus bytes se rechaza con `E_PROJ_COPIA_DANADA` antes de escribir nada (`Ctrl Z` tras
+  que otro proyecto quitara la copia). B2, una copia que no se pudo borrar ya no es error:
+  `project_io::Saved` la nombra (`biblioteca/elementos/<16 hex>` y el motivo, sin ruta); la CLI
+  sale `ok:true` con `data.copias_sin_borrar` y la app avanza su base y lo dice en la barra.
+  B4, `Component` y `Dato` bajan a `base/breakdown_row.rs` con `pub use` en `biblioteca` y
+  `model`; `PinnedSheet.despiece` es `Vec<Component>`; salen `PinnedRow`, `PinnedDensity` y
+  sus dos conversores. B5: el caso SEG-02 sigue en `propiedades_proyecto.rs` con
+  `asignar_piezas_horneadas`. Observaciones 1–3: pista de familia y de tramo desde el núcleo; la
+  huella se compara sin mayúsculas y el mensaje dice «el proyecto la fijó con» cuando compara con
+  el árbol ya fijado; «fuente: —» y el rechazo del selector solo bajo su nodo; fuera de `api` las
+  reexportaciones sin uso; D61 anota `folders`, `remove_folder` y el cerrojo de la carpeta de
+  copias. Rojo antes: `evidencia/r2-rojo-b1-b2-nucleo.txt` (9 pruebas del núcleo, incluida la de
+  dos guardados a la vez en disco) y `r2-rojo-b1-b2-cli.txt` (2 con el binario). `mutar.ps1`:
+  19 nuevas o reapuntadas por el arreglo y 2 de otras features reapuntadas sin cambiar su intención
+  (`guardar-comprueba-despues`, `pieza-fijada-sin-densidad`); `copias-error-tragado` pasa a
+  `copias-sin-nombrar-la-que-queda` (B2) y `copias-sin-filtrar-nombre` se retira (con la poda
+  estricta, una carpeta que no es copia nunca está entre lo citado); `-Solo` 30/30 detectadas
+  (`evidencia/r2-mutar-solo.txt`), `-Comprobar` 1155 patrones (`r2-mutar-comprobar.txt`).
+  `check.ps1` VERDE. Prueba propia que cambia: `fia_a_copy_that_cannot_be_removed_is_an_error_…`
+  pasa a `fia_b2_…` (B2) y la última afirmación de `ca12_a_copy_the_rescue_cites_…` (con la poda
+  estricta la copia queda: ese guardado no dejó de citarla).

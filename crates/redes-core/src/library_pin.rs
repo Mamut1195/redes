@@ -16,18 +16,19 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::base::Component;
 use crate::error::{ErrorCode, RedesError};
 use crate::library_assembly::{Assembly, Parameters, UsedElement, resolve_assembly_for_uses};
 use crate::library_element::{
-    ElementCheck, ElementManifest, ElementRow, MANIFEST_FILE, MAX_MANIFEST_BYTES, MAX_MODEL_BYTES,
+    ElementCheck, ElementManifest, MANIFEST_FILE, MAX_MANIFEST_BYTES, MAX_MODEL_BYTES,
     check_element,
 };
 use crate::library_layers::{ElementRef, LayerWarning, Library, VersionRequest, read_up_to};
 use crate::library_ref::REFERENCE_FORM;
 use crate::model::{Node, Project};
 use crate::pinned_element::{
-    ElementCopies, NO_BREAKDOWN, NodeElement, PinnedConnection, PinnedDensity, PinnedElement,
-    PinnedFile, PinnedRow, PinnedSheet, PinnedTreeElement, copy_folder,
+    ElementCopies, NO_BREAKDOWN, NodeElement, PinnedConnection, PinnedElement, PinnedFile,
+    PinnedSheet, PinnedTreeElement, copy_folder,
 };
 use crate::sources::Fuentes;
 
@@ -214,6 +215,8 @@ struct Refusal {
     code: ErrorCode,
     why: String,
     node: Option<String>,
+    /// What to do about it, when the cause has its own way out.
+    hint: Option<&'static str>,
 }
 
 impl Refusal {
@@ -222,6 +225,7 @@ impl Refusal {
             code,
             why: why.into(),
             node: None,
+            hint: None,
         }
     }
 
@@ -232,7 +236,11 @@ impl Refusal {
             Some(code) => format!("nodo {code}: «{asked}» {}", self.why),
             None => format!("«{asked}», pedido para {for_nodes}: {}", self.why),
         };
-        RedesError::new(self.code, without_layer_roots(text, library))
+        let error = RedesError::new(self.code, without_layer_roots(text, library));
+        match self.hint {
+            Some(hint) => error.with_hint(hint),
+            None => error,
+        }
     }
 }
 
@@ -306,6 +314,7 @@ fn pin(
                     .use_index
                     .and_then(|i| uses.get(i))
                     .map(|u| u.code.to_string()),
+                hint: None,
             }
         })?;
     warnings.extend(assembly.warnings.iter().cloned());
@@ -330,6 +339,9 @@ fn pin(
     })
 }
 
+/// What to do when the element is of another family than the node (F25-06, revisar observación 1).
+const OTHER_FAMILY_HINT: &str = "Un elemento se fija en nodos de su misma familia: `redes biblioteca lista --versiones` dice la familia de cada elemento y `redes objeto lista --familia <familia>` qué nodos hay de ella. Nada se escribió.";
+
 /// Every node whose family is asked for is of `family`, when the element declares one.
 fn of_the_family(family: Option<&str>, uses: &[NodeUse]) -> Result<(), Refusal> {
     let Some(family) = family else {
@@ -345,6 +357,7 @@ fn of_the_family(family: Option<&str>, uses: &[NodeUse]) -> Result<(), Refusal> 
                     "es de la familia «{family}» y el nodo de «{own}»: un elemento solo se fija en nodos de su familia"
                 ),
                 node: Some(node.code.to_string()),
+                hint: Some(OTHER_FAMILY_HINT),
             });
         }
     }
@@ -405,7 +418,7 @@ fn pinned_tree(sources: &dyn Fuentes, assembly: &Assembly) -> Result<PinnedEleme
 /// What the bill counts of the pinned element itself (F25-06, D-2 (a)): the rows of its own
 /// breakdown when they pass `validar`, else why it is drawn and not counted, without the path of
 /// the layer it came from. Its levels below are F25-07.
-fn counted_breakdown(check: &ElementCheck) -> (Vec<PinnedRow>, Option<String>) {
+fn counted_breakdown(check: &ElementCheck) -> (Vec<Component>, Option<String>) {
     let findings: Vec<&str> = check
         .warnings
         .iter()
@@ -423,30 +436,11 @@ fn counted_breakdown(check: &ElementCheck) -> (Vec<PinnedRow>, Option<String>) {
     if rows.is_empty() {
         return (Vec::new(), Some(NO_BREAKDOWN.to_string()));
     }
-    (rows.iter().map(pinned_row).collect(), None)
+    (rows.iter().map(Component::from).collect(), None)
 }
 
 /// The warnings that keep a breakdown out of the bill.
 const BREAKDOWN_WARNING_PREFIX: &str = "W_DESPIECE_";
-
-fn pinned_row(r: &ElementRow) -> PinnedRow {
-    PinnedRow {
-        name: r.name.clone(),
-        description: r.description.clone(),
-        quantity: r.quantity,
-        unit: r.unit.clone(),
-        material: r.material.clone(),
-        dn_mm: r.dn_mm,
-        class: r.class.clone(),
-        source: r.source.clone(),
-        reason: r.reason.clone(),
-        density: r.density.as_ref().map(|d| PinnedDensity {
-            valor: d.valor,
-            unidad: d.unidad.clone(),
-            fuente: d.fuente.clone(),
-        }),
-    }
-}
 
 fn refuse_unchecked(sources: &dyn Fuentes, used: &UsedElement) -> Result<ElementCheck, Refusal> {
     let check = check_element(sources, &used.folder);

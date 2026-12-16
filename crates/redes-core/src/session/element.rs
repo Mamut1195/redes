@@ -49,13 +49,20 @@ pub(super) fn apply(
     let library = layers(fuentes, roots)?;
     let nodes: Vec<&Node> = codes.iter().filter_map(|c| p.node_by_code(c)).collect();
     let pinned = pin_on_request(p, fuentes, library.as_ref(), &elemento, &nodes)?;
+    // A fingerprint is hex: one asked in capitals is the same one (revisar, observación 1).
     if let Some(asked) = &huella
-        && *asked != pinned.fingerprint
+        && !asked.eq_ignore_ascii_case(&pinned.fingerprint)
     {
+        // Without a tree to add, the fingerprint compared is the one the project pinned.
+        let compared = if pinned.tree.is_some() {
+            "la capa trae"
+        } else {
+            "el proyecto la fijó con"
+        };
         return Err(RedesError::new(
             ErrorCode::LibraryVersionPublished,
             format!(
-                "«{}»: la versión publicada tiene otro contenido: se pide la huella {asked} y la capa trae {}; el proyecto no cambia (`redes biblioteca validar --capa` dice qué cambió)",
+                "«{}»: la versión publicada tiene otro contenido: se pide la huella {asked} y {compared} {}; el proyecto no cambia (`redes biblioteca validar --capa` dice qué cambió)",
                 pinned.reference, pinned.fingerprint
             ),
         ));
@@ -219,6 +226,9 @@ impl<'a> Targets<'a> {
     }
 }
 
+/// What to do when a code names a link (revisar, observación 1).
+const LINK_HINT: &str = "`fijar` es por nodo: un tramo se dibuja con la pieza que hornea su receta (`redes biblioteca hornear`). Nada se escribió.";
+
 /// Why a code takes no element: a link draws the piece its recipe bakes (D64, `fijar` is by
 /// node); any other code names no object.
 fn not_a_node(p: &Project, typed: &str, asked: &str) -> RedesError {
@@ -227,7 +237,8 @@ fn not_a_node(p: &Project, typed: &str, asked: &str) -> RedesError {
             ArgInvalid,
             "«{asked}»: {} es un tramo; un elemento se fija en nodos",
             l.code
-        ),
+        )
+        .with_hint(LINK_HINT),
         None => redes_err!(StateNotFound, "«{asked}»: no existe el nodo {typed}"),
     }
 }

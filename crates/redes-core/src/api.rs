@@ -32,9 +32,10 @@ pub use crate::model::{
 };
 pub use crate::pinned_element::UndoCopies;
 pub use crate::project_io::{
-    ProjectHold as ProyectoRetenido, find_upwards, find_upwards_in, hold as retener_proyecto,
-    load as abrir, load_from as abrir_de, revision_on_disk as revision_en_disco, save as guardar,
-    save_held as guardar_retenido, save_if_unchanged as guardar_si_no_cambio,
+    CopyNotRemoved, ProjectHold as ProyectoRetenido, Saved, find_upwards, find_upwards_in,
+    hold as retener_proyecto, load as abrir, load_from as abrir_de,
+    revision_on_disk as revision_en_disco, save as guardar, save_held as guardar_retenido,
+    save_if_unchanged as guardar_si_no_cambio,
     save_if_unchanged_keeping as guardar_si_no_cambio_conservando, save_in as guardar_en,
     store_pyramid_cache,
 };
@@ -282,8 +283,8 @@ pub mod biblioteca {
     pub use crate::gltf::{Vertice, glb_desde_vertices};
     pub use crate::library_assembly::{
         Assembly, AssemblyComponent, AssemblyError, AssemblyNode, ElementKey, MAX_ASSEMBLY_DEPTH,
-        MAX_RESOLVED_INSTANCES, Parameters, PlacedInstance, RouteStep, Transform, UseError,
-        UsedElement, resolve_assembly, resolve_assembly_for_uses, route_text,
+        MAX_RESOLVED_INSTANCES, Parameters, PlacedInstance, RouteStep, Transform, UsedElement,
+        resolve_assembly, route_text,
     };
     pub use crate::library_element::{
         ELEMENT_SCHEMA, ElementCheck, ElementError, ElementWarning, MANIFEST_FILE, SOURCE_FOLDER,
@@ -294,8 +295,7 @@ pub mod biblioteca {
         IndexState, Layer, LayerCheck, LayerIndex, LayerWarning, Library, LibraryRoots,
         OFFICIAL_LIBRARY_ENV, OFFICIAL_PACKAGE_DIR, RECIPE_CONTRACT_SUFFIX, Resolution, Resolved,
         RootsFromEnvironment, USER_LIBRARY_ENV, Version, VersionRequest, check_layer,
-        company_library_root, import_element, layer_recipes, library_roots, official_library_root,
-        user_library_root, write_index,
+        import_element, layer_recipes, library_roots, write_index,
     };
     pub use crate::library_layers::{
         SHADOWED_WARNING, STALE_INDEX_WARNING, UNREADABLE_ELEMENT_WARNING,
@@ -306,8 +306,8 @@ pub mod biblioteca {
         record_baked_pieces,
     };
     pub use crate::library_pin::{
-        AlteredElement, ELEMENT_ALTERED_WARNING, ELEMENT_NOT_FOUND_WARNING, PinRequest,
-        WARNING_CODES as PIN_WARNING_CODES, altered_elements, pin_on_request,
+        AlteredElement, ELEMENT_NOT_FOUND_WARNING, WARNING_CODES as PIN_WARNING_CODES,
+        altered_elements,
     };
     pub use crate::library_placement::{
         ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, damaged_copies, drawn_piece_id,

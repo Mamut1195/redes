@@ -1,0 +1,33 @@
+   Compiling redes-core v0.1.0 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\crates\redes-core)
+   Compiling redes-cli v0.1.0 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\crates\redes-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.19s
+     Running tests\fijar_elemento.rs (target\debug\deps\fijar_elemento-707abed0cdb122b1.exe)
+
+running 2 tests
+test b2_a_copy_held_open_stays_and_fijar_is_ok_naming_it_without_the_project_folder ... FAILED
+test b1_a_project_named_in_capitals_keeps_the_copy_it_cites ... FAILED
+
+failures:
+
+---- b2_a_copy_held_open_stays_and_fijar_is_ok_naming_it_without_the_project_folder stdout ----
+
+thread 'b2_a_copy_held_open_stays_and_fijar_is_ok_naming_it_without_the_project_folder' (32060) panicked at crates\redes-cli\tests\fijar_elemento.rs:577:5:
+assertion `left == right` failed: {"artifacts":[],"command":"biblioteca.fijar","data":null,"diagnostics":[{"code":"E_IO_FALLO","hint":"Verifique la ruta; use --dry-run para inspeccionar sin escribir.","message":"E_IO_FALLO: .\\biblioteca/elementos\\1ba8af1381e882a3: el .redes se guardó, pero no se pudo borrar esta copia de un elemento que ya no usa (The process cannot access the file because it is being used by another process. (os error 32)); se vuelve a intentar al guardar otra vez","severity":"error"}],"error":{"code":"E_IO_FALLO","hint":"Verifique la ruta; use --dry-run para inspeccionar sin escribir.","message":"E_IO_FALLO: .\\biblioteca/elementos\\1ba8af1381e882a3: el .redes se guardó, pero no se pudo borrar esta copia de un elemento que ya no usa (The process cannot access the file because it is being used by another process. (os error 32)); se vuelve a intentar al guardar otra vez","severity":"error"},"explain":null,"meta":{"cli_version":"0.1.0","deterministic":false,"duration_ms":0,"engine_version":"0.1.0","envelope_schema":"redes.envelope/1","exit_code":7,"host":"windows"},"ok":false,"pagination":null,"project":null,"request_id":"req_eb4e5d8d","schema":"redes.envelope/1","units":{"area":"m2","diameter":"mm","flow":"L/s","length":"m","pressure":"mca","slope":"m/m","system":"si","velocity":"m/s","volume":"m3"},"warnings":[]}
+  left: (7, Bool(false))
+ right: (0, Bool(true))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- b1_a_project_named_in_capitals_keeps_the_copy_it_cites stdout ----
+
+thread 'b1_a_project_named_in_capitals_keeps_the_copy_it_cites' (17252) panicked at crates\redes-cli\tests\fijar_elemento.rs:599:5:
+otro.REDES cites biblioteca/elementos/1ba8af1381e882a3
+
+
+failures:
+    b1_a_project_named_in_capitals_keeps_the_copy_it_cites
+    b2_a_copy_held_open_stays_and_fijar_is_ok_naming_it_without_the_project_folder
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.39s
+
+error: test failed, to rerun pass `-p redes-cli --test fijar_elemento`
+

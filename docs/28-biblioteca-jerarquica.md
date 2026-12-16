@@ -592,9 +592,19 @@ Decisiones menores de la spec (`docs/changes/2026-12-15-fijar-elemento/spec.md`)
 - El campo `pedida` del nodo pasa a ser la referencia que pidió `fijar`; un nodo que no tenía
   elemento queda sin parámetros y con fuente vacía (el inspector dice «—»).
 - Un árbol que ningún nodo usa sale del proyecto en el mismo paso (CA-12); guardar borra, después de
-  escribir el `.redes`, las carpetas de `biblioteca/elementos/` que no cita el proyecto, ni su
-  rescate, ni otro `.redes` de la carpeta, ni (en la app) un paso del historial de deshacer; si
-  alguno no se puede leer, no se borra nada.
+  escribir el `.redes`, las carpetas de `biblioteca/elementos/` que el `.redes` en disco citaba y
+  el proyecto ya no cita, salvo las que cita un rescate u otro `.redes` de la carpeta (sin
+  distinguir mayúsculas: `b.REDES` cuenta) o (en la app) un paso del historial de deshacer; si
+  alguno no se puede leer, no se borra nada. Una copia que el proyecto nunca citó no la borra
+  nadie más que quien la deja de citar (puede estar en el historial de otra ventana); queda en la
+  carpeta. La carpeta de copias es de la carpeta del proyecto: guardados y rescates la retienen
+  (`biblioteca/elementos.cerrojo`) desde escribir copias hasta borrarlas (revisar, ronda 2, B1).
+- Si una copia que el proyecto cita ya no está junto al `.redes` y el proyecto no trae sus bytes
+  (un `Ctrl Z` tras que otro proyecto de la carpeta la quitara), guardar se rechaza con
+  `E_PROJ_COPIA_DANADA` antes de escribir nada y dice qué hacer (B1).
+- Una copia que no se pudo borrar tras escribir el `.redes` no deshace el guardado: la orden sale
+  `ok:true` con `data.copias_sin_borrar` (`copia`, la carpeta junto al proyecto, y `motivo`) y la
+  app lo dice en la barra y avanza su base (B2).
 - La familia del elemento debe ser la del nodo cuando el elemento la declara.
 - Sin capas encendidas, `fijar` solo acepta una referencia con capa que el proyecto ya fijó (como
   F25-05). `aplicar --comandos` arma las capas como antes, sin `--sin-oficial` (F25-25).
