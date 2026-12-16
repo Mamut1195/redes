@@ -1,0 +1,51 @@
+ESCENARIO 1 (DAT-R1) - rama cambio/fijar-elemento @ b58b4608, binarios target\release
+Capas: REDES_BIBLIOTECA_OFICIAL=<tmp>\oficial (copia de biblioteca-oficial + valvula-bridada 1.1 indexada), REDES_BIBLIOTECA_USUARIO=<tmp>\usuario, APPDATA=<tmp>\appdata
+Preparacion: redes proyecto cadena --salida a.redes; redes -p a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.0 --codigo VL-111; copy a.redes b.redes
+Guion app (e1-script.json):
+[
+ {"t": 0.5, "type": "wheel", "x": 1100, "y": 420, "dy": -450},
+ {"t": 1.0, "type": "click", "key": "elemento-elegir"},
+ {"t": 3.0, "type": "click", "key": "elemento-version-oficial/valvulas/valvula-bridada@1.1"},
+ {"t": 4.0, "type": "key", "name": "s", "cmd": true},
+ {"t": 14.0, "type": "key", "name": "z", "cmd": true},
+ {"t": 15.0, "type": "key", "name": "s", "cmd": true}
+]
+=== estado inicial
+b:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+a:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+copia: 52f654ff43db78fc
+=== redes-app -p b.redes --seleccion VL-111 --script e1-script.json --realtime --snap e1-final.png --at 22
+app exit 0
+=== [job, ~t=6 s] tras el primer Ctrl S de la app (b fijo @1.1). b.redes cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 52f654ff43db78fc
+copia: 5bbe3b97ce565348
+=== [job] redes -p a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.1 --codigo VL-111
+ok=True exit=0 cmd=biblioteca.fijar aplicados=1 codigos=VL-111 ref=oficial/valvulas/valvula-bridada@1.1 guardado=True rev=2
+  avisos: 
+  error: 
+=== [job] tras la CLI:
+copia: 5bbe3b97ce565348
+=== final (tras Ctrl Z y Ctrl S en la app). b.redes cita:
+oficial/valvulas/valvula-bridada@1.0 -> oficial/valvulas/valvula-bridada@1.0 52f654ff43db78fc
+a.redes cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 5bbe3b97ce565348
+=== redes -p b.redes proyecto info
+ok=True exit=0 cmd=proyecto.info aplicados= codigos= ref= guardado= rev=1
+  avisos: 
+  error: 
+=== redes -p b.redes validar (avisos)
+ok=True exit=0 cmd=validar aplicados= codigos= ref= guardado= rev=
+  avisos: 
+  error: 
+{"alcance":"comprobaciones geométricas sobre los datos importados; no es cálculo hidráulico ni verificación normativa","fuente_umbrales":"referencia","hallazgos":[{"fuente_umbral":"referencia de Redes, no norma","medido":0.1534999999999968,"mensaje":"CL-408: pendiente 15.35 % fuera del rango sanitario (máximo 15.00 %)","objetos":["CL-408"],"regla":"pendiente","severidad":"aviso","ubicacion":[756510.0,9785600.0],"umbral":0.15,"unidad":"m/m"},{"abscisa":304.0,"falta":"diametro_interior","fuente_umbral":"referencia de Redes, no norma","medido":0.4587515975704264,"mensaje":"CL-307: recubrimiento ≤ 0.46 m en la abscisa 304.00 m aun sin contar diametro_interior (mínimo 1.00 m)","objetos":["CL-307"],"regla":"recubrimiento","severidad":"aviso","ubicacion":[756329.9234035356,9786974.837969018],"umbral":1.0,"unidad":"m"},{"abscisa":1.0,"falta":"diametro_interior","fuente_umbral":"referencia de Redes, no norma","medido":0.45453333333307455,"mensaje":"CL-308: recubrimiento ≤ 0.45 m en la abscisa 1.00 m aun sin contar diametro_interior (mínimo 1.00 m)","objetos":["CL-308"],"regla":"recubrimiento","severidad":"aviso","ubicacion":[756329.0,9786975.0],"umbral":1.0,"unidad":"m"},{"abscisa":25.0,"falta":"diametro_interior","fuente_umbral":"referencia de Redes, no norma","medido":0.45919999999978245,"mensaje":"CL-309: recubrimiento ≤ 0.46 m en la abscisa 25.00 m aun sin contar diametro_interior (mínimo 1.00 m)","objetos":["CL-309"],"regla":"recubrimiento","severidad":"aviso","ubicacion":[756290
+=== redes -p b.redes proyecto info (fragmentos con 'falta'/'copia'/'elemento')
+exit 0
+"copias_danadas":["la copia biblioteca/elementos/52f654ff43db78fc/elemento.json en <tmp>\\adv-f25-06\\e1 falta: se dibuja el respaldo de la pieza; restaure la copia (p. ej. desde git, sin core.autocrlf) o cree el proyecto de nuevo con `redes proyecto nuevo` e `importar plan`"]
+=== redes -p b.redes cantidades --grupo despiece (filas con valvula o elemento)
+exit 0
+=== Test-Path b\biblioteca\elementos\52f654ff43db78fc
+False

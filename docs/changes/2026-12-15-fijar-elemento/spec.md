@@ -259,6 +259,8 @@ Con D-2 (a) y D-3 (a):
   «selector Elemento igual a `biblioteca fijar`» (CA-02, CA-16).
 - `crates/redes-cli/tests/biblioteca_jerarquica.rs` — afirma `"redes.project/10"`: pasa a `/11` (CA-19; puerta 2).
 - `crates/redes-cli/tests/contrato.rs` — además, las pruebas de D10 que escriben `/10` pasan a `/11` (CA-19; puerta 2).
+- `crates/redes-core/src/biblioteca.rs` — salen `a_model_writes_no_datum_its_glb_does_not_carry` y `aplicar_a_un_objeto_es_lo_que_usa_el_inspector` con `aplicar_a`, que retira D-2 (a) (revisar, ronda 1, B5).
+- `crates/redes-core/tests/propiedades_proyecto.rs` — además, el caso SEG-02 de una biblioteca fuera de la carpeta pasa a `asignar_piezas_horneadas` con su nombre nuevo (revisar, ronda 1, B5).
 - `scripts/mutar.ps1` — las mutaciones de la orden `biblioteca aplicar` y de la rama
   `asignar_modelo` de la sesión se retiran o pasan al código nuevo (CA-18).
 

@@ -1,0 +1,30 @@
+ESCENARIO 3 (DAT-R5). a.redes y b.redes con VL-111 en @1.0 (base1).
+=== redes -p b.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.1 --codigo VL-111
+ok=True exit=0 cmd=biblioteca.fijar aplicados=1 codigos=VL-111 ref=oficial/valvulas/valvula-bridada@1.1 guardado=True rev=2
+  avisos: 
+  error: 
+=== Rename b.redes -> b.REDES (via b.tmp)
+a.6abf945644c4ea8f.redes-terreno
+a.redes
+a.redes.cerrojo
+b.6abf945644c4ea8f.redes-terreno
+b.REDES
+b.redes.cerrojo
+b.REDES cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+copia: 52f654ff43db78fc
+copia: 5bbe3b97ce565348
+=== redes -p b.REDES proyecto info (abre?)
+ok=True exit=0 cmd=proyecto.info aplicados= codigos= ref= guardado= rev=2
+  avisos: 
+  error: 
+=== Cambio en a.redes: redes -p a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.0 --codigo VL-112
+ok=True exit=0 cmd=biblioteca.fijar aplicados=1 codigos=VL-112 ref=oficial/valvulas/valvula-bridada@1.0 guardado=True rev=2
+  avisos: 
+  error: 
+=== Despues:
+copia: 52f654ff43db78fc
+b.REDES cita:
+oficial/valvulas/valvula-bridada@1.1 -> oficial/valvulas/valvula-bridada@1.1 5bbe3b97ce565348
+=== redes -p b.REDES proyecto info -> copias_danadas
+"copias_danadas":["la copia biblioteca/elementos/5bbe3b97ce565348/elemento.json en <tmp>\\adv-f25-06\\e3 falta: se dibuja el respaldo de la pieza; restaure la copia (p. ej. desde git, sin core.autocrlf) o cree el proyecto de nuevo con `redes proyecto nuevo` e `importar plan`"]

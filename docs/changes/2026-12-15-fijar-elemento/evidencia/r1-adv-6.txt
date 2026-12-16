@@ -1,0 +1,176 @@
+ESCENARIO 6: entradas hostiles a fijar y a aplicar --comandos (a.redes de base1: VL-111 en @1.0). Cada caso dice si el .redes y la carpeta biblioteca quedaron identicos (hash + listado).
+=== ref con ..
+    redes --dry-run -p <tmp>\e6\a.redes biblioteca fijar --elemento oficial/../valvulas/valvula-bridada@1.1 --codigo VL-111
+    exit=1 ok=False aplicados= ref= huella=
+    E_BIB_REFERENCIA: E_BIB_REFERENCIA: «oficial/../valvulas/valvula-bridada@1.1», pedido para nodo VL-111: no es una referencia [capa/]familia/nombre@MAYOR[.MENOR]
+    pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.
+    proyecto y copias intactos: True
+=== ref con barra invertida y ..
+    redes -p <tmp>\e6\a.redes biblioteca fijar --elemento oficial/valvulas\..\..\valvula-bridada@1.1 --codigo VL-111
+    exit=1 ok=False aplicados= ref= huella=
+    E_BIB_REFERENCIA: E_BIB_REFERENCIA: «oficial/valvulas\..\..\valvula-bridada@1.1», pedido para nodo VL-111: no es una referencia [capa/]familia/nombre@MAYOR[.MENOR]
+    pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.
+    proyecto y copias intactos: True
+=== ref ruta absoluta
+    redes -p <tmp>\e6\a.redes biblioteca fijar --elemento C:/Windows/valvula-bridada@1.1 --codigo VL-111
+    exit=1 ok=False aplicados= ref= huella=
+    E_BIB_REFERENCIA: E_BIB_REFERENCIA: «C:/Windows/valvula-bridada@1.1», pedido para nodo VL-111: no es una referencia [capa/]familia/nombre@MAYOR[.MENOR]
+    pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.
+    proyecto y copias intactos: True
+=== ref capa inventada
+    redes -p <tmp>\e6\a.redes biblioteca fijar --elemento empresa/valvulas/valvula-bridada@1.1 --codigo VL-111
+    exit=1 ok=False aplicados= ref= huella=
+    E_BIB_REFERENCIA: E_BIB_REFERENCIA: «empresa/valvulas/valvula-bridada@1.1», pedido para nodo VL-111: no se puede usar: campo «ref»: «empresa/valvulas/valvula-bridada@1.1» no está en las capas encendidas (`redes biblioteca lista --versiones` dice qué versiones hay)
+    pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.
+    proyecto y copias intactos: True
+=== ref @1 sin menor
+    redes -p <tmp>\e6\a.redes biblioteca fijar --elemento valvulas/valvula-bridada@1 --codigo VL-111
+    exit=1 ok=False aplicados= ref= huella=
+    E_BIB_REFERENCIA: E_BIB_REFERENCIA: «valvulas/valvula-bridada@1», pedido para nodo VL-111: no fija la versión: se fija una exacta, «@MAYOR.MENOR» (`redes biblioteca lista --versiones` dice cuáles hay)
+    pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.
+    proyecto y copias intactos: True
+=== ref @01.1 (cero a la izquierda)
+    redes -p <tmp>\e6\a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@01.1 --codigo VL-111
+    exit=1 ok=False aplicados= ref= huella=
+    E_BIB_REFERENCIA: E_BIB_REFERENCIA: «oficial/valvulas/valvula-bridada@01.1», pedido para nodo VL-111: no es una referencia [capa/]familia/nombre@MAYOR[.MENOR]
+    pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.
+    proyecto y copias intactos: True
+=== ref con mayusculas
+    redes -p <tmp>\e6\a.redes biblioteca fijar --elemento OFICIAL/Valvulas/Valvula-Bridada@1.1 --codigo VL-111
+    exit=1 ok=False aplicados= ref= huella=
+    E_BIB_REFERENCIA: E_BIB_REFERENCIA: «OFICIAL/Valvulas/Valvula-Bridada@1.1», pedido para nodo VL-111: no es una referencia [capa/]familia/nombre@MAYOR[.MENOR]
+    pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.
+    proyecto y copias intactos: True
+=== familia vacia
+    redes -p <tmp>\e6\a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.1 --familia 
+    exit=4 ok=False aplicados= ref= huella=
+    E_STATE_NOT_FOUND: E_STATE_NOT_FOUND: «oficial/valvulas/valvula-bridada@1.1»: el proyecto no tiene nodos de la familia «»
+    pista: Indique los nodos con --codigo (se repite) o con --familia [--subtipo], no los dos; `redes objeto lista --familia <familia>` dice qué nodos hay. Nada se escribió.
+    proyecto y copias intactos: True
+=== codigo vacio
+    redes -p <tmp>\e6\a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.1 --codigo 
+    exit=4 ok=False aplicados= ref= huella=
+    E_STATE_NOT_FOUND: E_STATE_NOT_FOUND: «oficial/valvulas/valvula-bridada@1.1»: no existe el nodo 
+    pista: Indique los nodos con --codigo (se repite) o con --familia [--subtipo], no los dos; `redes objeto lista --familia <familia>` dice qué nodos hay. Nada se escribió.
+    proyecto y copias intactos: True
+=== subtipo sin familia
+    redes -p <tmp>\e6\a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.1 --codigo VL-111 --subtipo compuerta
+    exit=2 ok=False aplicados= ref= huella=
+    E_ARG_INVALID: E_ARG_INVALID: el elemento va a unos nodos por sus códigos o por su familia y subtipo, no por los dos
+    pista: Indique los nodos con --codigo (se repite) o con --familia [--subtipo], no los dos; `redes objeto lista --familia <familia>` dice qué nodos hay. Nada se escribió.
+    proyecto y copias intactos: True
+=== codigo en minusculas vl-111
+    redes --dry-run -p <tmp>\e6\a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.1 --codigo vl-111
+    exit=0 ok=True aplicados=1 ref=oficial/valvulas/valvula-bridada@1.1 huella=5bbe3b97ce56534883da3fc70d44d90449c2726e2f467d764eda5f95a8463bff
+    proyecto y copias intactos: True
+=== lote: huella falsificada (ceros)
+    redes -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l1.json
+    exit=5 ok=False aplicados= ref= huella=
+    E_BIB_VERSION_PUBLICADA: E_BIB_VERSION_PUBLICADA: comandos[0] (`asignar_elemento`): «oficial/valvulas/valvula-bridada@1.1»: la versión publicada tiene otro contenido: se pide la huella 0000000000000000000000000000000000000000000000000000000000000000 y la capa trae 5bbe3b97ce56534883da3fc70d44d90449c2726e2f467d764eda5f95a8463bff; el proyecto no cambia (`redes biblioteca validar --capa` dice qué cambió)
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: huella de @1.0 pidiendo @1.1
+    redes -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l2.json
+    exit=5 ok=False aplicados= ref= huella=
+    E_BIB_VERSION_PUBLICADA: E_BIB_VERSION_PUBLICADA: comandos[0] (`asignar_elemento`): «oficial/valvulas/valvula-bridada@1.1»: la versión publicada tiene otro contenido: se pide la huella 52f654ff43db78fcab36df5c043e71b3787f6aff8a34d485244660a9d2aabfbb y la capa trae 5bbe3b97ce56534883da3fc70d44d90449c2726e2f467d764eda5f95a8463bff; el proyecto no cambia (`redes biblioteca validar --capa` dice qué cambió)
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: huella en MAYUSCULAS correcta
+    redes --dry-run -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l3.json
+    exit=5 ok=False aplicados= ref= huella=
+    E_BIB_VERSION_PUBLICADA: E_BIB_VERSION_PUBLICADA: comandos[0] (`asignar_elemento`): «oficial/valvulas/valvula-bridada@1.1»: la versión publicada tiene otro contenido: se pide la huella 5BBE3B97CE56534883DA3FC70D44D90449C2726E2F467D764EDA5F95A8463BFF y la capa trae 5bbe3b97ce56534883da3fc70d44d90449c2726e2f467d764eda5f95a8463bff; el proyecto no cambia (`redes biblioteca validar --capa` dice qué cambió)
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: huella prefijo de 16
+    redes --dry-run -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l4.json
+    exit=5 ok=False aplicados= ref= huella=
+    E_BIB_VERSION_PUBLICADA: E_BIB_VERSION_PUBLICADA: comandos[0] (`asignar_elemento`): «oficial/valvulas/valvula-bridada@1.1»: la versión publicada tiene otro contenido: se pide la huella 5bbe3b97ce565348 y la capa trae 5bbe3b97ce56534883da3fc70d44d90449c2726e2f467d764eda5f95a8463bff; el proyecto no cambia (`redes biblioteca validar --capa` dice qué cambió)
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: huella "../../x"
+    redes -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l5.json
+    exit=5 ok=False aplicados= ref= huella=
+    E_BIB_VERSION_PUBLICADA: E_BIB_VERSION_PUBLICADA: comandos[0] (`asignar_elemento`): «oficial/valvulas/valvula-bridada@1.1»: la versión publicada tiene otro contenido: se pide la huella ../../../../x y la capa trae 5bbe3b97ce56534883da3fc70d44d90449c2726e2f467d764eda5f95a8463bff; el proyecto no cambia (`redes biblioteca validar --capa` dice qué cambió)
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: codigos y familia a la vez
+    redes -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l6.json
+    exit=2 ok=False aplicados= ref= huella=
+    E_ARG_INVALID: E_ARG_INVALID: comandos[0] (`asignar_elemento`): el elemento va a unos nodos por sus códigos o por su familia y subtipo, no por los dos
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: codigos vacio []
+    redes -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l7.json
+    exit=2 ok=False aplicados= ref= huella=
+    E_ARG_INVALID: E_ARG_INVALID: comandos[0] (`asignar_elemento`): falta a qué nodos va el elemento: sus códigos o su familia
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: familia ""
+    redes -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l8.json
+    exit=4 ok=False aplicados= ref= huella=
+    E_STATE_NOT_FOUND: E_STATE_NOT_FOUND: comandos[0] (`asignar_elemento`): «oficial/valvulas/valvula-bridada@1.1»: el proyecto no tiene nodos de la familia «»
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: campo extra "parametros"
+    redes -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l9.json
+    exit=7 ok=False aplicados= ref= huella=
+    E_FMT_CAMPO: E_FMT_CAMPO: comandos[0] (`asignar_elemento`): `parametros` no es un campo de `asignar_elemento` (admite: elemento, codigos, familia, subtipo, huella)
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: elemento numero
+    redes -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l10.json
+    exit=2 ok=False aplicados= ref= huella=
+    E_ARG_INVALID: E_ARG_INVALID: comandos[0] (`asignar_elemento`): valor no admitido: invalid type: integer `11`, expected a string
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: 1o bueno, 2o asignar_elemento con codigo inexistente (todo o nada)
+    redes -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l11.json
+    exit=4 ok=False aplicados= ref= huella=
+    E_STATE_NOT_FOUND: E_STATE_NOT_FOUND: comandos[1] (`asignar_elemento`): «oficial/valvulas/valvula-bridada@1.0»: no existe el nodo VL-999
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: asignar_modelo (retirado)
+    redes -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l12.json
+    exit=7 ok=False aplicados= ref= huella=
+    E_FMT_UNSUPPORTED: E_FMT_UNSUPPORTED: comandos[0]: `asignar_modelo` no es un comando de Redes; los admitidos: aprobar_objeto, observar, cerrar_observacion, reabrir_objeto, aprobar_proyecto, importar_plan, importar_dxf, importar_topografia, importar_catalogo, importar_ortofoto, reimportar, elegir_superficie_referencia, quitar_superficie, guardar_reglas_validacion, asignar_elemento, asignar_piezas_horneadas, aspecto_terreno
+    pista: Nada se escribió: corrija ese comando y envíe el lote entero de nuevo. Los `op` y sus campos están en `redes esquema` (data.comandos_lote).
+    proyecto y copias intactos: True
+=== lote: huella correcta (control positivo, dry-run)
+    redes --dry-run -p <tmp>\e6\a.redes aplicar --comandos <tmp>\l13.json
+    exit=0 ok=True aplicados= ref= huella=
+    proyecto y copias intactos: True
+=== 6b: proyecto con schema redes.project/10 (texto cambiado a mano en una copia)
+"schema": "redes.project/11"
+exit 4
+E_PROJ_SCHEMA: E_PROJ_SCHEMA: el archivo es `redes.project/10` y esta app solo abre `redes.project/11`. Antes de v1 no se convierten versiones: regenere el .redes reimportando la entrega (`redes importar plan --archivo plan.json` o `redes importar dxf --archivo entrega.dxf` sobre un proyecto nuevo de `redes proyecto nuevo`)
+pista: Regenere el proyecto: `redes proyecto nuevo --nombre X --crs EPSG:327NN --salida x.redes` y `redes -p x.redes importar plan --archivo plan.json` (o `importar dxf`).
+intacto: True
+=== 6c: fijar sin ninguna capa (--sin-oficial, usuario vacia) con referencia con capa ya fijada (@1.0) y con una no fijada (@1.1)
+ok=False exit=1 cmd=biblioteca.fijar aplicados= codigos= ref= guardado= rev=
+  avisos: 
+  error: E_BIB_REFERENCIA: E_BIB_REFERENCIA: «oficial/valvulas/valvula-bridada@1.0», pedido para nodos VL-001, VL-002, VL-101, VL-102, VL-103 y 11 más: no se puede usar: campo «ref»: «oficial/valvulas/valvula-bridada@1.0» no está en las capas encendidas (`redes biblioteca lista --versiones` dice qué versiones hay) || pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.
+ok=False exit=1 cmd=biblioteca.fijar aplicados= codigos= ref= guardado= rev=
+  avisos: 
+  error: E_BIB_REFERENCIA: E_BIB_REFERENCIA: «oficial/valvulas/valvula-bridada@1.1», pedido para nodo VL-111: no se puede usar: campo «ref»: «oficial/valvulas/valvula-bridada@1.1» no está en las capas encendidas (`redes biblioteca lista --versiones` dice qué versiones hay) || pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.
+=== 6d: indice.json de la capa con otra huella para @1.0 (sin tocar bytes) -> W_ELEMENTO_ALTERADO; y luego indice.json ilegible
+cantidades exit 0
+W_ELEMENTO_ALTERADO: «oficial/valvulas/valvula-bridada@1.0» (VL-111): el proyecto lo fijó con la huella 52f654ff43db78fcab36df5c043e71b3787f6aff8a34d485244660a9d2aabfbb y la capa oficial anota ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff para la misma versión; el proyecto sigue con su copia, se dibuja y se cuenta igual, y no se reescribe nada | details={"huella_capa":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","huella_proyecto":"52f654ff43db78fcab36df5c043e71b3787f6aff8a34d485244660a9d2aabfbb","nodos":["VL-111"],"referencia":"oficial/valvulas/valvula-bridada@1.0"}
+a.redes intacto: True
+--- fijar VL-112 (no fijado) a @1.0 con la capa alterada en el indice:
+ok=True exit=0 cmd=biblioteca.fijar aplicados=1 codigos=VL-112 ref=oficial/valvulas/valvula-bridada@1.0 guardado=False rev=2
+  avisos: W_BIB_INDICE_DESACTUALIZADO: <tmp>\adv-f25-06\oficial-alt\indice.json: la huella de valvulas/valvula-bridada@1.0 no es la que anota; se recorre la capa (igual de correcto, más lento). Rehágalo con `redes biblioteca validar --capa <tmp>\adv-f25-06\oficial-alt --indexar` | W_ELEMENTO_ALTERADO: «oficial/valvulas/valvula-bridada@1.0» (VL-111): el proyecto lo fijó con la huella 52f654ff43db78fcab36df5c043e71b3787f6aff8a34d485244660a9d2aabfbb y la capa oficial anota ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff para la misma versión; el proyecto sigue con su copia, se dibuja y se cuenta igual, y no se reescribe nada
+  error: 
+indice ilegible -> cantidades exit 0; avisos: 
+=== 6c bis: sin REDES_BIBLIOTECA_USUARIO, sin APPDATA, sin REDES_BIBLIOTECA, con --sin-oficial (ninguna capa encendida)
+--- redes --dry-run -p a.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.0 --codigo VL-112 --sin-oficial  (ref con capa ya fijada en el proyecto)
+ok=True exit=0 cmd=biblioteca.fijar aplicados=1 codigos=VL-112 ref=oficial/valvulas/valvula-bridada@1.0 guardado=False rev=2
+  avisos: 
+  error: 
+--- lo mismo sin capa en la referencia (valvulas/valvula-bridada@1.0)
+ok=False exit=1 cmd=biblioteca.fijar aplicados= codigos= ref= guardado= rev=
+  avisos: 
+  error: E_BIB_REFERENCIA: E_BIB_REFERENCIA: «valvulas/valvula-bridada@1.0», pedido para nodo VL-112: no está: no hay ninguna capa de la biblioteca encendida || pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.
+--- ref con capa no fijada (@1.1)
+ok=False exit=1 cmd=biblioteca.fijar aplicados= codigos= ref= guardado= rev=
+  avisos: 
+  error: E_BIB_REFERENCIA: E_BIB_REFERENCIA: «oficial/valvulas/valvula-bridada@1.1», pedido para nodo VL-111: no está: no hay ninguna capa de la biblioteca encendida || pista: `redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como [capa/]familia/nombre@MAYOR.MENOR. Nada se escribió.

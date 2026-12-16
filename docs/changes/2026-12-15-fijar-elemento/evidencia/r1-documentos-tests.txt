@@ -1,0 +1,9 @@
+CA-16 no lo nombra ningún test añadido en la rama (vale CA-01, ca_01 o CA01)
+1 problema(s)
+EXIT=1
+
+--- Nota de la compuerta (hechos, sin juicio) ---
+Tests con ca_16 añadidos en la rama: crates/redes-app/src/element_picker/tests.rs:279,305,351,364,382,401
+(ca_16_d1a_..., ca_16_with_layers_..., ca_16_without_layers_..., ca_16_layers_whose_folders_..., ca_16_fia_..., ca_16_no_element_...).
+regresion.es_test('crates/redes-app/src/element_picker/tests.rs') -> False: PATRONES_TEST incluye 'tests.py' pero no 'tests.rs'
+ni rutas src/**; un módulo #[cfg(test)] en src/ no cuenta como test para documentos.py.

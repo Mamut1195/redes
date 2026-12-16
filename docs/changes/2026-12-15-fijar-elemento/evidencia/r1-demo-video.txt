@@ -1,0 +1,26 @@
+Carpeta: <home>\.fabrica\demos\redes\2026-12-15-fijar-elemento
+
+Name                           Length LastWriteTime
+----                           ------ -------------
+fijar-elemento-app.mp4        1882690 15/12/2026 09:09:30 p. m.
+fijar-elemento-app.mp4.commit      41 15/12/2026 09:09:31 p. m.
+fijar-elemento.mp4            1514370 15/12/2026 09:08:45 p. m.
+fijar-elemento.mp4.commit          41 15/12/2026 09:08:47 p. m.
+
+
+fijar-elemento.mp4 existe: True; .commit existe: True
+  commit: 0513297d17b2e66a7707632e80d6bcbb11db10ff -> 0513297d Ticket 08: prueba de feature y demo fijar-elemento, cifras en docs/21 §4.42, D136 cerrada, docs/28 §8.6, F25-24…27 al backlog, clippy::all a su línea base y check -Completo en verde (F25-06)
+fijar-elemento-app.mp4 existe: True; .commit existe: True
+  commit: 0513297d17b2e66a7707632e80d6bcbb11db10ff -> 0513297d Ticket 08: prueba de feature y demo fijar-elemento, cifras en docs/21 §4.42, D136 cerrada, docs/28 §8.6, F25-24…27 al backlog, clippy::all a su línea base y check -Completo en verde (F25-06)
+git log --oneline -3:
+b58b4608 Video de la app del selector Elemento con Ctrl Z y Ctrl Y anotado en progress (F25-06)
+0513297d Ticket 08: prueba de feature y demo fijar-elemento, cifras en docs/21 §4.42, D136 cerrada, docs/28 §8.6, F25-24…27 al backlog, clippy::all a su línea base y check -Completo en verde (F25-06)
+751ffbde Respuestas a las dudas del ticket 07 en progress (F25-06)
+
+git diff --stat 0513297d..HEAD:
+ docs/changes/2026-12-15-fijar-elemento/progress.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+git status --short (cambios sin commit tras el video, fuera de evidencia):
+?? .archify/
+?? docs/changes/2026-12-15-fijar-elemento/evidencia/r1-demo-video.txt
+?? docs/changes/2026-12-15-fijar-elemento/evidencia/r1-documentos-tests.txt

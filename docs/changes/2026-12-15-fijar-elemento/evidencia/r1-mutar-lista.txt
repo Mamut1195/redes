@@ -1,0 +1,12 @@
+NUEVAS 64
+fijar-familia-del-nodo,fijar-familia-con-capas,fijar-familia-sin-capas,fijar-parametros-de-cada-nodo,fijar-sin-capas-lo-no-fijado,fijar-nodo-del-parametro,fijar-sin-raiz-de-capa,alterado-solo-la-raiz,alterado-sin-la-referencia,alterado-sin-capas,alterado-siempre,alterado-con-la-capa-apagada,alterado-fuera-del-sobre,alterado-indice-desactualizado,asignar-elemento-sin-rechazo-por-huella,asignar-elemento-commit-sin-cambios,asignar-elemento-arboles-huerfanos,asignar-elemento-journal-con-lo-pedido,asignar-elemento-journal-sin-huella,asignar-elemento-cambia-los-que-ya-estan,asignar-elemento-familia-sin-nodos,asignar-elemento-codigos-repetidos,asignar-elemento-capas-apagadas,deshacer-arboles-antes,deshacer-arboles-todos,deshacer-arboles-sin-memoria,deshacer-paso-sin-cambios,copias-borra-lo-del-rescate,copias-con-rescate-ilegible,copias-antes-del-redes,copias-error-tragado,copias-sin-filtrar-nombre,copias-sin-historial,copias-historial-sin-rehacer,copias-historial-solo-despues,app-guardar-sin-historial,app-escritor-sin-historial,almacen-memoria-carpetas,hornear-pista-biblioteca-fuera,fijar-sin-oficial-ignorado,fijar-cli-sin-oficial-perdido,fijar-dry-run-guarda,fijar-rechazo-ok,fijar-sin-pista-versiones,fijar-rechazo-sin-nodos,fijar-rechazo-todos-los-nodos,selector-elemento-otra-familia,selector-elemento-sin-capas-al-canal,selector-elemento-actual,selector-elemento-rechazo-mudo,selector-elemento-rechazo-fuera-de-la-lista,selector-elemento-sin-familia,selector-elemento-capas-vacias,selector-elemento-lee-sin-cache,selector-elemento-deshacer-sin-dibujo,selector-elemento-guardar-sin-dibujo,pieza-fijada-no-cuenta,pieza-fijada-sin-densidad,pieza-fijada-cuenta-despiece-invalido,pieza-fijada-motivo-con-ruta,pieza-capa-en-milimetros,aplicar-retirada-responde-ok,esquema-publica-ordenes-ocultas,proyecto-abre-la-version-anterior
+QUITADAS 9
+aplicar-escribe-cero,aplicar-conserva-otro-modelo,modelo-codigos-y-subtipo,modelo-de-otra-familia-por-codigo,aplicar-modelo-tramo,modelo-sin-biblioteca-en-el-proyecto,modelo-journal-con-el-codigo-tecleado,cli-modelo-biblioteca-en-otra-carpeta,aplicar-pista-biblioteca-fuera
+CAMBIADAS 7
+  pieza-propia-despiece-perdido ['Prueba']
+  deshacer-modelo-sin-biblioteca ['Prueba']
+  app-modelo-fuera-de-la-sesion ['Prueba']
+  canal-biblioteca-fuera ['Patron', 'Prueba', 'Reemplazo']
+  hornear-carpeta-absoluta-dentro ['Patron']
+  cli-sin-cerrojo-hornea-y-poda ['Patron']
+  app-base-fija ['Patron', 'Reemplazo']

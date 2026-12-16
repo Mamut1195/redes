@@ -1,8 +1,8 @@
 # Progreso: Cambiar el elemento o la versión de un nodo (F25-06)
 
 Rama de integración: `cambio/fijar-elemento`
-Estación actual: construido (listo para revisar)
-Siguiente paso: revisar · lanza: agente · puerta pendiente: ninguna hasta la 3
+Estación actual: revisar, ronda 1: CAMBIOS REQUERIDOS (verify.md: B1–B5)
+Siguiente paso: arreglo de la ronda 2 (B1–B5 y observaciones 1–3) · lanza: agente · puerta pendiente: ninguna hasta la 3
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -117,3 +117,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   2. De acuerdo (mismo ticket aparte que la duda 6 de la puerta 2).
   3–5. Anotado; «Siguiente paso» corregido aquí.
 - 15/12, ticket 08 construido: prueba de feature y demo de terminal de punta a punta (publicar sin fijar, fijar, la entrada del journal en un lote, el aviso de la versión alterada); la app no tiene guion en `demos/` porque `scripts/demo.ps1` toma un solo guion por feature (el `.tape` gana) y un `.app.json` nuevo entraría en `versioned_scripts.rs` sin una demo con elementos fijados; se grabó aparte con `redes-app --video` (release de `0513297`) sobre `redes proyecto cadena` con VL-111 fijada a `oficial/…/valvula-bridada@1.0` y la capa usuario de `out/f25-06/` (selector «Elemento», elegir `usuario/…@1.1`, `Ctrl Z`, `Ctrl Y`): `fijar-elemento-app.mp4` en la misma carpeta de demos, con su `.commit`. CA-02 y CA-16 siguen en las capturas `--snap` del ticket 05. `mutar.ps1` completo del bloque no se corrió aquí (cada ticket corrió `-Solo` sin sobrevivientes): queda para `revisar`.
+- 15/12: revisar ronda 1 = CAMBIOS REQUERIDOS (B1 copias compartidas, B2 poda fallida, B3 capturas, B4 tipos copiados, B5 lista de tests ampliada por el orquestador). Ver verify.md.

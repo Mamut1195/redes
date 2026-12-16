@@ -1,0 +1,11 @@
+
+Los 1140 patrones aplican.
+EXIT=0
+git status --short:
+?? .archify/
+?? docs/changes/2026-12-15-fijar-elemento/evidencia/r1-demo-video.txt
+?? docs/changes/2026-12-15-fijar-elemento/evidencia/r1-documentos-tests.txt
+?? docs/changes/2026-12-15-fijar-elemento/evidencia/r1-mutar-comprobar.txt
+?? docs/changes/2026-12-15-fijar-elemento/evidencia/r1-mutar-lista.txt
+?? docs/changes/2026-12-15-fijar-elemento/evidencia/r1-mutar-solo.txt
+bak:
