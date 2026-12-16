@@ -142,10 +142,12 @@ capa oficial del repo (en el diagnóstico: cota solera 3 020,15 m, bocas a z = 0
   de diseño, los hallazgos de `validar` son los mismos, el estado de revisión de cada objeto es el
   mismo y el journal solo difiere en las entradas del horneado; en `cantidades`, las filas de diseño
   son las mismas y las nuevas son las del despiece de cada pieza, cada una con su fuente.
-- CA-16 DADO la cadena demo versionada CUANDO se captura `--snap --scene validar --objeto VL-110
-  --sin-terreno --distancia 2.5` ENTONCES se ven la campana, la espiga y la junta de los tubos de
-  VL-110 (captura aprobada por Jonnathan) y una prueba de la escena comprueba que esos tubos se
-  dibujan con su segmento horneado y no con el tubo de respaldo.
+- CA-16 DADO la cadena demo versionada CUANDO se captura `--snap --scene validar --objeto TB-111
+  --sin-terreno --distancia 1.5` ENTONCES se ven la campana y la espiga de la unión de TB-111 (captura
+  aprobada por Jonnathan), y una prueba de la escena comprueba que los tubos de VL-110 se dibujan con
+  su segmento horneado y no con el tubo de respaldo. La junta se dibuja solo si un catálogo declara su
+  material (D16); la cadena demo no lo declara, así que no se exige aquí. (Enmienda del orquestador
+  durante construir, 16/12: a 2,5 m de VL-110 no cae ninguna unión en el cuadro; ticket 02.)
 
 **VR-08 · halo de la selección**
 - CA-17 DADO TB-112 seleccionado en la app CUANDO un guion pulsa la pestaña Vista y el botón

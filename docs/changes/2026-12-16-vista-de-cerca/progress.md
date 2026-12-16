@@ -53,3 +53,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - 02 (16/12): `redes proyecto diff` clasifica `modelo` (la pieza horneada) como `clase: "diseno"`:
   la prueba de CA-15 exige que el único cambio sea `modelo` de «—» a una pieza (71 nodos; los
   tramos no se comparan por `modelo`) y que nodos y tramos sin `modelo` sean idénticos.
+- 16/12, respuestas del orquestador a las dudas del ticket 02:
+  1. (a)+(b): la captura de CA-16 es la de TB-111 a 1,5 m; la spec queda enmendada con la razón (a 2,5 m de VL-110 no cae ninguna unión).
+  2. La junta no se inventa (D16): CA-16 la exige solo si un catálogo declara su material. Ticket aparte para el cierre: catálogo de la cadena demo que declare la junta como dato de ejemplo con fuente de demo, y rehornear.
+  3. Aceptada la lectura de CA-15 (el único cambio es la pieza que dibuja cada objeto). Ticket aparte para el cierre: `proyecto diff` clasifica `modelo` como diseño y no compara el `modelo` de los tramos.
