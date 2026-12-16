@@ -156,3 +156,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   2026-12-15-fijar-elemento`, interrumpida sin tocar los videos viejos de `0513297d`) y el video de
   la app (guion listo en `out/f25-06/video-app.json`, `redes-app --video` sobre una copia de
   `out/f25-06/cadena-completa.redes`), sus `.commit` y la nota en progress.
+- 16/12: demo de la CLI (`scripts/demo.ps1 fijar-elemento`, 94,5 s) y video de la app (`redes-app --video` con `out/f25-06/video-app.json`, 11 s) regrabados con el release de `4fd16c09` (sin cambios de código hasta `1796c418`); los dos `.commit` nombran `1796c418`; B3 anotado en `out/f25-06/LEEME.md`.
