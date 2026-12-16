@@ -10376,6 +10376,69 @@ $mutaciones = @(
         Prueba = "ca11_acercar_frames_the_clicked_pipe"
         Paquete = "redes-app"
         Que = "Acercar no pone la vista de revision: la camara queda como estaba (vista de cerca, CA-11)"
+    },
+    @{
+        Nombre = "halo-apagado-sigue-dibujado"
+        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Patron = 'if s\.halo \{'
+        Reemplazo = 'if true {'
+        Prueba = "ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on"
+        Paquete = "redes-app"
+        Que = "apagar el halo no lo quita de la vista (vista de cerca, CA-17)"
+    },
+    @{
+        Nombre = "halo-apagado-deja-la-luz"
+        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Patron = 'if !rt\.state\.halo \{\s*return None;\s*\}'
+        Reemplazo = ''
+        Prueba = "ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on"
+        Paquete = "redes-app"
+        Que = "apagar el halo deja encendida la luz calida de la seleccion (vista de cerca, CA-17, D-4)"
+    },
+    @{
+        Nombre = "halo-apagado-quita-el-anillo"
+        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Patron = '\} else \{\s*vec!\[ring\]\s*\}'
+        Reemplazo = '} else { Vec::new() }'
+        Prueba = "ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on"
+        Paquete = "redes-app"
+        Que = "apagar el halo quita tambien el anillo de la seleccion (vista de cerca, CA-17)"
+    },
+    @{
+        Nombre = "halo-boton-no-cambia"
+        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Patron = 's\.halo = !s\.halo;'
+        Reemplazo = ''
+        Prueba = "ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on"
+        Paquete = "redes-app"
+        Que = "pulsar Halo no lo apaga (vista de cerca, CA-17)"
+    },
+    @{
+        Nombre = "halo-boton-sin-estado"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'button = button\.checked\(lit\);'
+        Reemplazo = ''
+        Prueba = "ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on"
+        Paquete = "redes-app"
+        Que = "el boton Halo no dice si esta encendido o apagado (vista de cerca, CA-17, UX)"
+    },
+    @{
+        Nombre = "halo-tecla-h-ignorada"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'if is_halo_key\(&ev\.key\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_halo_key_does_what_the_button_does"
+        Paquete = "redes-app"
+        Que = "la tecla H no hace lo que el boton Halo (vista de cerca, CA-17, UX)"
+    },
+    @{
+        Nombre = "sin-halo-ignorado"
+        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Patron = '!args\.iter\(\)\.any\(\|a\| a == "--sin-halo"\)'
+        Reemplazo = 'true'
+        Prueba = "ca18_sin_halo_starts_without_the_halo"
+        Paquete = "redes-app"
+        Que = "--sin-halo se ignora y la captura sale con halo (vista de cerca, CA-18)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

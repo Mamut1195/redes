@@ -94,6 +94,8 @@ struct State {
     display_from_pyramid: bool,
     layers: Layers,
     sel: Option<String>,
+    /// Whether the selection's halo, and the warm light hung over it, are drawn (VR-08).
+    halo: bool,
     cursor: [f32; 2],
     /// Tamaño del viewport en puntos (lo reporta `on_layout`).
     viewport: [f32; 2],
@@ -346,6 +348,7 @@ impl State {
             display_from_pyramid,
             layers: Layers::default(),
             sel: None,
+            halo: selection_glow::halo_at_launch(rune::extra_args()),
             cursor: [0.0, 0.0],
             viewport: [canvas[2], canvas[3]],
             fitted: false,

@@ -18,7 +18,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 04 | construido (regla `elemento_apoyo` y notas del inspector con el mismo umbral; pruebas CA-03 núcleo y CLI con el binario real, CA-04 núcleo y app, DAT; 7 mutaciones; capturas `out/vista-de-cerca/04-*.png`) | cambio/vista-de-cerca | este commit (… VR-01) |
 | 05 | construido (selección por segmentos del eje dibujado, recortados y con la exageración; marca dibujada del nodo; pruebas CA-07, CA-08, CA-09, CA-10, CA-12 y FIA; 7 mutaciones nuevas; armado de la rejilla antes y después en `evidencia/05-rejilla-seleccion.md`) | cambio/vista-de-cerca | este commit (… VR-02) |
 | 06 | construido (**Acercar** `btn-acercar` en la tarjeta, llama a `State::enfocar`; el alcance del tramo se mide desde el borde del tubo dibujado; pruebas de la app CA-06, CA-09, CA-11 y `F` = Acercar, núcleo CA-08 de cerca; 5 mutaciones; capturas `out/vista-de-cerca/06-*.png`) | cambio/vista-de-cerca | este commit (… VR-02) |
-| 07 | listo | — | — |
+| 07 | construido (botón **Halo** `cinta-halo` en Vista › Capas, dice encendido/apagado; `H` hace lo mismo; `--sin-halo` al arrancar; apagado quita halo y luz cálida y deja anillo, color y rótulo; pruebas de la app CA-17, CA-18, `H` = Halo y ARQ; 7 mutaciones; capturas `out/vista-de-cerca/07-*.png`) | cambio/vista-de-cerca | este commit (… VR-08) |
 | 08 | listo | — | — |
 | 09 | listo | — | — |
 
@@ -109,3 +109,17 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   1. CA-09 en 1920 × 1080 se acepta: a 1280 × 800 y 3,3 km el rombo de TF-001 tapa el medio de CL-403 (7 pt) y gana el nodo por la regla de la spec. Ticket aparte para el cierre, con F24-12 (nivel símbolo): de lejos la marca de un nodo no debe tapar un tramo corto.
   2. «Acercar» con teclado: se cumple con `F` (probado). Que toda la tarjeta sea alcanzable con `Tab` es un ticket aparte (afecta a todos sus botones).
   3. El tubo elegido no cambia de color en la GPU de cerca: preexistente, al registro de hallazgos y ticket aparte en el cierre.
+- 07 (16/12): `State.halo` (encendido por omisión; `selection_glow::halo_at_launch` lee `--sin-halo`
+  en `State::open_window`, así que vale igual para `--snap`, `--video`, `--script` y la ventana).
+  `selection_glow::glow` dibuja solo el anillo con el halo apagado y `lamp` devuelve `None`: Rune
+  sigue dando el rect de un elemento que sale (`presented` cuenta los que salen), así que la luz
+  pregunta al interruptor y no solo a la clave. El botón va en la lista de la cinta (Vista › Capas,
+  `toggle_halo`); los botones de **Capas** dicen además encendido o apagado a la tecnología de apoyo
+  (`checked`: Nodos, Edificios y Halo). Ningún botón de la cinta toma el foco con `Tab` (como la
+  tarjeta, ticket 06): el teclado llega con `H`, como a **Foco** con `F` (`keyboard::HALO_KEY`).
+  Capas cabe con tres botones a 1280 × 800 (la prueba de la cinta pasa sin cambios); ninguna
+  prueba ajena cambió. Capturas con `--sin-terreno` (como las del 06: el terreno tapa el tubo
+  enterrado): `07-con-halo`, `07-sin-halo-boton` (guion que pulsa `pestana-vista` y `cinta-halo`) y
+  `07-sin-halo-arranque` (`--sin-halo`), con su `.tree.json` (sin `luz-seleccion`, con
+  `anillo-seleccion`). El «color de selección» que conserva CA-17 es el de `sel` (rótulo verde,
+  fila del árbol, perfil); que la GPU no tiña TB-112 de cerca es el hallazgo 3 del 06.

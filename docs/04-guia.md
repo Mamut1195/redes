@@ -56,7 +56,7 @@ Dentro del visor:
 | Acción | Cómo |
 |---|---|
 | Girar | Arrastrar con el botón izquierdo |
-| Girar con el teclado | Flechas ← y → (15° alrededor del eje vertical por pulsación), ↑ y ↓ (5° de elevación, entre 2° y 88°), sin modificadores; mientras se escribe en un campo, las flechas son del campo (F18-05). Con `F` (sin modificadores) hace lo que el botón **Foco** (F18-22); son las únicas teclas de la vista: el aviso de **Foco** («rueda para acercar, flechas para girar») dice solo lo que hacen |
+| Girar con el teclado | Flechas ← y → (15° alrededor del eje vertical por pulsación), ↑ y ↓ (5° de elevación, entre 2° y 88°), sin modificadores; mientras se escribe en un campo, las flechas son del campo (F18-05). Con `F` (sin modificadores) hace lo que el botón **Foco** (F18-22) y con `H` lo que el botón **Halo** (VR-08); son las únicas teclas de la vista: el aviso de **Foco** («rueda para acercar, flechas para girar») dice solo lo que hacen |
 | Revisar un objeto | Clic para seleccionarlo (la cámara no se mueve: se leen sus datos sin perder la vista) y **Foco**, `F` o **Acercar** de la tarjeta del inspector para su **vista de revisión**. El clic elige lo que se ve: un tramo por su recorrido dibujado, segmento a segmento y con la exageración de la vista, aunque un extremo quede detrás de la cámara, hasta 14 pt más allá del borde del tubo dibujado; un nodo, solo si el clic cae sobre lo que se dibuja de él (fuera de eso gana el tramo); un clic que no toca nada deselecciona (VR-02). La vista de revisión: un nodo o unidad de planta de cerca en isométrica con los tramos que llegan y salen; un tramo entero desde detrás de su primer extremo, con los pozos de sus dos lados; si «Obras visibles» estaba en «no», pasa a «selección» y el terreno se vuelve translúcido sobre lo enterrado; la elevación sube lo justo para que el borde de la zanja no tape lo enterrado y la etiqueta del objeto, también la de un tramo, siempre se ve (F18-22, F18-22b, D69, docs/11) |
 | Buscar un objeto | `Ctrl K` o el campo **Buscar** de la barra lateral, bajo el nombre del proyecto: lista por código (los que empiezan por lo escrito: «PZ-2» da PZ-201, PZ-202…, en orden natural), por familia («pozo») y por red («agua», «alcantarillado»), hasta 60 resultados; flechas y Enter o clic eligen, `Esc` cierra. Elegir **selecciona** el objeto y lo **encuadra con su vista de revisión**, como **Foco**; si el filtro lo ocultaba, quita el filtro y lo avisa (F18-21); tras elegir, el teclado vuelve a la vista: flechas y `F` (F18-21c) |
 | Filtrar | Cinta → **Revisión** → **Filtro** (aprobados, pendientes, observados y una familia de las que tiene el proyecto), o los tres contadores de la tarjeta **Revisión** de la barra lateral; pulsar otra vez el mismo estado lo quita. Lo que el filtro deja fuera **se oculta** en la vista (pintor y GPU, etiquetas incluidas) y no se puede seleccionar con un clic; la leyenda de la vista dice el filtro y cuántos objetos quedan a la vista. Al activarlo, la cámara encuadra lo que queda y cada objeto lleva su etiqueta aunque esté lejos (F18-21b); lo lejano se marca con un rombo de su color de revisión y la etiqueta nunca sale del lienzo: junto al borde derecho va a la izquierda del objeto (F18-21d). Es solo de la vista: no es un comando ni entra en el journal (F18-01, D74) |
@@ -268,7 +268,7 @@ Desde F18-14 (D84) la ventana sigue el rediseño aprobado (`out/rediseno/princip
 | | Filtro | aprobados, pendientes, observados y la familia |
 | **Vista** | Cámara | Planta, Isométrica, Perfil, Encuadrar, Foco |
 | | Inspección | Corte, Girar corte, Vertical ×N, Rayos X, Explosión, Salir del modo |
-| | Capas | Nodos, Edificios |
+| | Capas | Nodos, Edificios, Halo (`H`) |
 | | Tema | Oscuro, Claro |
 | | Rendimiento | **Detalle … ⌄**: adaptador, detalle automático / bajo / medio / alto, piezas |
 | **Terreno** | Superficies ⌄, Luz (Sombreado y ⌄ azimut y altura), Rampa (⌄ rampa, cotas y opacidad), Ortofoto, Curvas, Densidad, Suavizado (No / Sí y, encendidos, su ⌄), Obras visibles (alcance y ⌄ estilo y margen) | los controles de §3 |
@@ -298,8 +298,11 @@ acento; si la última validación encontró al objeto incumpliendo, el halo y la
 la geometría. La luz se enciende sola en una tarjeta dedicada; en una integrada (donde costaría
 5–17 ms por cuadro) hay que pedirla con el detalle **Alto** (`REDES_DETALLE=alto`). Con **Medio**
 o **Bajo** se apaga y el cuadro se dibuja como antes; el halo sigue diciendo dónde está la
-selección. Con `--cpu` el pintor recibe la misma
-luz encima. En `--scene validar` la etiqueta del objeto anillado se aparta del anillo, a su derecha
+selección. El halo tapa lo que se mira de cerca: cinta → **Vista** → **Capas** → **Halo** (o `H`)
+lo apaga y lo enciende, y el botón dice si está encendido; apagado, se va también la luz cálida
+y la selección sigue marcada con su anillo, su color y su rótulo. Es solo presentación: no cambia
+el `.redes`, su revisión ni su journal (VR-08, D-4); `--sin-halo` lo apaga al arrancar. Con
+`--cpu` el pintor recibe la misma luz encima. En `--scene validar` la etiqueta del objeto anillado se aparta del anillo, a su derecha
 (o a su izquierda junto al borde, F18-16d).
 
 El **inspector** es una tarjeta que flota sobre la derecha de la vista (F18-17), con el tema de la
@@ -1304,6 +1307,9 @@ cargo run -p redes-app --release -- --scene detalle `
 - `--scene unidad` encuadra de cerca una unidad con modelo (sin terreno) y `--scene unidad-corte`
   la corta por su centro (la dibuja el pintor, F21-11). La unidad es la de `$REDES_OBJETO` (su código, p. ej.
   `SD-001`) o, sin ella, el primer objeto con modelo que no es un pozo (docs/familias/F17-07-planta.md).
+- `--sin-halo` arranca con el halo de la selección apagado (y la luz cálida con él), con `--snap`,
+  `--video` o `--script`: la selección sale desde el primer cuadro solo con su anillo, su color y
+  su rótulo (VR-08). En un guion, `cinta-halo` (pestaña Vista) lo apaga y lo enciende.
 - `--sin-terreno` arranca con la capa Terreno apagada, en cualquier escena: en la vista GPU el
   terreno tapa la red enterrada (tubos a 1,2–1,55 m, válvulas, fustes y cuerpos de las obras) y
   así se ve entera (recorrido de la cadena, docs/familias/F17-08-recorrido.md). En el pintor, lo

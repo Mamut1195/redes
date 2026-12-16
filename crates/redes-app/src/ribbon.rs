@@ -484,6 +484,14 @@ fn layer_and_theme_actions() -> Vec<Action> {
             }),
         },
         Action {
+            key: crate::selection_glow::HALO_BUTTON_KEY,
+            tab: Tab::View,
+            group: "Capas",
+            label: Label::Fixed("Halo"),
+            lit: |s| s.halo,
+            run: Run::Plain(crate::selection_glow::toggle_halo),
+        },
+        Action {
             key: "btn-tema-oscuro",
             tab: Tab::View,
             group: "Tema",
@@ -570,6 +578,12 @@ fn line_width(group: &str) -> f32 {
         "Inspección" => 290.0,
         _ => 330.0,
     }
+}
+
+/// The groups whose buttons each turn something on or off: lit is not enough there, so they say
+/// on or off to assistive technology too (VR-08: «Halo» says its state).
+fn says_on_or_off(group: &str) -> bool {
+    group == "Capas"
 }
 
 fn filter_group(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
@@ -707,11 +721,12 @@ fn tab_panel(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
             .flex_wrap()
             .items_center();
         for a in buttons {
-            line = line.child(
-                chip(&a.label.text(s), (a.lit)(s))
-                    .key(a.key)
-                    .on_press_tx(press(a)),
-            );
+            let lit = (a.lit)(s);
+            let mut button = chip(&a.label.text(s), lit).key(a.key).on_press_tx(press(a));
+            if says_on_or_off(name) {
+                button = button.checked(lit);
+            }
+            line = line.child(button);
         }
         let extra = rich
             .iter()

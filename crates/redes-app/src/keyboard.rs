@@ -15,11 +15,13 @@ pub(crate) const ELEVATION_STEP_DEG: f32 = 5.0;
 
 /// The key that does what the Foco button does (F18-22): the review view of the selection.
 pub(crate) const FOCUS_KEY: &str = "f";
+/// The key that does what the ribbon's «Halo» does (VR-08): the selection's halo on or off.
+pub(crate) const HALO_KEY: &str = "h";
 
 /// The window's `on_key`: `Ctrl K` opens and closes the search (F18-21), `Ctrl S`, `Ctrl Z` and
 /// `Ctrl Y` save, undo and redo as the ribbon's buttons do (C5, UX-10), an arrow without
-/// modifiers turns the view and `F` frames the selection for review; any other key is left to
-/// Rune (focus navigation, shortcuts).
+/// modifiers turns the view, `F` frames the selection for review and `H` turns its halo on or
+/// off; any other key is left to Rune (focus navigation, shortcuts).
 pub(crate) fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if crate::search::is_search_chord(ev) {
         s.toggle_search(tx);
@@ -38,6 +40,10 @@ pub(crate) fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     }
     if is_focus_key(&ev.key) {
         s.enfocar();
+        return true;
+    }
+    if is_halo_key(&ev.key) {
+        crate::selection_glow::toggle_halo(s);
         return true;
     }
     let Some((d_azimuth, d_elevation)) = arrow_turn(&ev.key) else {
@@ -76,6 +82,10 @@ fn review_chord(ev: &KeyEvent) -> Option<ReviewChord> {
 
 fn is_focus_key(key: &Key) -> bool {
     matches!(key, Key::Text(t) if t.eq_ignore_ascii_case(FOCUS_KEY))
+}
+
+fn is_halo_key(key: &Key) -> bool {
+    matches!(key, Key::Text(t) if t.eq_ignore_ascii_case(HALO_KEY))
 }
 
 /// How much an arrow turns the view: Left and Right in azimuth, Up and Down in elevation.

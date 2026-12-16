@@ -13,6 +13,21 @@ use crate::lighting::{Lamp, Tone};
 /// The key of the halo: the frame's warm light hangs over its middle.
 pub const LAMP_KEY: &str = "luz-seleccion";
 
+/// The key of the ribbon's button that turns the halo on and off (Vista › Capas, VR-08).
+pub const HALO_BUTTON_KEY: &str = "cinta-halo";
+
+/// Whether the halo is on at launch: on, unless `--sin-halo` turns it off for a capture
+/// (`--snap`, `--video`, `--script`) as for the window.
+pub fn halo_at_launch(args: &[String]) -> bool {
+    !args.iter().any(|a| a == "--sin-halo")
+}
+
+/// The ribbon's «Halo»: turns the halo and its warm light on or off. Presentation only: the
+/// project, its revision and its journal stay as they are (no `Comando`).
+pub fn toggle_halo(s: &mut State) {
+    s.halo = !s.halo;
+}
+
 /// The halo's diameter, in points: as in the approved prototype.
 pub const HALO_PX: f32 = 120.0;
 /// The ring's diameter, in points.
@@ -111,7 +126,9 @@ pub fn on_canvas(s: &State) -> Option<[f32; 2]> {
         .or_else(|| looked_at().and_then(shown))
 }
 
-/// The halo and the ring around the selection, laid over the view like the finding's ring.
+/// The halo and the ring around the selection, laid over the view like the finding's ring. With
+/// the halo off only the ring is drawn, and the warm light, which hangs over the halo, goes with
+/// it (D-4 (a)).
 pub fn glow(s: &State) -> Vec<El> {
     let Some([x, y]) = on_canvas(s) else {
         return Vec::new();
@@ -144,11 +161,15 @@ pub fn glow(s: &State) -> Vec<El> {
             color: c.alpha(0.8),
             ..Shadow::default()
         });
-    vec![halo, ring]
+    if s.halo { vec![halo, ring] } else { vec![ring] }
 }
 
 /// The warm light over the halo, in device pixels, when the halo is on screen.
 pub fn lamp(rt: &rune::Runtime<State>, scale: f32) -> Option<Lamp> {
+    // `presented` still finds a halo that is leaving (exiting elements count): ask the switch.
+    if !rt.state.halo {
+        return None;
+    }
     let (r, _) = rt.presented(LAMP_KEY)?;
     Some(Lamp {
         at: [(r[0] + r[2] * 0.5) * scale, (r[1] + r[3] * 0.5) * scale],
