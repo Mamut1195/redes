@@ -135,3 +135,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   solo se lee; un archivo ilegible no se toca hasta que se pulsa **Halo** (entonces se reescribe
   entero). Con `--preferencias` una captura lee el archivo y lo escribe al pulsar **Halo** en un
   guion: es el archivo que se le pasó, no el guardado.
+- 16/12, respuestas del orquestador a las dudas del ticket 08: (1) `--tree` tampoco lee la preferencia guardada: aceptado; (2) con `--preferencias <archivo>` la captura puede escribir ese archivo si un guion pulsa Halo: aceptado, es el archivo que se pasó; (3) el aviso de preferencias ilegibles se acorta y lo reemplaza el siguiente mensaje: ticket aparte en el cierre (con la observación UX-03 de la auditoría, barra que no pierde avisos); (4) de acuerdo.
