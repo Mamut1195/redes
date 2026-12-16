@@ -34,6 +34,7 @@ mod network_tree;
 mod observaciones;
 mod ortho_gpu;
 mod piece_labels;
+mod preferences;
 mod profile_strip;
 mod profile_table;
 mod project_actions;
@@ -96,6 +97,9 @@ struct State {
     sel: Option<String>,
     /// Whether the selection's halo, and the warm light hung over it, are drawn (VR-08).
     halo: bool,
+    /// The file the halo is remembered in this session (VR-08, D-2 (a)); none for a capture,
+    /// which never reads nor writes the saved preference (CA-18).
+    preferences: Option<PathBuf>,
     cursor: [f32; 2],
     /// Tamaño del viewport en puntos (lo reporta `on_layout`).
     viewport: [f32; 2],
@@ -339,6 +343,7 @@ impl State {
         };
         let opened_at = project.revision;
         let project = Arc::new(project);
+        let remembered = preferences::Remembered::at_launch();
         let mut estado = State {
             sesion: api::Sesion::con_historial(Arc::clone(&project), Default::default()),
             project,
@@ -348,7 +353,8 @@ impl State {
             display_from_pyramid,
             layers: Layers::default(),
             sel: None,
-            halo: selection_glow::halo_at_launch(rune::extra_args()),
+            halo: selection_glow::launch_halo(rune::extra_args(), remembered.preferences),
+            preferences: remembered.file,
             cursor: [0.0, 0.0],
             viewport: [canvas[2], canvas[3]],
             fitted: false,
@@ -369,7 +375,7 @@ impl State {
             detail,
             levels_line: String::new(),
             no_gpu_warning_closed: false,
-            aviso: error_carga,
+            aviso: preferences::joined(error_carga, remembered.notice),
             geom: Arc::new(Mutex::new(geometry)),
             clave_malla: None,
             canvas_rect: canvas,

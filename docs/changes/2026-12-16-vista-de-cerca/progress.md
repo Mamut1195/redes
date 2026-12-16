@@ -19,7 +19,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 05 | construido (selección por segmentos del eje dibujado, recortados y con la exageración; marca dibujada del nodo; pruebas CA-07, CA-08, CA-09, CA-10, CA-12 y FIA; 7 mutaciones nuevas; armado de la rejilla antes y después en `evidencia/05-rejilla-seleccion.md`) | cambio/vista-de-cerca | este commit (… VR-02) |
 | 06 | construido (**Acercar** `btn-acercar` en la tarjeta, llama a `State::enfocar`; el alcance del tramo se mide desde el borde del tubo dibujado; pruebas de la app CA-06, CA-09, CA-11 y `F` = Acercar, núcleo CA-08 de cerca; 5 mutaciones; capturas `out/vista-de-cerca/06-*.png`) | cambio/vista-de-cerca | este commit (… VR-02) |
 | 07 | construido (botón **Halo** `cinta-halo` en Vista › Capas, dice encendido/apagado; `H` hace lo mismo; `--sin-halo` al arrancar; apagado quita halo y luz cálida y deja anillo, color y rótulo; pruebas de la app CA-17, CA-18, `H` = Halo y ARQ; 7 mutaciones; capturas `out/vista-de-cerca/07-*.png`) | cambio/vista-de-cerca | este commit (… VR-08) |
-| 08 | listo | — | — |
+| 08 | construido (el halo se recuerda en `%APPDATA%\Redes\preferencias.json`, `REDES_PREFERENCIAS` lo mueve; núcleo `preferences` por `Storage` (`api::preferencias`), app `preferences` solo arma la ruta; capturas sin preferencia guardada y `--preferencias <archivo>` a mano; ilegible → con halo y aviso en la barra; pruebas núcleo CA-19 y SEG, app CA-18, CA-19 y FIA; 11 mutaciones; captura `out/vista-de-cerca/08-preferencia-ilegible.png`) | cambio/vista-de-cerca | este commit (… VR-08) |
 | 09 | listo | — | — |
 
 ## Notas
@@ -124,3 +124,14 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `anillo-seleccion`). El «color de selección» que conserva CA-17 es el de `sel` (rótulo verde,
   fila del árbol, perfil); que la GPU no tiña TB-112 de cerca es el hallazgo 3 del 06.
 - 16/12, respuestas del orquestador a las dudas del ticket 07: tecla `H` aceptada como acceso por teclado (mismo criterio que `F`; `Tab` en toda la cinta y la tarjeta va al ticket aparte del 06); el «encendido/apagado» para lectores de pantalla en todo el grupo Capas se acepta (mejora de accesibilidad pequeña, va a `revisar`).
+- 08 (16/12): módulo del núcleo `preferences` (`redes.preferencias/1`, tope `PREFERENCES_MAX_BYTES` del plan, ignora claves
+  que no conoce, escribe solo `schema` y `halo`, por `Storage`; ilegible, grande u otro `schema` es
+  `E_FMT_PARSE` con el archivo y la causa, sin código nuevo). La app (`preferences.rs`, sin disco
+  propio: usa `api::DiskStorage`) arma la ruta: `--preferencias <archivo>`, si no nada en una
+  captura (`--snap`, `--video`, `--script` y también `--tree`, que es una captura del árbol), si no
+  `REDES_PREFERENCIAS` (vacía no cuenta), si no `%APPDATA%\Redes\preferencias.json`. Las pruebas
+  unitarias de la app nunca leen el archivo del usuario (`cfg!(test)` en `Remembered::at_launch`):
+  el ciclo apagar–cerrar–abrir se prueba con la carpeta temporal y `Remembered::read`. Al arrancar
+  solo se lee; un archivo ilegible no se toca hasta que se pulsa **Halo** (entonces se reescribe
+  entero). Con `--preferencias` una captura lee el archivo y lo escribe al pulsar **Halo** en un
+  guion: es el archivo que se le pasó, no el guardado.

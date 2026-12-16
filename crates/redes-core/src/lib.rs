@@ -95,6 +95,7 @@ pub mod pieces;
 pub mod pinned_element;
 pub mod pipe_layout;
 pub mod port_frame;
+pub mod preferences;
 pub mod project_io;
 pub mod recipe_params;
 pub mod reimportar;

@@ -1,4 +1,6 @@
 use super::*;
+use redes_core::api::DiskStorage;
+use redes_core::api::preferencias::AppPreferences;
 use redes_core::api::validar::{Hallazgo, Informe};
 use rune::{Env, Runtime};
 
@@ -313,4 +315,114 @@ fn ca18_sin_halo_starts_without_the_halo() {
     assert!(rt.find(LAMP_KEY).is_none(), "no halo in the first frame");
     assert_eq!(lamp(&rt, 1.0), None);
     assert!(rt.find("anillo-seleccion").is_some(), "the ring stays");
+}
+
+/// CA-19: the halo at launch is the remembered one, and `--sin-halo` still turns it off.
+#[test]
+fn ca19_the_halo_at_launch_is_the_remembered_one() {
+    let (on, off) = (
+        AppPreferences { halo: true },
+        AppPreferences { halo: false },
+    );
+    assert!(launch_halo(&[], on));
+    assert!(!launch_halo(&[], off), "remembered off, starts off");
+    assert!(!launch_halo(&args(&["--sin-halo"]), on));
+    assert!(!launch_halo(&args(&["--sin-halo"]), off));
+}
+
+/// The bytes and the time of `file`, to see that nothing touched it.
+fn stamp(file: &std::path::Path) -> (Vec<u8>, std::time::SystemTime) {
+    let bytes = std::fs::read(file).unwrap();
+    (bytes, std::fs::metadata(file).unwrap().modified().unwrap())
+}
+
+/// CA-19: with the preference file in a scratch folder, turning the halo off, closing and opening
+/// again starts without the halo; the `.redes`, its revision and its journal stay as they were.
+#[test]
+fn ca19_turning_the_halo_off_is_remembered_at_the_next_launch() {
+    let file = crate::scratch::scratch_dir("halo-recordado")
+        .join("Redes")
+        .join("preferencias.json");
+    let launch = || {
+        let found = crate::preferences::Remembered::read(&DiskStorage, Some(file.clone()));
+        assert_eq!(found.notice, None);
+        let mut st = tb_112_near_vl_111();
+        st.halo = launch_halo(&[], found.preferences);
+        st.preferences = found.file;
+        st
+    };
+    let first = launch();
+    let redes = first.path.clone().unwrap();
+    let redes_before = stamp(&redes);
+    let (revision, journal) = (first.project.revision, first.project.journal.len());
+    let mut rt = window_over(first);
+    assert!(rt.find(LAMP_KEY).is_some(), "no file yet: the halo is on");
+    let notice = rt.state.aviso.clone();
+    click_key(&mut rt, "pestana-vista");
+    click_key(&mut rt, HALO_BUTTON_KEY);
+    assert!(!rt.state.halo);
+    assert_eq!(rt.state.aviso, notice, "kept without a word");
+    assert!(file.is_file(), "kept in its folder, made for it");
+    assert_eq!(rt.state.project.revision, revision);
+    assert_eq!(rt.state.project.journal.len(), journal);
+    assert!(!rt.state.dirty);
+    drop(rt);
+    assert_eq!(stamp(&redes), redes_before, "the .redes is not touched");
+
+    let rt = window_over(launch());
+    assert!(!rt.state.halo, "the next launch starts without the halo");
+    assert!(rt.find(LAMP_KEY).is_none());
+    assert_eq!(lamp(&rt, 1.0), None);
+    assert!(rt.find("anillo-seleccion").is_some(), "the ring stays");
+}
+
+/// CA-19: an unreadable preference file starts the window with the halo and the status bar says
+/// so; the file is left as it was.
+#[test]
+fn ca19_an_unreadable_preference_is_told_in_the_status_bar() {
+    let file = crate::scratch::scratch_dir("halo-ilegible").join("preferencias.json");
+    std::fs::write(
+        &file,
+        "{\"schema\": \"redes.preferencias/1\", \"halo\": no}",
+    )
+    .unwrap();
+    let before = stamp(&file);
+    let found = crate::preferences::Remembered::read(&DiskStorage, Some(file.clone()));
+    let mut st = tb_112_near_vl_111();
+    st.halo = launch_halo(&[], found.preferences);
+    st.aviso = found.notice;
+    let rt = window_over(st);
+    assert!(
+        rt.state.halo && rt.find(LAMP_KEY).is_some(),
+        "starts with the halo"
+    );
+    let shown = rt
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("barra-aviso"))
+        .and_then(|e| e.text)
+        .unwrap_or_default();
+    assert!(shown.contains("ilegible"), "{shown}");
+    assert_eq!(stamp(&file), before, "the file is left as it was");
+}
+
+/// FIA: a preference that cannot be written is told in the status bar with its cause, and the
+/// halo still turns off.
+#[test]
+fn fia_a_preference_that_cannot_be_written_is_told_in_the_status_bar() {
+    let dir = crate::scratch::scratch_dir("halo-sin-escribir");
+    let not_a_folder = dir.join("no-es-carpeta");
+    std::fs::write(&not_a_folder, "").unwrap();
+    let mut st = tb_112_near_vl_111();
+    st.preferences = Some(not_a_folder.join("preferencias.json"));
+    let mut rt = window_over(st);
+    click_key(&mut rt, "pestana-vista");
+    click_key(&mut rt, HALO_BUTTON_KEY);
+    assert!(!rt.state.halo, "the app goes on");
+    let notice = rt.state.aviso.clone().unwrap_or_default();
+    assert!(notice.contains("preferencia del halo"), "{notice}");
+    assert!(
+        notice.contains("no-es-carpeta"),
+        "the cause names the file: {notice}"
+    );
 }

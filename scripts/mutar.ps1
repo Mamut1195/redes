@@ -10439,6 +10439,100 @@ $mutaciones = @(
         Prueba = "ca18_sin_halo_starts_without_the_halo"
         Paquete = "redes-app"
         Que = "--sin-halo se ignora y la captura sale con halo (vista de cerca, CA-18)"
+    },
+    @{
+        Nombre = "preferencias-sin-tope"
+        Archivo = "crates/redes-core/src/preferences.rs"
+        Patron = 'if bytes\.len\(\) as u64 > PREFERENCES_MAX_BYTES \{'
+        Reemplazo = 'if false {'
+        Prueba = "seg_a_file_past_the_cap_is_refused"
+        Que = "un archivo de preferencias de mas de 4 KiB se lee igual (vista de cerca, SEG)"
+    },
+    @{
+        Nombre = "preferencias-ausente-ilegible"
+        Archivo = "crates/redes-core/src/preferences.rs"
+        Patron = 'Err\(e\) if e\.kind\(\) == std::io::ErrorKind::NotFound =>'
+        Reemplazo = 'Err(e) if false =>'
+        Prueba = "ca19_an_absent_file_gives_the_halo_on"
+        Que = "la falta del archivo de preferencias es un error y no el primer arranque (vista de cerca, CA-19)"
+    },
+    @{
+        Nombre = "preferencias-vacio-ilegible"
+        Archivo = "crates/redes-core/src/preferences.rs"
+        Patron = 'if bytes\.iter\(\)\.all\(u8::is_ascii_whitespace\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "ca19_an_empty_file_gives_the_halo_on"
+        Que = "un archivo de preferencias vacio se avisa como ilegible (vista de cerca, CA-19)"
+    },
+    @{
+        Nombre = "preferencias-sin-esquema"
+        Archivo = "crates/redes-core/src/preferences.rs"
+        Patron = '!= Some\(PREFERENCES_SCHEMA\)'
+        Reemplazo = '== Some("ninguno")'
+        Prueba = "ca19_an_unreadable_file_is_an_error_with_its_cause"
+        Que = "un archivo de preferencias de otro schema se lee como propio (vista de cerca, SEG)"
+    },
+    @{
+        Nombre = "preferencias-guarda-de-mas"
+        Archivo = "crates/redes-core/src/preferences.rs"
+        Patron = '\\"halo\\": \{\}\\n\}\}\\n"'
+        Reemplazo = '\"halo\": {},\n  \"ruta\": \"C:/x\"\n}}\n"'
+        Prueba = "ca19_what_is_written_reads_back_with_only_schema_and_halo"
+        Que = "el archivo de preferencias guarda algo mas que schema y halo (vista de cerca, SEG)"
+    },
+    @{
+        Nombre = "preferencia-ilegible-apaga-el-halo"
+        Archivo = "crates/redes-app/src/preferences.rs"
+        Patron = 'Some\(Err\(e\)\) => \(\s*AppPreferences::default\(\),'
+        Reemplazo = 'Some(Err(e)) => (AppPreferences { halo: false },'
+        Prueba = "ca19_an_unreadable"
+        Paquete = "redes-app"
+        Que = "un archivo de preferencias ilegible arranca sin halo (vista de cerca, CA-19)"
+    },
+    @{
+        Nombre = "snap-lee-la-preferencia"
+        Archivo = "crates/redes-app/src/preferences.rs"
+        Patron = 'if process\.iter\(\)\.any\(\|a\| CAPTURES\.contains\(&a\.as_str\(\)\)\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "ca18_captures_never_reach_the_saved_preference"
+        Paquete = "redes-app"
+        Que = "--snap, --video y --script leen la preferencia guardada (vista de cerca, CA-18)"
+    },
+    @{
+        Nombre = "preferencia-sin-appdata"
+        Archivo = "crates/redes-app/src/preferences.rs"
+        Patron = 'set\("APPDATA"\)'
+        Reemplazo = 'set("NINGUNA")'
+        Prueba = "ca19_the_window_finds_the_file"
+        Paquete = "redes-app"
+        Que = "la ventana no busca la preferencia bajo %APPDATA%\Redes (vista de cerca, CA-19, D142)"
+    },
+    @{
+        Nombre = "preferencia-recordada-ignorada"
+        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Patron = 'halo_at_launch\(args\) && remembered\.halo'
+        Reemplazo = 'halo_at_launch(args)'
+        Prueba = "ca19_the_halo_at_launch_is_the_remembered_one"
+        Paquete = "redes-app"
+        Que = "el halo recordado no cuenta al arrancar (vista de cerca, CA-19)"
+    },
+    @{
+        Nombre = "preferencia-no-se-guarda"
+        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Patron = 'crate::preferences::remember_halo\(&storage, s\.preferences\.as_deref\(\), s\.halo\)'
+        Reemplazo = 'crate::preferences::remember_halo(&storage, None, s.halo)'
+        Prueba = "ca19_turning_the_halo_off_is_remembered"
+        Paquete = "redes-app"
+        Que = "pulsar Halo no lo recuerda para el siguiente arranque (vista de cerca, CA-19)"
+    },
+    @{
+        Nombre = "preferencia-escritura-muda"
+        Archivo = "crates/redes-app/src/preferences.rs"
+        Patron = 'kept\.err\(\)'
+        Reemplazo = 'kept.err().filter(|_| false)'
+        Prueba = "fia_a_preference_that_cannot_be_written"
+        Paquete = "redes-app"
+        Que = "no poder guardar la preferencia no se avisa (vista de cerca, FIA)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

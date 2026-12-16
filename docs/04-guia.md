@@ -301,7 +301,18 @@ o **Bajo** se apaga y el cuadro se dibuja como antes; el halo sigue diciendo dó
 selección. El halo tapa lo que se mira de cerca: cinta → **Vista** → **Capas** → **Halo** (o `H`)
 lo apaga y lo enciende, y el botón dice si está encendido; apagado, se va también la luz cálida
 y la selección sigue marcada con su anillo, su color y su rótulo. Es solo presentación: no cambia
-el `.redes`, su revisión ni su journal (VR-08, D-4); `--sin-halo` lo apaga al arrancar. Con
+el `.redes`, su revisión ni su journal (VR-08, D-4); `--sin-halo` lo apaga al arrancar. La
+ventana **recuerda** el halo entre sesiones en un archivo de preferencias del usuario,
+`%APPDATA%\Redes\preferencias.json` (junto a la capa de usuario de la biblioteca, D142), que la
+variable `REDES_PREFERENCIAS` mueve a otro archivo (las pruebas la apuntan a una carpeta temporal).
+Es la primera preferencia de la app y no es del proyecto: nunca va al `.redes`, solo guarda
+`{"schema": "redes.preferencias/1", "halo": true|false}`, no pasa de 4 KiB y lo que no entiende
+lo ignora. Si falta o está vacío, la app arranca con halo; si está ilegible (no es JSON, otro
+`schema`, pasa de 4 KiB), también arranca con halo y la barra de estado dice «Preferencias
+ilegibles…» con el archivo y la causa, sin tocarlo; si no se puede guardar, la barra lo dice y el
+halo cambia igual. Las capturas (`--snap`, `--video`, `--script`, `--tree`) nunca leen ni escriben
+la preferencia guardada, para que la misma orden dé siempre lo mismo; `--preferencias <archivo>`
+les pasa un archivo a mano (lo lee al arrancar y lo escribe al pulsar **Halo**). Con
 `--cpu` el pintor recibe la misma luz encima. En `--scene validar` la etiqueta del objeto anillado se aparta del anillo, a su derecha
 (o a su izquierda junto al borde, F18-16d).
 
@@ -1310,6 +1321,9 @@ cargo run -p redes-app --release -- --scene detalle `
 - `--sin-halo` arranca con el halo de la selección apagado (y la luz cálida con él), con `--snap`,
   `--video` o `--script`: la selección sale desde el primer cuadro solo con su anillo, su color y
   su rótulo (VR-08). En un guion, `cinta-halo` (pestaña Vista) lo apaga y lo enciende.
+- `--preferencias <archivo>` usa ese archivo de preferencias de la app (el halo recordado, VR-08)
+  al arrancar, también con `--snap`, `--video` o `--script`, que sin él nunca leen ni escriben la
+  preferencia guardada: con un archivo ilegible la captura muestra el aviso de la barra de estado.
 - `--sin-terreno` arranca con la capa Terreno apagada, en cualquier escena: en la vista GPU el
   terreno tapa la red enterrada (tubos a 1,2–1,55 m, válvulas, fustes y cuerpos de las obras) y
   así se ve entera (recorrido de la cadena, docs/familias/F17-08-recorrido.md). En el pintor, lo

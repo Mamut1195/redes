@@ -249,6 +249,15 @@ pub mod reimportar {
     pub use crate::reimportar::{Formato, Informe, preparar};
 }
 
+/// The app's own preferences, kept in the user's Redes folder and never in the `.redes` (VR-08,
+/// D-2 (a)).
+pub mod preferencias {
+    pub use crate::preferences::{
+        AppPreferences, PREFERENCES_ENV, PREFERENCES_MAX_BYTES, PREFERENCES_SCHEMA,
+        read_preferences, write_preferences,
+    };
+}
+
 /// Differences between two projects.
 pub mod diferencias {
     pub use crate::diff::{Clase, Opciones, a_csv, comparar};
