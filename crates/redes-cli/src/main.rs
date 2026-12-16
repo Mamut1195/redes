@@ -714,7 +714,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             &env.command,
         ) {
             Ok(saved) => env = with_copies_not_removed(env, &saved),
-            Err(failed) => return emit(failed, pretty, quiet),
+            Err(failed) => return emit(*failed, pretty, quiet),
         }
     }
     // Only now that the `.redes` on disk is `p`, and still held: a piece it cites stays (D147).
@@ -954,7 +954,8 @@ enum SaveTo<'a> {
 /// The only place the CLI writes a project (F15-14b, D50): the end of `run` for an opened one, and
 /// the commands that create one. Always under the `.redes`'s lock, and an opened one only if the
 /// `.redes` on disk is still the revision it opened (D147).
-fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Result<api::Saved, Envelope> {
+/// The failure is boxed: an envelope is large and a save mostly goes in.
+fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Result<api::Saved, Box<Envelope>> {
     let storage = api::DiskStorage;
     let created;
     let (held, base) = match to {
@@ -964,10 +965,10 @@ fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Result<api::Saved, Envelo
                 created = hold;
                 (&created, None)
             }
-            Err(e) => return Err(io_error(command, &e)),
+            Err(e) => return Err(Box::new(io_error(command, &e))),
         },
     };
-    api::guardar_retenido(&storage, held, p, base).map_err(|e| io_error(command, &e))
+    api::guardar_retenido(&storage, held, p, base).map_err(|e| Box::new(io_error(command, &e)))
 }
 
 /// A copy the save could not take out once the `.redes` was written (B2): the order still went

@@ -45,7 +45,7 @@ pub fn new_project(nombre: &str, crs: Option<&str>, salida: Option<&Path>, dry: 
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from(format!("{}.redes", slug(nombre))));
     if !dry && let Err(failed) = save(&p, SaveTo::New(&path), "proyecto.nuevo") {
-        return Answer::AsIs(failed);
+        return Answer::AsIs(*failed);
     }
     Answer::Report(
         Envelope::ok("proyecto.nuevo")
@@ -144,7 +144,7 @@ pub fn write_demo(demo: &Demo, cmd: &ProyectoCmd, dry: bool) -> Answer {
         return Answer::AsIs(io_error(nombre, &e));
     }
     if !dry && let Err(failed) = save(&p, SaveTo::New(&path), nombre) {
-        return Answer::AsIs(failed);
+        return Answer::AsIs(*failed);
     }
     let (pnd, ok, obs) = p.revision_counts();
     Answer::Report(
