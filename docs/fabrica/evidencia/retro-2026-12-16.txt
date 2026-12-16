@@ -1,0 +1,107 @@
+# Retro del 16/12: documentos.py tests y regresion.py contra el caso real de F25-06
+# Antes = tools/fabrica de 85439f8b (copiado a un temporal); después = tools/fabrica de la retro.
+# Spec de la puerta 2 = git show e78e8acf:docs/changes/2026-12-15-fijar-elemento/spec.md (antes de la ronda 1).
+
+## 1. documentos.py tests docs/changes/archive/2026-12-15-fijar-elemento/spec.md --base 407d6992
+### antes
+CA-16 no lo nombra ningún test añadido en la rama (vale CA-01, ca_01 o CA01)
+1 problema(s)
+EXIT=1
+### después
+documentos en orden
+EXIT=0
+
+## 2. regresion.py comparar r1-tests-main.txt r1-tests-rama.txt --spec (spec de la puerta 2)
+### antes
+test desaparecido sin estar en la spec: redes-app/bin:redes-app::cli_equals_app::assigning_a_model_and_undoing_gives_the_project_back_exactly
+test desaparecido sin estar en la spec: redes-app/bin:redes-app::cli_equals_app::the_cli_and_the_app_leave_the_same_project_for_the_same_piece
+test desaparecido sin estar en la spec: redes-cli/test:contrato::biblioteca_aplicar_no_mueve_los_vertices_del_diseno
+test desaparecido sin estar en la spec: redes-cli/test:pieza_propia::a_library_outside_the_project_says_it_must_be_inside
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::biblioteca::tests_aplicar::a_model_writes_no_datum_its_glb_does_not_carry
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::biblioteca::tests_aplicar::aplicar_a_un_objeto_es_lo_que_usa_el_inspector
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_link_code_is_told_apart_from_a_code_that_names_nothing
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_model_by_code_writes_its_data_journals_the_canonical_code_and_moves_no_vertex
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_model_by_family_keeps_what_another_source_wrote
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_refused_assignment_leaves_the_project_as_it_was
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::assigning_a_model_in_a_session_is_undone_exactly
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::the_library_a_project_names_is_read_from_the_project_folder
+test desaparecido sin estar en la spec: redes-core/test:propiedades_proyecto::assigning_a_model_from_a_library_outside_the_folder_is_refused
+test desaparecido sin estar en la spec: redes-core/test:undo::a_model_keeps_the_link_ends_and_undoing_it_gives_the_project_back
+REGRESIÓN: 14 problema(s). Arréglalo o lístalo con motivo en la spec, sección 'Tests existentes que cambian'.
+EXIT=1
+### después
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::biblioteca::tests_aplicar::a_model_writes_no_datum_its_glb_does_not_carry
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::biblioteca::tests_aplicar::aplicar_a_un_objeto_es_lo_que_usa_el_inspector
+REGRESIÓN: 2 problema(s). Arréglalo o lístalo con motivo en la spec, sección 'Tests existentes que cambian'.
+EXIT=1
+
+## 2. regresion.py comparar r1-tests-main.txt r1-tests-rama.txt --spec (spec final archivada)
+### antes
+test desaparecido sin estar en la spec: redes-app/bin:redes-app::cli_equals_app::assigning_a_model_and_undoing_gives_the_project_back_exactly
+test desaparecido sin estar en la spec: redes-app/bin:redes-app::cli_equals_app::the_cli_and_the_app_leave_the_same_project_for_the_same_piece
+test desaparecido sin estar en la spec: redes-cli/test:contrato::biblioteca_aplicar_no_mueve_los_vertices_del_diseno
+test desaparecido sin estar en la spec: redes-cli/test:pieza_propia::a_library_outside_the_project_says_it_must_be_inside
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::biblioteca::tests_aplicar::a_model_writes_no_datum_its_glb_does_not_carry
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::biblioteca::tests_aplicar::aplicar_a_un_objeto_es_lo_que_usa_el_inspector
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_link_code_is_told_apart_from_a_code_that_names_nothing
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_model_by_code_writes_its_data_journals_the_canonical_code_and_moves_no_vertex
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_model_by_family_keeps_what_another_source_wrote
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::a_refused_assignment_leaves_the_project_as_it_was
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::assigning_a_model_in_a_session_is_undone_exactly
+test desaparecido sin estar en la spec: redes-core/lib:redes_core::session::presentation::tests::the_library_a_project_names_is_read_from_the_project_folder
+test desaparecido sin estar en la spec: redes-core/test:propiedades_proyecto::assigning_a_model_from_a_library_outside_the_folder_is_refused
+test desaparecido sin estar en la spec: redes-core/test:undo::a_model_keeps_the_link_ends_and_undoing_it_gives_the_project_back
+REGRESIÓN: 14 problema(s). Arréglalo o lístalo con motivo en la spec, sección 'Tests existentes que cambian'.
+EXIT=1
+### después
+sin regresión escondida
+EXIT=0
+
+## 3. regresion.py diff --base 407d6992 (head 85439f8b) juzgado con la spec de la puerta 2 (arnés que inyecta ese texto como spec aprobada)
+### antes
+sin regresión escondida
+EXIT=0
+### después
+test Rust borrado sin estar en la spec: crates/redes-core/src/biblioteca.rs::a_model_writes_no_datum_its_glb_does_not_carry
+test Rust borrado sin estar en la spec: crates/redes-core/src/biblioteca.rs::aplicar_a_un_objeto_es_lo_que_usa_el_inspector
+REGRESIÓN: 2 problema(s). Arréglalo o lístalo con motivo en la spec, sección 'Tests existentes que cambian'.
+EXIT=1
+
+## 4. regresion.py diff --base 407d6992 --head 85439f8b --spec docs/changes/archive/2026-12-15-fijar-elemento/spec.md (spec final)
+sin regresión escondida
+EXIT=0
+
+## 5. regresion.py diff --base 407d6992 --head 85439f8b sin spec: las líneas nuevas «test Rust borrado»
+test Rust borrado sin estar en la spec: crates/redes-app/src/cli_equals_app.rs::assigning_a_model_and_undoing_gives_the_project_back_exactly
+test Rust borrado sin estar en la spec: crates/redes-app/src/cli_equals_app.rs::the_cli_and_the_app_leave_the_same_project_for_the_same_piece
+test Rust borrado sin estar en la spec: crates/redes-core/src/biblioteca.rs::a_model_writes_no_datum_its_glb_does_not_carry
+test Rust borrado sin estar en la spec: crates/redes-core/src/biblioteca.rs::aplicar_a_un_objeto_es_lo_que_usa_el_inspector
+test Rust borrado sin estar en la spec: crates/redes-core/src/session/presentation.rs::a_link_code_is_told_apart_from_a_code_that_names_nothing
+test Rust borrado sin estar en la spec: crates/redes-core/src/session/presentation.rs::a_model_by_code_writes_its_data_journals_the_canonical_code_and_moves_no_vertex
+test Rust borrado sin estar en la spec: crates/redes-core/src/session/presentation.rs::a_model_by_family_keeps_what_another_source_wrote
+test Rust borrado sin estar en la spec: crates/redes-core/src/session/presentation.rs::a_refused_assignment_leaves_the_project_as_it_was
+test Rust borrado sin estar en la spec: crates/redes-core/src/session/presentation.rs::assigning_a_model_in_a_session_is_undone_exactly
+test Rust borrado sin estar en la spec: crates/redes-core/src/session/presentation.rs::the_library_a_project_names_is_read_from_the_project_folder
+
+## 6. Pruebas nuevas de la skill (test_regresion.py, test_documentos.py) con los scripts de antes
+ERROR: test_mod_de_tests_en_otro_archivo_no_abre_region (test_regresion.Rust.test_mod_de_tests_en_otro_archivo_no_abre_region)
+ERROR: test_nombres_y_regiones_con_llaves_en_cadenas (test_regresion.Rust.test_nombres_y_regiones_con_llaves_en_cadenas)
+ERROR: test_test_borrado_en_src_falla (test_regresion.Rust.test_test_borrado_en_src_falla)
+ERROR: test_test_listado_o_movido_no_falla (test_regresion.Rust.test_test_listado_o_movido_no_falla)
+ERROR: test_cfg_test_dentro_de_un_rs_cuenta_y_el_resto_no (test_documentos.TestsEnRust.test_cfg_test_dentro_de_un_rs_cuenta_y_el_resto_no)
+ERROR: test_test_suelto_en_un_rs_cuenta_por_su_linea (test_documentos.TestsEnRust.test_test_suelto_en_un_rs_cuenta_por_su_linea)
+FAIL: test_cada_tipo_de_objetivo_se_traduce_al_archivo_listado (test_regresion.IdsDeCargo.test_cada_tipo_de_objetivo_se_traduce_al_archivo_listado)
+FAIL: test_lista_por_test_y_por_carpeta (test_regresion.IdsDeCargo.test_lista_por_test_y_por_carpeta)
+FAIL: test_diff_ve_un_test_rust_borrado_en_src (test_regresion.LineaDeComandos.test_diff_ve_un_test_rust_borrado_en_src)
+FAIL: test_tests_rs_en_src_es_test (test_regresion.Rust.test_tests_rs_en_src_es_test)
+FAIL: test_marcador_de_plantilla_en_backticks_si_cuenta (test_documentos.HallazgosDelRevisor.test_marcador_de_plantilla_en_backticks_si_cuenta)
+FAIL: test_tests_con_repo_real_en_rust (test_documentos.LineaDeComandos.test_tests_con_repo_real_en_rust)
+FAIL: test_arq_no_aplica_y_marcadores (test_documentos.Spec.test_arq_no_aplica_y_marcadores)
+FAIL: test_tests_rs_en_src_cuenta (test_documentos.TestsEnRust.test_tests_rs_en_src_cuenta)
+Ran 68 tests in 2.919s
+FAILED (failures=8, errors=6)
+(test_marcador_de_plantilla… y test_arq_no_aplica… fallan solo porque el temporal no tiene plantillas/)
+### con los scripts de después
+Ran 91 tests in 4.020s
+
+OK

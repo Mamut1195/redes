@@ -3,7 +3,8 @@
 Uso:
   python documentos.py spec <spec.md> [--tickets <carpeta>]   antes de las puertas 1 y 2
   python documentos.py tests <spec.md> --base <principal> [--repo .]   compuerta de revisar
-    (la sección Pruebas puede declarar 'Evidencia: <ruta> [(CA-NN, ...)]' para épicas de sondas)
+    (la sección Pruebas puede declarar 'Evidencia: <ruta> [(CA-NN, ...)]' para épicas de sondas;
+    en Rust cuenta también una línea añadida dentro de un `#[test]` o un `#[cfg(test)]` de src/)
   python documentos.py agents [--repo .]                       en check
   python documentos.py huerfanos [--repo .]                    en check
   python documentos.py mediciones [--repo .]                   en check
@@ -20,7 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from regresion import _git, es_test  # noqa: E402
+from regresion import _git, es_test, regiones_de_prueba_rust  # noqa: E402
 
 SECCIONES_SPEC = ["Problema", "Solución", "Criterios de aceptación", "Calidad", "Pruebas", "Demo",
                   "Tests existentes que cambian", "Fuera de alcance"]
@@ -156,17 +157,31 @@ def _bajo(ruta: str, archivo: str) -> bool:
     return archivo == ruta or (ruta.endswith("/") and archivo.startswith(ruta))
 
 
-def revisar_tests(texto_spec: str, parche: str, textos: dict[str, str] | None = None) -> list[str]:
+RE_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
+def revisar_tests(texto_spec: str, parche: str, textos: dict[str, str] | None = None,
+                  fuentes: dict[str, str] | None = None) -> list[str]:
     """Cada CA-NN de la spec aparece en una línea añadida de un archivo de test de la rama, o en la
-    evidencia que la spec declara (solo archivos cambiados en la rama; `textos`: su contenido)."""
-    en_tests, actual, cambiados = set(), "", set()
+    evidencia que la spec declara (solo archivos cambiados en la rama; `textos`: su contenido).
+    Un `.rs` que no es de test (`src/**`) cuenta en las líneas que caen dentro de una función
+    `#[test]` o de un bloque `#[cfg(test)]`; `fuentes`: su texto en la rama."""
+    en_tests, actual, cambiados, n_linea, regiones = set(), "", set(), 0, []
     for linea in parche.splitlines():
         if linea.startswith("+++ "):
             dst = linea[4:].strip()
             actual = dst[2:] if dst.startswith("b/") else dst
             cambiados.add(actual)
-        elif linea.startswith("+") and es_test(actual):
-            en_tests.update(int(n) for n in RE_CA_TEST.findall(linea))
+            fuente = (fuentes or {}).get(actual) if actual.endswith(".rs") else None
+            regiones = regiones_de_prueba_rust(fuente) if fuente else []
+        elif m := RE_HUNK.match(linea):
+            n_linea = int(m.group(1))
+        elif linea.startswith("+"):
+            if es_test(actual) or any(a <= n_linea <= b for a, b in regiones):
+                en_tests.update(int(n) for n in RE_CA_TEST.findall(linea))
+            n_linea += 1
+        elif linea.startswith(" "):
+            n_linea += 1
     for ruta, explicitos in evidencias_declaradas(texto_spec):
         tocados = [a for a in cambiados if _bajo(ruta, a)]
         if explicitos and tocados:
@@ -371,7 +386,9 @@ def main(argv: list[str] | None = None) -> int:
             rutas = [r for r, _ in evidencias_declaradas(texto)]
             textos = {c: _git(a.repo, "show", f"HEAD:{c}") for c in cambiados
                       if any(_bajo(r, c) for r in rutas)}
-            problemas = revisar_tests(texto, parche, textos)
+            fuentes = {c: _git(a.repo, "show", f"HEAD:{c}") for c in cambiados
+                       if c.endswith(".rs") and not es_test(c)}
+            problemas = revisar_tests(texto, parche, textos, fuentes)
         elif a.cmd == "agents":
             problemas = revisar_agents(Path(a.repo))
         elif a.cmd == "mediciones":
