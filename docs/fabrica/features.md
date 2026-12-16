@@ -39,6 +39,7 @@ Archivos: `cli/` = `crates/redes-cli/tests/`, `app/` = `crates/redes-app/src/`, 
 | `perfil-fijo` | §3 | app | `app/profile_strip/tests.rs::the_profile_of_the_selection_is_always_under_the_view`, `app/profile_strip/tests.rs::a_click_on_the_profile_selects` | activo |
 | `deshacer` | §3 | app | `app/observaciones.rs::undo_and_redo_buttons_restore_each_review_step`, `app/cli_equals_app.rs::assigning_a_model_and_undoing_gives_the_project_back_exactly` | activo |
 | `rescate` (cerrar sin perder, atajos) | §3 | app + CLI | `app/versioned_scripts.rs::the_rescue_walkthrough_recovers_undoes_redoes_and_saves`, `app/rescue_window.rs::ca01_closing_with_changes_leaves_the_rescue_beside_the_redes`, `cli/rescate.rs::ca08_a_cli_save_keeps_the_terrain_a_rescue_cites` | activo; demo `demos/rescate.app.json` |
+| `vista-de-cerca` (bocas al eje, clic por lo dibujado, Acercar, cadena horneada, halo) | §3, §4, §6, §14 | app + CLI | `app/versioned_scripts.rs::feature_vista_de_cerca_the_pinned_valve_sits_on_its_pipes_and_a_click_picks_what_is_drawn`, `cli/vista_de_cerca.rs` (CA-03, CA-05, CA-13 a CA-15), `core/escena.rs` (CA-07 a CA-10, CA-12) | activo; demo `demos/vista-de-cerca.app.json` (VR-01, VR-02, VR-03, VR-08) |
 | `guardar` (segundo plano, atómico) | §3 | app | `app/saving.rs::the_default_writer_is_the_atomic_project_save`, `app/main.rs::a_failed_save_keeps_the_project_dirty` | activo |
 | `solo-lectura` | §3 | app | `app/main.rs::el_inspector_no_edita_parametros_del_diseno`, `app/cli_equals_app.rs::the_window_changes_the_project_only_through_the_session` | activo |
 | `abrir-proyecto` | §3 | app | `app/main.rs::abrir_un_archivo_inexistente_no_cae_al_demo`, `app/main.rs::sin_candidatos_carga_el_demo` | activo |
@@ -112,6 +113,10 @@ proyecto dañado, contrato roto), no por el tamaño de la feature.
 - `demos/validar.tape`: crea La Esperanza y la valida (CLI).
 - `demos/buscar.app.json` con `demos/buscar.guion.json`: abre La Esperanza, orbita, acerca y busca
   `PZ-007` con Ctrl K (app; graba Rune con `--video`, o la ventana con `-Grabador gdigrab`).
+- `demos/vista-de-cerca.app.json` con `demos/vista-de-cerca.guion.json`: la cadena demo horneada con
+  VL-111 fijada (el campo `preparar` del manifiesto corre `redes biblioteca fijar` sobre una copia en
+  la carpeta de trabajo, con la capa oficial del repo); su prueba de feature, en `versioned_scripts.rs`,
+  reproduce el guion y comprueba cada paso.
 
 `versioned_scripts.rs` recorre también `demos/`: todo `--script` necesita su fila en `WALKTHROUGHS`
 y se reproduce en `check`, teclas (`key`, con `cmd`) y texto (`type`) incluidos. El de `buscar` tiene

@@ -1396,6 +1396,59 @@ con la pared del proceso). Sin verificar: una capa en carpeta de red y una de 5 
 índice se analiza entero). Los guiones de medición quedaron en el scratchpad de la sesión (no
 versionados); se rehace con el binario release y las órdenes de la cabecera de cada evidencia.
 
+### 4.43 Vista de cerca: cadena horneada y clic por el recorrido dibujado (VR-01…VR-08, D149, D151, 16/12/2026)
+
+Portátil de desarrollo (Windows 11, RTX 3060 Laptop, disco local). Evidencias en
+`docs/changes/2026-12-16-vista-de-cerca/evidencia/` (01-tamano-y-horneado.md,
+01-rendimiento-cadena.md, 05-rejilla-seleccion.md), cada una con sus órdenes.
+
+**Tamaño de la cadena demo horneada en el repo** (`Get-ChildItem demo/biblioteca/horneado -File |
+Measure-Object Length -Sum`):
+
+| Qué | Archivos | Bytes |
+|---|---:|---:|
+| `demo/biblioteca/horneado/*.glb` | 58 | 3 620 368 |
+| `demo/biblioteca/horneado/*.despiece.json` | 58 | 86 695 |
+| `demo/biblioteca.json` (manifiesto) | 1 | 591 233 |
+| `demo/cadena-completa.redes` (antes 133 331) | 1 | 149 070 |
+| **Total nuevo o cambiado** | 118 | **4 447 366 (4,24 MiB)**, bajo el tope de 10 MB de la puerta 2 |
+
+**Tiempo de hornearla** (`pwsh -File scripts/hornear-cadena.ps1`, Blender 5.1, bucle de 36 recetas):
+desde cero, 58 piezas con Blender, **84,2 s**; desde la caché versionada, sin Blender, **10,2 / 11,7 /
+10,7 s** en tres corridas. Todos los objetos que alguna receta dibuja tienen pieza (26 pozos, 49
+tramos, 14 válvulas…); 31 entradas de horneado en el journal para 36 recetas (las que no dibujan nada
+no anotan).
+
+**Abrir la cadena y primer cuadro en la GPU, antes y después de hornearla** (release del commit
+39743f39 para las dos; `redes-app --abrir demo/cadena-completa.redes --gpu3d --snap … --scene iso` y
+`… --scene validar --objeto VL-110 --distancia 2.5`; «primer cuadro» es la línea `first frame` de Rune;
+mediana de 3 corridas):
+
+| Medida | Antes (sin hornear) | Después (horneada) |
+|---|---:|---:|
+| `--scene iso`: proceso entero | 3 718 ms | 3 714 ms |
+| `--scene iso`: primer cuadro | 2 427 ms | 2 473 ms |
+| VL-110 a 2,5 m: proceso entero | 3 432 ms | 3 536 ms |
+| VL-110 a 2,5 m: primer cuadro | 2 385 ms | 2 400 ms |
+| `redes proyecto info` (`meta.duration_ms`) | 3 ms | 3 ms |
+
+Hornear no cambia de forma medible abrir ni el primer cuadro: las diferencias (15–105 ms) están dentro
+de la dispersión entre corridas (hasta 350 ms).
+
+**Armar la rejilla de selección con 20 000 tramos** (`cargo test --release -p redes-core --test escena
+-- --ignored --nocapture banco_rejilla`; viewport 900 × 600, exageración 2; mínimo de 15 armados;
+cuatro corridas):
+
+| Cámara | Antes (cuerda entre extremos) | Después (segmentos del eje dibujado) | Candidatos antes → después | Peor celda antes → después |
+|---|---|---|---:|---:|
+| Encuadrada | 5,0–5,4 ms | 11,6–12,6 ms | 40 299 → 40 299 | 3 099 → 3 062 (< 10 %) |
+| De cerca (60 m del primer nodo) | 0,18–0,30 ms | 4,95–6,56 ms | 12 → 18 | 3 → 3 (< 50) |
+
+**Lectura.** La rejilla cuesta más porque calcula el eje dibujado de cada tramo vivo
+(`pipe_layout::drawn_axis`); se arma una vez por cámara al primer clic y cada clic sigue mirando solo
+su celda (CA-12). Aceptado por el orquestador el 16/12: un clic sigue por debajo de un cuadro. Sin
+verificar: una red con tramos de muchos vértices (la sintética tiene dos por tramo).
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

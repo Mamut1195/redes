@@ -2100,7 +2100,8 @@ redes -p red.redes importar plan --archivo plan.json [--sin-oficial]
   cantidad («—», no suma).
 - `validar` también avisa `elemento_conexion` (una conexión sin tubo o un tubo sin conexión) y
   `elemento_parametro` (un parámetro que contradice al nodo, como `dn_mm` frente a
-  `diametro_nominal`): se muestran, no se corrigen.- El elemento con tramos en sus bocas pone sus bocas en el eje dibujado de esos tramos (D149); su
+  `diametro_nominal`): se muestran, no se corrigen.
+- El elemento con tramos en sus bocas pone sus bocas en el eje dibujado de esos tramos (D149); su
   `apoyo` solo decide la altura si ningún tramo llega a sus bocas. Si el apoyo pediría otra altura
   más que `elemento_apoyo_tolerancia_m`, `validar` da `elemento_apoyo` (aviso, `medido` en m) y el
   inspector, en sus notas de dibujo, dice en el eje de qué tramos va y la discrepancia con su

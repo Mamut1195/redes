@@ -1,8 +1,8 @@
 # Progreso: Vista de cerca (VR-01, VR-02, VR-03, VR-08)
 
 Rama de integración: `cambio/vista-de-cerca` (sale de `fabrica/retro-2026-12-16`; se entregan juntas)
-Estación actual: construir (puerta 2 aprobada el 16/12: desglose tal cual, dudas 1–6 sí)
-Siguiente paso: ticket 01 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Estación actual: construido (listo para revisar)
+Siguiente paso: revisar · lanza: agente · puerta pendiente: ninguna hasta la 3
 Ronda de revisión: —
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -20,7 +20,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 06 | construido (**Acercar** `btn-acercar` en la tarjeta, llama a `State::enfocar`; el alcance del tramo se mide desde el borde del tubo dibujado; pruebas de la app CA-06, CA-09, CA-11 y `F` = Acercar, núcleo CA-08 de cerca; 5 mutaciones; capturas `out/vista-de-cerca/06-*.png`) | cambio/vista-de-cerca | este commit (… VR-02) |
 | 07 | construido (botón **Halo** `cinta-halo` en Vista › Capas, dice encendido/apagado; `H` hace lo mismo; `--sin-halo` al arrancar; apagado quita halo y luz cálida y deja anillo, color y rótulo; pruebas de la app CA-17, CA-18, `H` = Halo y ARQ; 7 mutaciones; capturas `out/vista-de-cerca/07-*.png`) | cambio/vista-de-cerca | este commit (… VR-08) |
 | 08 | construido (el halo se recuerda en `%APPDATA%\Redes\preferencias.json`, `REDES_PREFERENCIAS` lo mueve; núcleo `preferences` por `Storage` (`api::preferencias`), app `preferences` solo arma la ruta; capturas sin preferencia guardada y `--preferencias <archivo>` a mano; ilegible → con halo y aviso en la barra; pruebas núcleo CA-19 y SEG, app CA-18, CA-19 y FIA; 11 mutaciones; captura `out/vista-de-cerca/08-preferencia-ilegible.png`) | cambio/vista-de-cerca | este commit (… VR-08) |
-| 09 | listo | — | — |
+| 09 | construido (prueba de feature `versioned_scripts.rs::feature_vista_de_cerca_…` que reproduce `demos/vista-de-cerca.guion.json` paso a paso; demo `scripts/demo.ps1 vista-de-cerca` con el campo `preparar` nuevo en `demo.ps1`; video `~/.fabrica/demos/redes/2026-12-16-vista-de-cerca/vista-de-cerca.mp4` y `vista-de-cerca-union-tb111.mp4` (CA-16, `--video` a mano) y capturas de CA-04, -05, -06, -11, -16, -17 y -19 rehechas en `out/vista-de-cerca/`, todo con el release de 6e8a147 (el 6e8a147 solo cambia la prueba y el guion: `cargo build --release` no recompiló) y su `.commit`; docs/02, 04, 18 (VR-11…VR-17), 21 §4.43, 22 (D149 y D151 cerradas, D152, D153), 23, `docs/fabrica/features.md`, AGENTS.md (Trampas) y el hallazgo `2026-12-16-vista-de-cerca-r0-UX-01`; `check -Completo` VERDE en 9,5 min en `evidencia/09-check-completo.txt`; `regresion.py diff` «sin regresión escondida» y `documentos.py tests` «documentos en orden», sin avisos, en `evidencia/09-*.txt`; `mutar.ps1` completo del bloque no se corrió: cada ticket corrió `-Solo` sin sobrevivientes, queda para `revisar`) | cambio/vista-de-cerca | 7323ade0 y 6e8a147 (prueba y demo) y este commit (documentos) |
 
 ## Notas
 - Diagnóstico de partida: `out/inv-vista-2026-12-16/LEEME.md` (síntomas 1, 2 y 6).
@@ -136,3 +136,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   entero). Con `--preferencias` una captura lee el archivo y lo escribe al pulsar **Halo** en un
   guion: es el archivo que se le pasó, no el guardado.
 - 16/12, respuestas del orquestador a las dudas del ticket 08: (1) `--tree` tampoco lee la preferencia guardada: aceptado; (2) con `--preferencias <archivo>` la captura puede escribir ese archivo si un guion pulsa Halo: aceptado, es el archivo que se pasó; (3) el aviso de preferencias ilegibles se acorta y lo reemplaza el siguiente mensaje: ticket aparte en el cierre (con la observación UX-03 de la auditoría, barra que no pierde avisos); (4) de acuerdo.
+- 09 (16/12): la demo de la app (`demos/vista-de-cerca.app.json`) abre en el hallazgo `elemento_apoyo` de VL-111 (CA-03, CA-05), busca VL-111 (notas de CA-04), elige TB-112 con un clic (CA-06), apaga y enciende el halo (CA-17), pulsa **Acercar** (CA-11) y en isométrica deselecciona y elige CL-403 con clics (CA-09); CA-16 va en un segundo video. La vista de revisión tras una búsqueda queda más cerca en `--video` que en la prueba (3 m frente a 4,5 m en VL-111; 12 m frente a 18 m en CL-403; la prueba dibuja con el pintor, el video con la GPU; sin verificar por qué): los clics tras una búsqueda están donde los dos eligen lo mismo, comprobado con `--snap --tree` del guion recortado. Por eso el guion no hace clic en la marca de PZ-403 (CA-09 de nodo sigue en `inspector/tests.rs`).
