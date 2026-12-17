@@ -34,6 +34,7 @@ mod network_tree;
 mod observaciones;
 mod ortho_gpu;
 mod piece_labels;
+mod preferences;
 mod profile_strip;
 mod profile_table;
 mod project_actions;
@@ -94,6 +95,11 @@ struct State {
     display_from_pyramid: bool,
     layers: Layers,
     sel: Option<String>,
+    /// Whether the selection's halo, and the warm light hung over it, are drawn (VR-08).
+    halo: bool,
+    /// The file the halo is remembered in this session (VR-08, D-2 (a)); none for a capture,
+    /// which never reads nor writes the saved preference (CA-18).
+    preferences: Option<PathBuf>,
     cursor: [f32; 2],
     /// Tamaño del viewport en puntos (lo reporta `on_layout`).
     viewport: [f32; 2],
@@ -156,8 +162,9 @@ struct State {
     validacion: validacion::Panel,
     /// Campo de texto del inspector para observar o cerrar observaciones (F13-03).
     obs_texto: rune::TextEdit,
-    /// Rejilla de selección de la cámara actual (F14-07); `None` tras cada `rebuild`.
-    rejilla: Option<RejillaSeleccion>,
+    /// Rejilla de selección (F14-07) y la cámara y el proyecto para los que se armó: se arma al
+    /// primer clic y sirve hasta que cambian (B3 de la revisión de Vista de cerca).
+    rejilla: Option<SelectionGrid>,
     /// How the terrain looks (F21-01): the project's, or the command line's for a capture until the
     /// user changes it (`aspecto_terreno`, F15-14c).
     terrain_look: TerrainLook,
@@ -273,10 +280,44 @@ impl ClaveMalla {
     }
 }
 
+/// The selection grid (F14-07) with what it was built for.
+pub(crate) struct SelectionGrid {
+    pub(crate) built_for: GridKey,
+    grid: RejillaSeleccion,
+}
+
+/// What the selection grid depends on: the camera and the project (by identity and revision).
+/// Not the selection, nor the layers: the grid holds every object and a click asks the review
+/// filter for what it picks.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct GridKey {
+    camera: Camera,
+    project: usize,
+    revision: u64,
+}
+
+impl GridKey {
+    pub(crate) fn of(s: &State) -> GridKey {
+        GridKey {
+            camera: s.cam.clone(),
+            project: Arc::as_ptr(&s.project) as usize,
+            revision: s.project.revision,
+        }
+    }
+}
+
 impl State {
     fn new() -> State {
         let (project, path, error_carga) = load_project();
         State::open(project, path, error_carga)
+    }
+
+    /// The window the binary opens, a capture included: [`State::new`] with the user's
+    /// preferences (CA-19), which unit tests never read.
+    fn launch() -> State {
+        let mut s = State::new();
+        preferences::Remembered::at_launch().apply(&mut s);
+        s
     }
 
     /// The window over `project`, read from `path` if it has one, with the rescue found beside it
@@ -346,6 +387,8 @@ impl State {
             display_from_pyramid,
             layers: Layers::default(),
             sel: None,
+            halo: preferences::halo_at_launch(rune::extra_args()),
+            preferences: None,
             cursor: [0.0, 0.0],
             viewport: [canvas[2], canvas[3]],
             fitted: false,
@@ -554,8 +597,6 @@ impl State {
         self.refresh_tree();
         self.refresh_profile();
         self.cam.viewport = self.viewport;
-        // La selección se proyecta con esta cámara y este proyecto: se rehace al primer clic.
-        self.rejilla = None;
         let on_gpu = self.draws_on_gpu();
         if on_gpu {
             let mut prims = api::escena::distant_link_lines(
@@ -1136,13 +1177,17 @@ impl State {
 
     /// Selecciona el objeto más cercano al puntero en pantalla.
     ///
-    /// Con la rejilla de selección (F14-07): se arma una vez por cámara (`rebuild` la invalida)
-    /// y cada clic mira solo los objetos de su celda.
+    /// Con la rejilla de selección (F14-07): se arma al primer clic de cada cámara y proyecto
+    /// ([`GridKey`]) y cada clic mira solo los objetos de su celda.
     fn pick(&mut self, at: [f32; 2]) -> Option<String> {
-        let rejilla = self
-            .rejilla
-            .get_or_insert_with(|| RejillaSeleccion::nueva(&self.project, &self.cam));
-        let code = rejilla.elegir(at)?.to_string();
+        let key = GridKey::of(self);
+        if self.rejilla.as_ref().is_none_or(|g| g.built_for != key) {
+            self.rejilla = Some(SelectionGrid {
+                grid: RejillaSeleccion::nueva(&self.project, &self.cam),
+                built_for: key,
+            });
+        }
+        let code = self.rejilla.as_ref()?.grid.elegir(at)?.to_string();
         // What the review filter hides cannot be picked: the click would select nothing seen.
         self.filter_admits(&code).then_some(code)
     }
@@ -1195,9 +1240,17 @@ fn system_clock() -> redes_core::api::Clock {
 }
 
 fn load_project() -> (Project, Option<PathBuf>, Option<String>) {
-    // 1) Argumento propio: `--abrir <ruta>` (o una ruta `*.redes` suelta).
-    let extra = rune::extra_args();
-    let mut pedido: Option<PathBuf> = None;
+    let mut candidatos: Vec<PathBuf> = requested_project(rune::extra_args()).into_iter().collect();
+    if let Ok(env) = std::env::var("REDES_PROJECT") {
+        candidatos.push(PathBuf::from(env));
+    }
+    cargar_de(candidatos)
+}
+
+/// The project the arguments ask for: `--abrir <ruta>` (or `--project`, `-p`), or a loose
+/// `*.redes`; the last one wins. The file of `--preferencias` is never the project (B1).
+fn requested_project(extra: &[String]) -> Option<PathBuf> {
+    let mut pedido = None;
     let mut i = 0;
     while i < extra.len() {
         let a = &extra[i];
@@ -1206,17 +1259,12 @@ fn load_project() -> (Project, Option<PathBuf>, Option<String>) {
                 pedido = Some(PathBuf::from(v));
                 i += 1;
             }
-        } else if a.ends_with(".redes") {
+        } else if a.ends_with(".redes") && !preferences::is_preferences_value(extra, i) {
             pedido = Some(PathBuf::from(a));
         }
         i += 1;
     }
-
-    let mut candidatos: Vec<PathBuf> = pedido.into_iter().collect();
-    if let Ok(env) = std::env::var("REDES_PROJECT") {
-        candidatos.push(PathBuf::from(env));
-    }
-    cargar_de(candidatos)
+    pedido
 }
 
 /// Terrains up to this many triangles get their pyramid built while opening (a few hundred
@@ -1368,10 +1416,12 @@ fn inner_diameter_text(n: &redes_core::api::Node) -> String {
     metros(n.inner_diameter_m(), 2)
 }
 
-/// What the fallback piece draws that is not the object's own data (RD-I3, RD-I7, RD-M4, RD-M8):
-/// a drawing size, a presentation wall, the DN of the connected pipes, or the «sin dato» symbol.
+/// How the node is drawn, judged with the same rules `validar` uses (D149): where its pinned
+/// element sits and the discrepancy of its support, or what its fallback piece draws that is not
+/// its own data (RD-I3, RD-I7, RD-M4, RD-M8).
 fn drawing_note_rows(p: &Project, n: &redes_core::api::Node) -> Vec<El> {
-    redes_core::api::escena::fallback_drawing_notes(p, n)
+    let rules = p.reglas_validacion.clone().unwrap_or_default();
+    redes_core::api::escena::drawing_notes(p, n, &rules)
         .into_iter()
         .enumerate()
         .map(|(i, note)| {
@@ -3203,7 +3253,7 @@ fn app_spec() -> AppSpec<State> {
         scenes: snapshot_scenes::SCENES,
         fonts: &[INTER_REGULAR, INTER_MEDIUM, INTER_SEMIBOLD, PLEX_MONO],
         families: ("Inter", "IBM Plex Mono"),
-        ..AppSpec::new("Redes — visor 3D", WINDOW_SIZE, State::new, view)
+        ..AppSpec::new("Redes — visor 3D", WINDOW_SIZE, State::launch, view)
     }
 }
 

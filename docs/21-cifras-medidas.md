@@ -1396,6 +1396,74 @@ con la pared del proceso). Sin verificar: una capa en carpeta de red y una de 5 
 índice se analiza entero). Los guiones de medición quedaron en el scratchpad de la sesión (no
 versionados); se rehace con el binario release y las órdenes de la cabecera de cada evidencia.
 
+### 4.43 Vista de cerca: cadena horneada y clic por el recorrido dibujado (VR-01…VR-08, D149, D151, 16/12/2026)
+
+Portátil de desarrollo (Windows 11, RTX 3060 Laptop, disco local). Evidencias en
+`docs/changes/archive/2026-12-16-vista-de-cerca/evidencia/` (01-tamano-y-horneado.md,
+01-rendimiento-cadena.md, 05-rejilla-seleccion.md), cada una con sus órdenes.
+
+**Tamaño de la cadena demo horneada en el repo** (`Get-ChildItem demo/biblioteca/horneado -File |
+Measure-Object Length -Sum`):
+
+| Qué | Archivos | Bytes |
+|---|---:|---:|
+| `demo/biblioteca/horneado/*.glb` | 58 | 3 620 368 |
+| `demo/biblioteca/horneado/*.despiece.json` | 58 | 86 695 |
+| `demo/biblioteca.json` (manifiesto) | 1 | 591 233 |
+| `demo/cadena-completa.redes` (antes 133 331) | 1 | 149 070 |
+| **Total nuevo o cambiado** | 118 | **4 447 366 (4,24 MiB)**, bajo el tope de 10 MB de la puerta 2 |
+
+**Tiempo de hornearla** (`pwsh -File scripts/hornear-cadena.ps1`, Blender 5.1, bucle de 36 recetas):
+desde cero, 58 piezas con Blender, **84,2 s**; desde la caché versionada, sin Blender, **10,2 / 11,7 /
+10,7 s** en tres corridas. Todos los objetos que alguna receta dibuja tienen pieza (26 pozos, 49
+tramos, 14 válvulas…); 31 entradas de horneado en el journal para 36 recetas (las que no dibujan nada
+no anotan).
+
+**Abrir la cadena y primer cuadro en la GPU, antes y después de hornearla** (release del commit
+39743f39 para las dos; `redes-app --abrir demo/cadena-completa.redes --gpu3d --snap … --scene iso` y
+`… --scene validar --objeto VL-110 --distancia 2.5`; «primer cuadro» es la línea `first frame` de Rune;
+mediana de 3 corridas):
+
+| Medida | Antes (sin hornear) | Después (horneada) |
+|---|---:|---:|
+| `--scene iso`: proceso entero | 3 718 ms | 3 714 ms |
+| `--scene iso`: primer cuadro | 2 427 ms | 2 473 ms |
+| VL-110 a 2,5 m: proceso entero | 3 432 ms | 3 536 ms |
+| VL-110 a 2,5 m: primer cuadro | 2 385 ms | 2 400 ms |
+| `redes proyecto info` (`meta.duration_ms`) | 3 ms | 3 ms |
+
+Hornear no cambia de forma medible abrir ni el primer cuadro: las diferencias (15–105 ms) están dentro
+de la dispersión entre corridas (hasta 350 ms).
+
+**Armar la rejilla de selección con 20 000 tramos** (`cargo test --release -p redes-core --test escena
+-- --ignored --nocapture banco_rejilla`; viewport 900 × 600, exageración 2; mínimo de 15 armados;
+cuatro corridas):
+
+| Cámara | Antes (cuerda entre extremos) | Después (segmentos del eje dibujado) | Candidatos antes → después | Peor celda antes → después |
+|---|---|---|---:|---:|
+| Encuadrada | 5,0–5,4 ms | 11,6–12,6 ms | 40 299 → 40 299 | 3 099 → 3 062 (< 10 %) |
+| De cerca (60 m del primer nodo) | 0,18–0,30 ms | 4,95–6,56 ms | 12 → 18 | 3 → 3 (< 50) |
+
+**Lectura.** La rejilla cuesta más porque calcula el eje dibujado de cada tramo vivo
+(`pipe_layout::drawn_axis`); se arma una vez por cámara al primer clic y cada clic sigue mirando solo
+su celda (CA-12). Aceptado por el orquestador el 16/12: un clic sigue por debajo de un cuadro. La red con tramos
+de muchos vértices se midió en la ronda 2 (abajo).
+
+**Rejilla tras la ronda 2 de revisión (B3, 16/12)**: se guarda con la cámara y el proyecto para los
+que se armó (un clic ya no la rehace) y descarta con la caja de cada tramo lo que no alcanza la vista
+antes de calcular su eje dibujado. Misma orden y máquina; fase nueva del banco con 20 vértices por
+tramo; tres corridas (`docs/changes/archive/2026-12-16-vista-de-cerca/evidencia/r2-rejilla-seleccion.md`):
+
+| Cámara | Antes, ms | Después, ms |
+|---|---|---|
+| 20k encuadrada | 12,98–13,37 | 13,46–13,56 |
+| 20k de cerca (60 m) | 6,13–6,36 | 0,74–0,83 |
+| 20k encuadrada, 20 vértices (402 081 candidatos) | 35,76–35,94 | 39,15–39,40 |
+| 20k de cerca, 20 vértices | 8,23–8,63 | 2,57–2,75 |
+
+En la app (release, cadena demo en `--scene iso`, 30 clics en 0,87 s): p95 por cuadro de 8,9–10,3 ms
+a 6,0–6,2 ms. El armado encuadrado con 20 vértices (unos 39 ms) se paga una vez por cámara.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

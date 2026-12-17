@@ -31,13 +31,19 @@ pub(super) fn apply(
             // recorded (audit SEG-02).
             crate::storage::confined("biblioteca", &biblioteca)?;
             let loaded = LoadedRecipe::load_with(Path::new(&receta), &|path| fuentes.leer(path))?;
-            let baked = point_at_baked_pieces(p, &loaded);
+            let pointed = point_at_baked_pieces(p, &loaded);
+            let efecto = Efecto {
+                aplicados: Some(pointed.baked),
+                ..Efecto::default()
+            };
+            // Baking again from the cache changes nothing: no entry, no revision (CA-13 of
+            // vista de cerca, as CA-11 of F25-06), so the saved project stays byte for byte.
+            if !pointed.changed && p.biblioteca.as_deref() == Some(biblioteca.as_str()) {
+                return Ok(efecto);
+            }
             p.biblioteca = Some(biblioteca.clone());
             p.commit(Comando::AsignarPiezasHorneadas { receta, biblioteca });
-            Ok(Efecto {
-                aplicados: Some(baked),
-                ..Efecto::default()
-            })
+            Ok(efecto)
         }
         other => Err(redes_err!(
             Internal,
@@ -49,8 +55,8 @@ pub(super) fn apply(
 
 /// Points every object the recipe draws at the piece its parameters bake to (D16). An object
 /// that lacks data keeps its model, unless that model is a stale piece of this recipe: it would
-/// show a shape the data no longer supports. Returns how many objects have a baked piece.
-fn point_at_baked_pieces(p: &mut Project, loaded: &LoadedRecipe) -> usize {
+/// show a shape the data no longer supports.
+fn point_at_baked_pieces(p: &mut Project, loaded: &LoadedRecipe) -> Pointed {
     let piece_for = |params, current: &Option<String>| baked_piece(loaded, params, current);
     let nodes: Vec<(usize, bool, Option<String>)> = p
         .nodes
@@ -73,13 +79,23 @@ fn point_at_baked_pieces(p: &mut Project, loaded: &LoadedRecipe) -> usize {
         })
         .collect();
     let baked = nodes.iter().chain(&links).filter(|(_, ok, _)| *ok).count();
+    let changed = nodes.iter().any(|(i, _, m)| p.nodes[*i].modelo != *m)
+        || links.iter().any(|(i, _, m)| p.links[*i].modelo != *m);
     for (i, _, modelo) in nodes {
         p.nodes[i].modelo = modelo;
     }
     for (i, _, modelo) in links {
         p.links[i].modelo = modelo;
     }
-    baked
+    Pointed { baked, changed }
+}
+
+/// What pointing at the baked pieces did.
+struct Pointed {
+    /// How many objects have a baked piece.
+    baked: usize,
+    /// Whether any object now draws another piece.
+    changed: bool,
 }
 
 /// The piece an object draws after baking: the one its parameters bake to, else its model,
@@ -203,5 +219,76 @@ mod tests {
         assert!(s.rehacer());
         assert_eq!(s.proyecto().biblioteca.as_deref(), Some(LIBRARY));
         assert_eq!(s.proyecto().journal.last().unwrap().command, bake());
+    }
+
+    /// The demo project baked once with the manhole recipe, and the code of a manhole that lacks
+    /// data to bake.
+    fn baked_demo() -> (Project, String) {
+        let loaded = LoadedRecipe::load(&contract()).unwrap();
+        let mut p = crate::demo::project().unwrap();
+        aplicar_con(&mut p, bake(), &FuentesDisco).unwrap();
+        let lacking = p
+            .nodes
+            .iter()
+            .find(|n| loaded.recipe.applies_to(n) && loaded.recipe.params_for_node(&p, n).is_err())
+            .map(|n| n.code.clone())
+            .expect("a manhole of the demo lacks data to bake");
+        (p, lacking)
+    }
+
+    /// CA-13 (precondition): baking again from the cache, with no object changing its piece and
+    /// the same library, journals nothing and leaves the saved project as it was.
+    #[test]
+    fn ca13_baking_again_without_changes_does_not_commit() {
+        let (mut p, _) = baked_demo();
+        let before = serde_json::to_string(&p).unwrap();
+        let (revision, entries) = (p.revision, p.journal.len());
+        let efecto = aplicar_con(&mut p, bake(), &FuentesDisco).unwrap();
+        assert_eq!(
+            p.revision, revision,
+            "no revision for a bake that changes nothing"
+        );
+        assert_eq!(p.journal.len(), entries, "no journal entry either");
+        assert_eq!(serde_json::to_string(&p).unwrap(), before);
+        assert!(
+            efecto.aplicados.is_some(),
+            "the effect still counts the baked objects"
+        );
+    }
+
+    /// CA-13 (precondition): a bake that gives one object another piece still commits once.
+    #[test]
+    fn ca13_a_bake_that_changes_a_piece_commits() {
+        let (mut p, lacking) = baked_demo();
+        {
+            let n = p.node_by_code_mut(&lacking).unwrap();
+            n.attrs.insert("diametro_interior".into(), Value::Num(1.2));
+            n.attrs.insert("espesor_pared".into(), Value::Num(0.15));
+            n.attrs
+                .insert("material".into(), Value::Text("hormigon".into()));
+            n.sin_dato.clear();
+        }
+        let loaded = LoadedRecipe::load(&contract()).unwrap();
+        let n = p.node_by_code(&lacking).unwrap();
+        assert!(loaded.recipe.params_for_node(&p, n).is_ok(), "now it bakes");
+        let (revision, entries) = (p.revision, p.journal.len());
+        aplicar_con(&mut p, bake(), &FuentesDisco).unwrap();
+        assert_eq!(p.revision, revision + 1);
+        assert_eq!(p.journal.len(), entries + 1);
+        assert!(p.node_by_code(&lacking).unwrap().modelo.is_some());
+    }
+
+    /// CA-13 (precondition): the same pieces under another library is a change, and commits.
+    #[test]
+    fn ca13_a_bake_into_another_library_commits() {
+        let (mut p, _) = baked_demo();
+        let revision = p.revision;
+        let other = Comando::AsignarPiezasHorneadas {
+            receta: contract().to_string_lossy().into_owned(),
+            biblioteca: "otra/biblioteca.json".into(),
+        };
+        aplicar_con(&mut p, other, &FuentesDisco).unwrap();
+        assert_eq!(p.revision, revision + 1);
+        assert_eq!(p.biblioteca.as_deref(), Some("otra/biblioteca.json"));
     }
 }

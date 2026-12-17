@@ -1,0 +1,4 @@
+$ python tools/fabrica/documentos.py tests docs/changes/2026-12-16-vista-de-cerca/spec.md --base main
+documentos en orden
+exit=0
+

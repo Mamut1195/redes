@@ -106,6 +106,9 @@ impl State {
         std::mem::swap(&mut window.viewport, &mut self.viewport);
         std::mem::swap(&mut window.canvas_rect, &mut self.canvas_rect);
         std::mem::swap(&mut window.fitted, &mut self.fitted);
+        // And the halo, with the file it is kept in: the preference is read once, at launch.
+        std::mem::swap(&mut window.halo, &mut self.halo);
+        std::mem::swap(&mut window.preferences, &mut self.preferences);
         window.rebuild();
         window.mark_edited();
         window.remove_rescue_once_saved = true;
@@ -609,6 +612,21 @@ mod tests {
             s.aviso
         );
         assert!(rescue_of(&path).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Vista de cerca (B1, one owner of the preference): Recuperar keeps the halo as the reviewer
+    /// had it and the file it is kept in; the preference is read once, at launch.
+    #[test]
+    fn recover_keeps_the_halo_and_its_file() {
+        let (path, dir, _) = closed_with_a_remark("rescate_halo");
+        let mut s = reopened(&path);
+        let kept_in = dir.join("preferencias.json");
+        s.halo = false;
+        s.preferences = Some(kept_in.clone());
+        s.recover_rescue();
+        assert!(!s.halo, "the halo stays off");
+        assert_eq!(s.preferences, Some(kept_in));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -1,0 +1,28 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_pipe",
+  "componentes": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "tubo de longitud comercial",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "PVC",
+      "dn_mm": 160,
+      "clase": null,
+      "fuente": "diseño + catálogo Plastigama Wavin (Orbia), Ecuador · Presión Espigo Campana (E/C): tubería de PVC a presión con junta por cementado solvente; Plastigama Wavin, Ficha técnica «Presión Espigo Campana (E/C)», 2 págs. (Rev.: 2021-11-07); Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)",
+      "motivo": null
+    },
+    {
+      "componente": "campana",
+      "descripcion": "campana del tubo (de fábrica, va con el tubo)",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "PVC",
+      "dn_mm": 160,
+      "clase": null,
+      "fuente": "catálogo Plastigama Wavin (Orbia), Ecuador · Presión Espigo Campana (E/C): tubería de PVC a presión con junta por cementado solvente; Plastigama Wavin, Ficha técnica «Presión Espigo Campana (E/C)», 2 págs. (Rev.: 2021-11-07); Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)",
+      "motivo": null
+    }
+  ]
+}

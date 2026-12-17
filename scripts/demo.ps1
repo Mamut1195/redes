@@ -10,7 +10,9 @@
 #   demos/<feature>.app.json   app: {"descripcion", "proyecto", "escena", "guion", "opciones",
 #                              "duracion_s", "tamano"}. "proyecto" es el nombre de una demo de
 #                              `redes proyecto <x>` (demo, ciudad, cadena, catalogo, plantilla,
-#                              catalogo-total) o una ruta a un .redes relativa a la raíz del repo;
+#                              catalogo-total) o una ruta a un .redes relativa a la raíz del repo
+#                              (con "preparar", órdenes de `redes` sobre una copia; ver
+#                              Copy-ProyectoPreparado);
 #                              "guion" es un --script de Rune (demos/<feature>.guion.json).
 #
 # Grabadores de la app:
@@ -188,6 +190,43 @@ function Get-ProyectoDeLaDemo($manifiesto, [string]$trabajo) {
     }
     $ruta = Join-Path $Raiz $proyecto
     if (-not (Test-Path $ruta)) { Stop-Demo "el proyecto $ruta no existe" 2 }
+    if ($manifiesto.preparar) { return Copy-ProyectoPreparado $manifiesto $ruta $trabajo }
+    return $ruta
+}
+
+# "preparar": órdenes de `redes` (una lista de argumentos cada una) que se aplican y se guardan sobre
+# una copia del proyecto del repo en la carpeta de trabajo: el .redes con sus archivos (<nombre>.*),
+# sus piezas (biblioteca/), sus catálogos (catalogos/) y su manifiesto (biblioteca.json). La capa
+# oficial es la del repo y las de empresa y usuario no existen, como en las pruebas: el repo no cambia.
+function Copy-ProyectoPreparado($manifiesto, [string]$original, [string]$trabajo) {
+    $carpeta = Split-Path -Parent $original
+    $nombre = [IO.Path]::GetFileNameWithoutExtension($original)
+    Get-ChildItem -LiteralPath $carpeta -File | Where-Object { $_.Name.StartsWith("$nombre.") -or $_.Name -eq "biblioteca.json" } |
+        Copy-Item -Destination $trabajo
+    foreach ($subcarpeta in "biblioteca", "catalogos") {
+        $origen = Join-Path $carpeta $subcarpeta
+        if (Test-Path $origen) { Copy-Item -LiteralPath $origen -Destination $trabajo -Recurse }
+    }
+    $ruta = Join-Path $trabajo ([IO.Path]::GetFileName($original))
+    $capas = @{
+        REDES_BIBLIOTECA_OFICIAL = (Join-Path $Raiz "biblioteca-oficial")
+        REDES_BIBLIOTECA         = (Join-Path $trabajo "empresa-ausente")
+        REDES_BIBLIOTECA_USUARIO = (Join-Path $trabajo "usuario-ausente")
+    }
+    $antes = @{}
+    foreach ($variable in $capas.Keys) {
+        $antes[$variable] = [Environment]::GetEnvironmentVariable($variable)
+        [Environment]::SetEnvironmentVariable($variable, $capas[$variable])
+    }
+    try {
+        foreach ($orden in $manifiesto.preparar) {
+            $argumentos = @("-p", $ruta) + @($orden | ForEach-Object { [string]$_ }) + @("--quiet")
+            & (Get-Binario "redes") @argumentos | Out-Host
+            if ($LASTEXITCODE -ne 0) { Stop-Demo "redes $($orden -join ' ') salió con $LASTEXITCODE" 1 }
+        }
+    } finally {
+        foreach ($variable in $capas.Keys) { [Environment]::SetEnvironmentVariable($variable, $antes[$variable]) }
+    }
     return $ruta
 }
 

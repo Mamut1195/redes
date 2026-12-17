@@ -8,7 +8,7 @@
     "x": 756900.0,
     "y": 9786450.0
   },
-  "revision": 0,
+  "revision": 31,
   "estado": "en_revision",
   "fuentes": [
     {
@@ -49,6 +49,7 @@
     }
   },
   "entorno": null,
+  "biblioteca": "biblioteca.json",
   "catalogos": [
     {
       "red": "agua",
@@ -670,6 +671,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "agua.bocatoma.barraje_fijo-3125de369abb",
       "estado": "pendiente",
       "deleted": false
     },
@@ -699,6 +701,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "comun.reja-062a20b7c6d4",
       "estado": "pendiente",
       "deleted": false
     },
@@ -730,6 +733,7 @@
         "tirante": 1.0
       },
       "datos": {},
+      "modelo": "comun.desarenador.longitudinal-a4b027542b90",
       "estado": "pendiente",
       "deleted": false
     },
@@ -762,6 +766,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "agua.camara.carga-bce269b65abb",
       "estado": "pendiente",
       "deleted": false
     },
@@ -785,6 +790,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula.aire-ad1857b92ec7",
       "estado": "pendiente",
       "deleted": false
     },
@@ -808,6 +814,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula.purga-d3e9eb265285",
       "estado": "pendiente",
       "deleted": false
     },
@@ -839,6 +846,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "agua.camara.quiebre-5aecfca958e2",
       "estado": "pendiente",
       "deleted": false
     },
@@ -873,6 +881,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "comun.aforador.parshall-546bf9febbee",
       "estado": "pendiente",
       "deleted": false
     },
@@ -902,6 +911,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "agua.mezcla.resalto_hidraulico-15bcdc3e3474",
       "estado": "pendiente",
       "deleted": false
     },
@@ -932,6 +942,7 @@
         "separacion_pantallas": 0.8
       },
       "datos": {},
+      "modelo": "agua.floculador.pantallas_horizontales-36ef73506103",
       "estado": "pendiente",
       "deleted": false
     },
@@ -962,6 +973,7 @@
         "tirante": 2.4
       },
       "datos": {},
+      "modelo": "agua.sedimentador.convencional-0cb820ca08cb",
       "estado": "pendiente",
       "deleted": false
     },
@@ -993,6 +1005,7 @@
         "tipo_lecho": "arena"
       },
       "datos": {},
+      "modelo": "agua.filtro.rapido_gravedad-8ae6a02b622d",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1024,6 +1037,7 @@
         "numero_bombas": 2.0
       },
       "datos": {},
+      "modelo": "agua.desinfeccion.hipoclorito_sodio-be9022c409a0",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1053,6 +1067,7 @@
         "volumen_util": 50.0
       },
       "datos": {},
+      "modelo": "agua.tanque.contacto-7eaa48364d25",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1081,6 +1096,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "comun.caseta-4f84647d978c",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1109,6 +1125,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "comun.caseta-7578e29d2fe3",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1141,6 +1158,7 @@
         "pendiente_fondo": 0.01
       },
       "datos": {},
+      "modelo": "comun.lecho_secado.arena_grava-1b645a6fe6dd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1168,6 +1186,7 @@
         "volumen_util": 400.0
       },
       "datos": {},
+      "modelo": "agua.tanque.apoyado_cilindrico-2e67a161229e",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1192,6 +1211,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1215,6 +1235,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1239,6 +1260,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1262,6 +1284,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1286,6 +1309,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1309,6 +1333,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1333,6 +1358,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1356,6 +1382,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1380,6 +1407,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1403,6 +1431,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1427,6 +1456,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1450,6 +1480,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1474,6 +1505,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1497,6 +1529,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1521,6 +1554,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1544,6 +1578,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1568,6 +1603,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1591,6 +1627,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1615,6 +1652,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1638,6 +1676,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1662,6 +1701,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1685,6 +1725,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-bd539c6e8d20",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1709,6 +1750,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-eb065b5c3efd",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1733,6 +1775,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-0c501b3ef657",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1759,6 +1802,7 @@
         "tipo_accesorio": "codo"
       },
       "datos": {},
+      "modelo": "comun.accesorio.codo-d2879e97b941",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1785,6 +1829,7 @@
         "tipo_accesorio": "tee"
       },
       "datos": {},
+      "modelo": "comun.accesorio.tee-966944efd795",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1811,6 +1856,7 @@
         "tipo_accesorio": "codo"
       },
       "datos": {},
+      "modelo": "comun.accesorio.codo-4360357ff6d0",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1835,6 +1881,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-644785e14c3a",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1859,6 +1906,7 @@
         "material": "hierro_ductil"
       },
       "datos": {},
+      "modelo": "agua.valvula-644785e14c3a",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1883,6 +1931,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-f6b3d8705401",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1907,6 +1956,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-52cdd1f8bfd7",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1931,6 +1981,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-c60130d3de7c",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1955,6 +2006,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-fd395213fc9a",
       "estado": "pendiente",
       "deleted": false
     },
@@ -1979,6 +2031,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-f84778c0c979",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2003,6 +2056,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-e7116fdf380a",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2032,6 +2086,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "comun.reja-0aa85a4f2c12",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2064,6 +2119,7 @@
         "tirante": 1.2
       },
       "datos": {},
+      "modelo": "comun.desarenador.dos_naves-5fc865910786",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2095,6 +2151,7 @@
         "tirante": 4.0
       },
       "datos": {},
+      "modelo": "saneamiento.reactor.uasb-b7bdd3d344e2",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2125,6 +2182,7 @@
         "tirante": 2.6
       },
       "datos": {},
+      "modelo": "saneamiento.sedimentador.secundario-e10e64db3aa2",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2154,6 +2212,7 @@
         "talud": 2.5
       },
       "datos": {},
+      "modelo": "saneamiento.laguna-22158340490d",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2185,6 +2244,7 @@
         "tipo_descarga": "emisario"
       },
       "datos": {},
+      "modelo": "saneamiento.descarga-7a7048ff2d45",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2217,6 +2277,7 @@
         "tirante": 1.6
       },
       "datos": {},
+      "modelo": "saneamiento.sedimentador.septico-f85f9e5b009f",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2241,6 +2302,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-dabeb36279fc",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2265,6 +2327,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-38f20779f530",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2298,6 +2361,7 @@
         "tirante": 1.6
       },
       "datos": {},
+      "modelo": "saneamiento.sedimentador.septico_con_filtro-9148c0a09d4f",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2322,6 +2386,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-b8b76171750d",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2346,6 +2411,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-09096664b4cb",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2378,6 +2444,7 @@
         "volumen_digestion": 60.0
       },
       "datos": {},
+      "modelo": "saneamiento.sedimentador.imhoff-7c9d16b46e7a",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2402,6 +2469,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-5f5e18a6a7ac",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2426,6 +2494,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-184cc115057b",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2457,6 +2526,7 @@
         "tipo_medio": "piedra"
       },
       "datos": {},
+      "modelo": "saneamiento.filtro_percolador-b388a7e40082",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2481,6 +2551,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-e4a700846aca",
       "estado": "pendiente",
       "deleted": false
     },
@@ -2505,6 +2576,7 @@
         "material": "hormigon"
       },
       "datos": {},
+      "modelo": "saneamiento.pozo.inspeccion-1308088c08ae",
       "estado": "pendiente",
       "deleted": false
     }
@@ -2552,6 +2624,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-7db52365404c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -2599,6 +2672,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-7db52365404c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -2696,6 +2770,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -2798,6 +2873,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -2880,6 +2956,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3017,6 +3094,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3064,6 +3142,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3111,6 +3190,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3158,6 +3238,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3205,6 +3286,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3252,6 +3334,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3299,6 +3382,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3401,6 +3485,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-fa9eca930783",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3688,6 +3773,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3765,6 +3851,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3842,6 +3929,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3919,6 +4007,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3996,6 +4085,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4073,6 +4163,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4150,6 +4241,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4227,6 +4319,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4304,6 +4397,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4381,6 +4475,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4458,6 +4553,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4535,6 +4631,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-cf044ddae37c",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4623,6 +4720,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-832d401cf798",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4736,6 +4834,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-832d401cf798",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4834,6 +4933,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-832d401cf798",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4907,6 +5007,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-832d401cf798",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4975,6 +5076,7 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false,
+      "modelo": "saneamiento.tuberia-832d401cf798",
       "referencia_z": {
         "valor": "eje",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5024,6 +5126,7 @@
       "deleted": false,
       "cota_solera_inicio": 3030.83,
       "cota_solera_fin": 3028.39,
+      "modelo": "saneamiento.tuberia-ac8e2106f0af",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5073,6 +5176,7 @@
       "deleted": false,
       "cota_solera_inicio": 3028.39,
       "cota_solera_fin": 3027.01,
+      "modelo": "saneamiento.tuberia-ac8e2106f0af",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5122,6 +5226,7 @@
       "deleted": false,
       "cota_solera_inicio": 3027.01,
       "cota_solera_fin": 3025.17,
+      "modelo": "saneamiento.tuberia-ac8e2106f0af",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5171,6 +5276,7 @@
       "deleted": false,
       "cota_solera_inicio": 3025.17,
       "cota_solera_fin": 3021.96,
+      "modelo": "saneamiento.tuberia-ac8e2106f0af",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5220,6 +5326,7 @@
       "deleted": false,
       "cota_solera_inicio": 3021.96,
       "cota_solera_fin": 3019.54,
+      "modelo": "saneamiento.tuberia-ac8e2106f0af",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5269,6 +5376,7 @@
       "deleted": false,
       "cota_solera_inicio": 3019.54,
       "cota_solera_fin": 3017.04,
+      "modelo": "saneamiento.tuberia-c8cd9944681e",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5318,6 +5426,7 @@
       "deleted": false,
       "cota_solera_inicio": 3017.04,
       "cota_solera_fin": 3016.66,
+      "modelo": "saneamiento.tuberia-c8cd9944681e",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5367,6 +5476,7 @@
       "deleted": false,
       "cota_solera_inicio": 3016.46,
       "cota_solera_fin": 3016.14,
+      "modelo": "saneamiento.tuberia-c8cd9944681e",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5416,6 +5526,7 @@
       "deleted": false,
       "cota_solera_inicio": 3015.94,
       "cota_solera_fin": 3015.7,
+      "modelo": "saneamiento.tuberia-c8cd9944681e",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5465,6 +5576,7 @@
       "deleted": false,
       "cota_solera_inicio": 3015.5,
       "cota_solera_fin": 3013.64,
+      "modelo": "saneamiento.tuberia-1872edc8f7b8",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5514,6 +5626,7 @@
       "deleted": false,
       "cota_solera_inicio": 3012.84,
       "cota_solera_fin": 2990.27,
+      "modelo": "saneamiento.tuberia-1872edc8f7b8",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5563,6 +5676,7 @@
       "deleted": false,
       "cota_solera_inicio": 3084.88,
       "cota_solera_fin": 3081.23,
+      "modelo": "saneamiento.tuberia-efe01dfaf8fa",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5612,6 +5726,7 @@
       "deleted": false,
       "cota_solera_inicio": 3081.18,
       "cota_solera_fin": 3075.48,
+      "modelo": "saneamiento.tuberia-efe01dfaf8fa",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5661,6 +5776,7 @@
       "deleted": false,
       "cota_solera_inicio": 3096.37,
       "cota_solera_fin": 3093.44,
+      "modelo": "saneamiento.tuberia-efe01dfaf8fa",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5710,6 +5826,7 @@
       "deleted": false,
       "cota_solera_inicio": 3093.34,
       "cota_solera_fin": 3088.72,
+      "modelo": "saneamiento.tuberia-efe01dfaf8fa",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5759,6 +5876,7 @@
       "deleted": false,
       "cota_solera_inicio": 3104.76,
       "cota_solera_fin": 3102.09,
+      "modelo": "saneamiento.tuberia-1a1bad714b41",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5808,6 +5926,7 @@
       "deleted": false,
       "cota_solera_inicio": 3102.04,
       "cota_solera_fin": 3096.11,
+      "modelo": "saneamiento.tuberia-1a1bad714b41",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5857,6 +5976,7 @@
       "deleted": false,
       "cota_solera_inicio": 3100.33,
       "cota_solera_fin": 3094.42,
+      "modelo": "saneamiento.tuberia-1a1bad714b41",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5906,6 +6026,7 @@
       "deleted": false,
       "cota_solera_inicio": 3092.37,
       "cota_solera_fin": 3086.23,
+      "modelo": "saneamiento.tuberia-1a1bad714b41",
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -5913,5 +6034,285 @@
     }
   ],
   "next_slot": 121,
-  "journal": []
+  "journal": [
+    {
+      "revision": 1,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\pozos\\pozo-inspeccion\\1.0\\fuente/build_manhole.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:43Z"
+    },
+    {
+      "revision": 2,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\valvulas\\ventosa\\1.0\\fuente/build_air_valve.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:44Z"
+    },
+    {
+      "revision": 3,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\desinfeccion\\hipoclorito-sodio\\1.0\\fuente/build_disinfection.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:44Z"
+    },
+    {
+      "revision": 4,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\accesorios\\codo\\1.0\\fuente/build_elbow.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:45Z"
+    },
+    {
+      "revision": 5,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\camaras\\camara-rompe-presion\\1.0\\fuente/build_intake_break_chamber.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:45Z"
+    },
+    {
+      "revision": 6,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\captacion\\desarenador-longitudinal\\1.0\\fuente/build_intake_desander.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:46Z"
+    },
+    {
+      "revision": 7,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\camaras\\camara-carga\\1.0\\fuente/build_intake_load_chamber.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:46Z"
+    },
+    {
+      "revision": 8,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\captacion\\barraje-fijo\\1.0\\fuente/build_intake_weir.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:46Z"
+    },
+    {
+      "revision": 9,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\descargas\\descarga\\1.0\\fuente/build_outfall.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:46Z"
+    },
+    {
+      "revision": 10,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\aforadores\\parshall\\1.0\\fuente/build_parshall_flume.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:47Z"
+    },
+    {
+      "revision": 11,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\sedimentador-secundario-obra-civil\\1.0\\fuente/build_plant_clarifier.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:47Z"
+    },
+    {
+      "revision": 12,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\tanque-contacto-obra-civil\\1.0\\fuente/build_plant_contact_tank.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:47Z"
+    },
+    {
+      "revision": 13,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\lecho-secado-obra-civil\\1.0\\fuente/build_plant_drying_bed.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:47Z"
+    },
+    {
+      "revision": 14,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\filtro-rapido-obra-civil\\1.0\\fuente/build_plant_filter.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:48Z"
+    },
+    {
+      "revision": 15,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\floculador-obra-civil\\1.0\\fuente/build_plant_flocculator.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:48Z"
+    },
+    {
+      "revision": 16,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\desarenador-dos-naves-obra-civil\\1.0\\fuente/build_plant_grit_chamber.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:48Z"
+    },
+    {
+      "revision": 17,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\tanque-imhoff-obra-civil\\1.0\\fuente/build_plant_imhoff_tank.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:48Z"
+    },
+    {
+      "revision": 18,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\mezcla-rapida-obra-civil\\1.0\\fuente/build_plant_mixer.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:49Z"
+    },
+    {
+      "revision": 19,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\reja-obra-civil\\1.0\\fuente/build_plant_screen.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:49Z"
+    },
+    {
+      "revision": 20,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\sedimentador-obra-civil\\1.0\\fuente/build_plant_sedimentator.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:49Z"
+    },
+    {
+      "revision": 21,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\tanque-septico-con-filtro-obra-civil\\1.0\\fuente/build_plant_septic_filter.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:50Z"
+    },
+    {
+      "revision": 22,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\tanque-septico-obra-civil\\1.0\\fuente/build_plant_septic_tank.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:50Z"
+    },
+    {
+      "revision": 23,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\filtro-percolador-obra-civil\\1.0\\fuente/build_plant_trickling_filter.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:50Z"
+    },
+    {
+      "revision": 24,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\plantas\\uasb-obra-civil\\1.0\\fuente/build_plant_uasb.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:51Z"
+    },
+    {
+      "revision": 25,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\lagunas\\laguna\\1.0\\fuente/build_pond.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:51Z"
+    },
+    {
+      "revision": 26,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\valvulas\\purga\\1.0\\fuente/build_purge_valve.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:51Z"
+    },
+    {
+      "revision": 27,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\casetas\\caseta\\1.0\\fuente/build_shed.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:52Z"
+    },
+    {
+      "revision": 28,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\tanques\\tanque\\1.0\\fuente/build_tank.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:53Z"
+    },
+    {
+      "revision": 29,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\accesorios\\tee\\1.0\\fuente/build_tee.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:53Z"
+    },
+    {
+      "revision": 30,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\valvulas\\valvula-bridada\\1.0\\fuente/build_valve.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:54Z"
+    },
+    {
+      "revision": 31,
+      "comando": {
+        "op": "asignar_piezas_horneadas",
+        "receta": "biblioteca-oficial\\tuberias\\tubo\\1.0\\fuente/build_pipe.receta.json",
+        "biblioteca": "biblioteca.json"
+      },
+      "cuando": "2026-12-16T16:32:54Z"
+    }
+  ]
 }

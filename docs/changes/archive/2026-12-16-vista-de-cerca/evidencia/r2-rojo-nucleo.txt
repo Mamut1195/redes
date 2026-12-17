@@ -1,0 +1,36 @@
+cargo test -p redes-core --lib -- preferences::tests::b1_ preferences::tests::obs1_ validar::element::tests::obs4_   (antes del arreglo)
+
+     Running unittests src\lib.rs (target\debug\deps\redes_core-4662696ff897c1a0.exe)
+
+running 3 tests
+test preferences::tests::b1_nothing_is_written_over_a_file_not_read_as_preferences ... FAILED
+test preferences::tests::obs1_the_cause_is_in_spanish_and_copies_nothing_of_the_file ... FAILED
+test validar::element::tests::obs4_a_negative_zero_threshold_is_refused ... FAILED
+
+failures:
+
+---- preferences::tests::b1_nothing_is_written_over_a_file_not_read_as_preferences stdout ----
+
+thread 'preferences::tests::b1_nothing_is_written_over_a_file_not_read_as_preferences' (2076) panicked at crates\redes-core\src\preferences\tests.rs:135:14:
+a foreign file is not written: ()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- preferences::tests::obs1_the_cause_is_in_spanish_and_copies_nothing_of_the_file stdout ----
+
+thread 'preferences::tests::obs1_the_cause_is_in_spanish_and_copies_nothing_of_the_file' (36724) panicked at crates\redes-core\src\preferences\tests.rs:160:5:
+Redes/preferencias.json: no es JSON: expected value at line 1 column 1
+
+---- validar::element::tests::obs4_a_negative_zero_threshold_is_refused stdout ----
+
+thread 'validar::element::tests::obs4_a_negative_zero_threshold_is_refused' (34488) panicked at crates\redes-core\src\validar\element\tests.rs:152:43:
+called `Result::unwrap_err()` on an `Ok` value: ()
+
+
+failures:
+    preferences::tests::b1_nothing_is_written_over_a_file_not_read_as_preferences
+    preferences::tests::obs1_the_cause_is_in_spanish_and_copies_nothing_of_the_file
+    validar::element::tests::obs4_a_negative_zero_threshold_is_refused
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 937 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p redes-core --lib`

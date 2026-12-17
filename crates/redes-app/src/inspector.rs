@@ -1,10 +1,10 @@
 //! The inspector (F18-17): a card floating over the right of the view, as the approved redesign
 //! draws it. The selected node or link: its kind and network, its code, its review state with
-//! «Aprobar» and «Observar» on the journal, the validation finding about it, its geometry with
-//! the unit apart right under those keys, and everything the panel showed before (observations,
-//! sheets, breakdown, catalogue, imported data, attributes), then where its numbers come from and
-//! its history. With
-//! nothing selected, the project. It shows and reviews; it never edits the design (D12).
+//! «Aprobar» and «Observar» on the journal, «Acercar» to its review view, the validation finding
+//! about it, its geometry with the unit apart right under those keys, and everything the panel
+//! showed before (observations, sheets, breakdown, catalogue, imported data, attributes), then
+//! where its numbers come from and its history. With nothing selected, the project. It shows and
+//! reviews; it never edits the design (D12).
 
 use super::*;
 use redes_core::api::Comando;
@@ -21,6 +21,8 @@ const CARD_RADIUS: f32 = 16.0;
 const HISTORY_ROWS: usize = 6;
 /// The geometry's heading: right under «Aprobar» and «Observar» (F18-17b).
 pub(crate) const GEOMETRY_KEY: &str = "inspector-geometria";
+/// «Acercar», the key a `--script` presses (contract of `--script` and `--tree`).
+pub(crate) const ZOOM_KEY: &str = "btn-acercar";
 /// The card's scrolled body.
 pub(crate) const CARD_SCROLL_KEY: &str = "inspector-cuerpo";
 /// The height of a row of the geometry.
@@ -272,12 +274,23 @@ fn review_buttons(code: &str, estado: EstadoObjeto) -> El {
                 ),
         )
         .child(
-            row().w_full().child(el().grow(1.0)).child(
-                chip("Reabrir", false)
-                    .key("btn-reabrir")
-                    .on_press(move |s: &mut State| s.reopen(&code_r)),
-            ),
+            row()
+                .w_full()
+                .child(zoom_key())
+                .child(el().grow(1.0))
+                .child(
+                    chip("Reabrir", false)
+                        .key("btn-reabrir")
+                        .on_press(move |s: &mut State| s.reopen(&code_r)),
+                ),
         )
+}
+
+/// «Acercar» (VR-02): the review view of the selection, the one Foco and the search give.
+fn zoom_key() -> El {
+    chip("Acercar", false)
+        .key(ZOOM_KEY)
+        .on_press(|s: &mut State| s.enfocar())
 }
 
 /// A section heading: small capitals and a rule to the edge.

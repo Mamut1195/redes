@@ -61,6 +61,7 @@ No leas `docs/changes/archive/` ni `docs/consejo/` (contexto histórico) salvo q
 - `scripts/mutar.ps1` lleva BOM UTF-8: consérvalo al editarlo.
 - Recetas de Blender: `blender -b --factory-startup --python-exit-code 1 --python …` (sin el flag un error sale con 0);
   sin `bmesh` que fusione o reordene. Si tocas `build_manhole.py`, su receta o `redes_bake.py`, rehornea el piloto.
+  Si tocas cualquier receta, rehornea la cadena demo versionada (`scripts/hornear-cadena.ps1`): si no, `check` falla (CA-13).
 - Codegraph antes de grep (`codegraph_explore`); `codegraph impact <símbolo> .` antes de cambiar una función pública del núcleo.
 - Commits en español, una línea, con el código de fase (`… (F25-06)`); los de cierre de sesión empiezan con `Traspaso:`.
 

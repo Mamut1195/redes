@@ -1,0 +1,21 @@
+Escenario 6 - --preferencias sin valor o seguido de otra opcion. cwd = <tmp>\c6, sin REDES_PREFERENCIAS.
+Guion h.json = [{"t":1.0,"type":"click","key":"pestana-vista"},{"t":1.3,"type":"mark","name":"antes"},{"t":1.5,"type":"click","key":"cinta-halo"},{"t":2.5,"type":"mark","name":"end"}]
+Cada caso: redes-app --script h.json --tree a.json --at mark:antes --scene iso ..\cadena-completa.redes <opciones>
+           redes-app --script h.json --tree b.json --scene iso ..\cadena-completa.redes <opciones>
+
+--- <opciones> = --preferencias   exit=0/0
+Halo antes de pulsar: checked; despues de pulsar: unchecked
+avisos: (ninguno)
+archivos creados en cwd: (ninguno)
+--- <opciones> = --preferencias --sin-halo   exit=0/0
+Halo antes de pulsar: unchecked; despues de pulsar: checked
+avisos: (ninguno)
+archivos creados en cwd: --sin-halo (55 B): {   "schema": "redes.preferencias/1",   "halo": true }
+--- <opciones> = --sin-halo   exit=0/0
+Halo antes de pulsar: unchecked; despues de pulsar: checked
+avisos: (ninguno)
+archivos creados en cwd: (ninguno)
+
+`--preferencias` sin valor se acepta en silencio (sin aviso ni salida distinta de 0).
+`--preferencias --sin-halo` toma "--sin-halo" como ruta: crea en la carpeta actual un archivo llamado "--sin-halo"
+(y tambien aplica --sin-halo). Origen: preferences.rs file_at_launch, `extra.get(at + 1)` sin mirar si es otra opcion.

@@ -1072,9 +1072,14 @@ struct Contexto<'a> {
 impl Contexto<'_> {
     /// UTM → local con la exageración vertical (el origen se resta en `f64`, docs/15).
     fn local(&self, q: P3) -> [f64; 3] {
-        let o = self.p.origin;
-        [q.x - o.x, q.y - o.y, (q.z - self.zr) * self.k + self.zr]
+        exaggerated_local(self.p.origin, self.zr, self.k, q)
     }
+}
+
+/// UTM → local, raised by the vertical exaggeration `k` around the height `zr` as the painter
+/// draws it (the origin is subtracted in `f64`, docs/15). The selection measures with it too.
+pub(crate) fn exaggerated_local(origin: crate::geom::P2, zr: f64, k: f64, q: P3) -> [f64; 3] {
+    [q.x - origin.x, q.y - origin.y, (q.z - zr) * k + zr]
 }
 
 /// Reparte `items` en bloques consecutivos entre varios hilos si son muchos y devuelve el
@@ -1107,7 +1112,10 @@ fn en_bloques<'a, T: Sync, R: Send>(items: &'a [T], f: impl Fn(&'a [T]) -> R + S
 }
 
 /// Half the diagonal of a far node's diamond, in pixels.
-const FAR_NODE_PX: f32 = 3.6;
+pub(crate) const FAR_NODE_PX: f32 = 3.6;
+/// A node whose piece is less than this many points around its axis is drawn as that symbol, not
+/// as its piece.
+pub(crate) const SYMBOL_BELOW_PX: f32 = 3.0;
 const SELECTED_FAR_NODE_PX: f32 = 6.0;
 /// A node a review filter leaves in view is never smaller than this on screen: at 1.7 km the
 /// three observed objects were specks of a few pixels beside their names (F18-21d).
@@ -1359,7 +1367,7 @@ fn clasificar_nodos<'a>(nodes: &'a [crate::model::Node], cx: &Contexto) -> Vec<C
         let (top, r_px, top_px) = nodo_en_pantalla(n, &cx.pr, &|q| cx.local(q));
 
         // Muy lejos: símbolo de tamaño fijo (una ciudad no se llena de cilindros).
-        if r_px < 3.0
+        if r_px < SYMBOL_BELOW_PX
             && let Some((c, d)) = top_px
         {
             let filtered = cx.layers.filter.is_active();
@@ -1465,7 +1473,7 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
             continue;
         };
         let depth = ((da + db) * 0.5) as f32;
-        let r_px = pipe_px(d_ext, depth, cx);
+        let r_px = pipe_px(d_ext, depth, cx.pr.focal());
 
         if r_px < PIPE_LINE_PX || sin_dato {
             // A lo lejos, la tubería es una línea: mismo color, mucho menos coste.
@@ -1640,12 +1648,14 @@ fn seen_as_tube(axis: &[P3], d_ext: f64, cx: &Contexto) -> bool {
         let (a, b) = (cx.local(w[0]), cx.local(w[1]));
         let (da, db) = (cx.pr.depth(a), cx.pr.depth(b));
         cx.pr.segmento(a, b, da, db).is_some()
-            && pipe_px(d_ext, ((da + db) * 0.5) as f32, cx) >= PIPE_LINE_PX
+            && pipe_px(d_ext, ((da + db) * 0.5) as f32, cx.pr.focal()) >= PIPE_LINE_PX
     })
 }
 
-fn pipe_px(d_ext: f64, depth: f32, cx: &Contexto) -> f32 {
-    (d_ext * 0.5 * cx.pr.focal() / depth.max(1.0) as f64) as f32
+/// How many points a pipe of outer diameter `d_ext` is drawn around its axis at `depth`, never
+/// nearer than 1 m; `focal` is the projector's. The selection sizes a pipe's reach with it.
+pub(crate) fn pipe_px(d_ext: f64, depth: f32, focal: f64) -> f32 {
+    (d_ext * 0.5 * focal / depth.max(1.0) as f64) as f32
 }
 
 /// A link drawn with its baked segment (F17-04): whole segments with their bells up close, the
@@ -1669,7 +1679,7 @@ fn draw_baked_pipe(
             continue;
         };
         let depth = ((da + db) * 0.5) as f32;
-        let r_px = pipe_px(d_ext, depth, cx);
+        let r_px = pipe_px(d_ext, depth, cx.pr.focal());
         if r_px < PIPE_LINE_PX {
             let width = if sel {
                 4.5
@@ -1757,7 +1767,7 @@ pub fn etiquetas(
         let sel = selected.map(|s| s == n.code).unwrap_or(false);
         let (top, r_px, top_px) = nodo_en_pantalla(n, &pr, &to_local);
         // Same as the scene: far off a node is a symbol without a label, unless a filter left it.
-        if r_px < 3.0 && top_px.is_some() && !filtered {
+        if r_px < SYMBOL_BELOW_PX && top_px.is_some() && !filtered {
             continue;
         }
         let Some(e) = etiqueta_de(n, &pr, top, r_px, sel, filtered) else {
@@ -1967,20 +1977,31 @@ type EnPantalla = ([f32; 2], f64);
 
 /// Punto superior del nodo (local, con exageración), su radio en pantalla y su proyección con
 /// profundidad (`None` si queda detrás de la cámara).
-fn nodo_en_pantalla(
+pub(crate) fn nodo_en_pantalla(
     n: &crate::model::Node,
     pr: &Proyector,
     to_local: &impl Fn(P3) -> [f64; 3],
 ) -> ([f64; 3], f32, Option<EnPantalla>) {
-    let r = n.drawing_diameter_m() * 0.5;
     let top = to_local(P3::new(n.pos.x, n.pos.y, n.z_rim));
-    let edge = to_local(P3::new(n.pos.x + r, n.pos.y, n.z_rim));
     let top_px = pr.proyectar(top);
-    let r_px = match (top_px, pr.project(edge)) {
-        (Some((a, _)), Some(b)) => ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt(),
+    (top, node_radius_px(n, n.z_rim, pr, to_local), top_px)
+}
+
+/// How many points the piece of `n` measures from its axis on screen at the height `z` (0 behind
+/// the camera), as the painter sizes it.
+pub(crate) fn node_radius_px(
+    n: &crate::model::Node,
+    z: f64,
+    pr: &Proyector,
+    to_local: &impl Fn(P3) -> [f64; 3],
+) -> f32 {
+    let r = n.drawing_diameter_m() * 0.5;
+    let centre = to_local(P3::new(n.pos.x, n.pos.y, z));
+    let edge = to_local(P3::new(n.pos.x + r, n.pos.y, z));
+    match (pr.project(centre), pr.project(edge)) {
+        (Some(a), Some(b)) => ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt(),
         _ => 0.0,
-    };
-    (top, r_px, top_px)
+    }
 }
 
 /// The node's label: only when its piece already reads, it is selected or a review filter left it

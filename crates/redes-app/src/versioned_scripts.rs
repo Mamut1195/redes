@@ -20,6 +20,9 @@ enum Demo {
     /// La Esperanza saved in a scratch folder with a rescue beside it: PZ-001 observed and not
     /// saved when the window closed (D148), as `demos/rescate.app.json` prepares it.
     Rescued,
+    /// The versioned chain demo with VL-111 pinned to the official flanged valve, as
+    /// `demos/vista-de-cerca.app.json` prepares it.
+    PinnedChain,
 }
 
 /// A versioned walkthrough and how it is recorded: its project and its `--scene`.
@@ -54,6 +57,13 @@ const WALKTHROUGHS: &[Walkthrough] = &[
     Walkthrough {
         file: "demos/rescate.guion.json",
         demo: Demo::Rescued,
+        scene: "iso",
+    },
+    // Recorded with `--scene validar` and CA-06's shot, which only the command line gives: the
+    // walkthrough begins with the search, so where it opens does not change what it picks.
+    Walkthrough {
+        file: "demos/vista-de-cerca.guion.json",
+        demo: Demo::PinnedChain,
         scene: "iso",
     },
 ];
@@ -141,11 +151,62 @@ fn rescued_town() -> State {
     State::open(api::abrir(&path).unwrap(), Some(path), None)
 }
 
+/// `demos/vista-de-cerca.app.json`'s project: the versioned chain demo copied to a scratch folder
+/// with its pieces, and VL-111 pinned to the official flanged valve by the real binary, with the
+/// repo's official layer and no company or user layer.
+fn pinned_chain() -> State {
+    let dir = crate::scratch::scratch_dir("demo_vista_de_cerca");
+    let demo = repo_root().join("demo");
+    for entry in std::fs::read_dir(&demo).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if path.is_file() && name.starts_with("cadena-completa.") {
+            std::fs::copy(&path, dir.join(&name)).unwrap();
+        }
+    }
+    let project = dir.join("cadena-completa.redes");
+    let manifest: Value = serde_json::from_str(&read("demos/vista-de-cerca.app.json")).unwrap();
+    for order in manifest["preparar"].as_array().unwrap() {
+        let order: Vec<&str> = order
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a.as_str().unwrap())
+            .collect();
+        let out = std::process::Command::new(crate::cli_equals_app::redes_binary())
+            .arg("-p")
+            .arg(&project)
+            .args(&order)
+            .current_dir(&dir)
+            .env(
+                "REDES_BIBLIOTECA_OFICIAL",
+                repo_root().join("biblioteca-oficial"),
+            )
+            .env("REDES_BIBLIOTECA", dir.join("empresa-ausente"))
+            .env("REDES_BIBLIOTECA_USUARIO", dir.join("usuario-ausente"))
+            .env_remove("APPDATA")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "redes {order:?}: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+    let mut st = State::open(api::abrir(&project).unwrap(), Some(project), None);
+    // As `--sin-terreno` among the demo's options leaves it at launch.
+    st.layers.terreno = !options_of_the_close_view_demo()
+        .iter()
+        .any(|o| o == "--sin-terreno");
+    st
+}
+
 fn window_over(w: &Walkthrough) -> Runtime<State> {
     let mut st = match w.demo {
         Demo::Town => State::open(api::demos::project().unwrap(), None, None),
         Demo::City => State::open(api::demos::ciudad().unwrap(), None, None),
         Demo::Rescued => rescued_town(),
+        Demo::PinnedChain => pinned_chain(),
     };
     let (_, setup) = snapshot_scenes::SCENES
         .iter()
@@ -303,6 +364,147 @@ fn every_versioned_walkthrough_finds_each_key_it_presses() {
         );
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The options `demos/vista-de-cerca.app.json` records with, as the app reads them.
+fn options_of_the_close_view_demo() -> Vec<String> {
+    let manifest: Value = serde_json::from_str(&read("demos/vista-de-cerca.app.json")).unwrap();
+    manifest["opciones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o.as_str().unwrap().to_string())
+        .collect()
+}
+
+/// The pinned chain at the shot the demo opens on: `--scene validar` with its options.
+fn close_view_window() -> Runtime<State> {
+    let mut st = pinned_chain();
+    crate::validacion::escena(
+        &mut st,
+        &crate::validacion::Shot::from_args(&options_of_the_close_view_demo()),
+    );
+    let mut rt = Runtime::new(
+        st,
+        view,
+        WINDOW_SIZE,
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    rt.on_key = app_spec().on_key;
+    rt.frame(0.0);
+    rt
+}
+
+fn camera(st: &State) -> (f32, f32, f64, [f64; 3]) {
+    (
+        st.cam.azimuth,
+        st.cam.elevation,
+        st.cam.distance,
+        st.cam.target,
+    )
+}
+
+/// The feature test of the close view (VR-01, VR-02, VR-03, VR-08; `demos/vista-de-cerca.app.json`):
+/// the baked chain with VL-111 pinned opens at VL-111's support finding (`elemento_apoyo`); the
+/// search goes to VL-111, whose drawing notes put its mouths on the axis of TB-111 and TB-112 and
+/// give the discrepancy of its support (CA-04); a click on TB-112's drawn run picks it (CA-06);
+/// «Halo» takes the halo off and brings it back, the ring staying (CA-17); «Acercar» leaves the
+/// camera as choosing TB-112 in the search (CA-11); and in the iso view a click on nothing
+/// deselects and one on CL-403's run picks the link (CA-09).
+///
+/// The review view after a search is closer in `--video` than here (3 m against 4.5 m for
+/// VL-111, 12 m against 18 m for CL-403; this test draws with the painter, the video with the
+/// GPU; why they differ is not verified), so each click after a search sits where it picks the
+/// same thing in both.
+#[test]
+fn feature_vista_de_cerca_the_pinned_valve_sits_on_its_pipes_and_a_click_picks_what_is_drawn() {
+    let json: Value = serde_json::from_str(&read("demos/vista-de-cerca.guion.json")).unwrap();
+    let events = script_events(&json).unwrap();
+    let mut rt = close_view_window();
+    let chosen = rt.state.validacion.chosen.expect("it opens on a finding");
+    let finding = &rt.state.validacion.informe.as_ref().unwrap().hallazgos[chosen];
+    assert_eq!(finding.regla, "elemento_apoyo");
+    assert_eq!(finding.objetos, ["VL-111"]);
+    assert_eq!(rt.state.sel.as_deref(), Some("VL-111"));
+
+    let step = |rt: &mut Runtime<State>, i: usize| {
+        let failures = replay(rt, &events[i..=i]);
+        assert!(failures.is_empty(), "event {i}: {failures:?}");
+    };
+    for i in 0..=2 {
+        step(&mut rt, i);
+    }
+    assert_eq!(rt.state.sel.as_deref(), Some("VL-111"), "the search");
+    let notes: Vec<String> = rt
+        .elements()
+        .into_iter()
+        .filter(|e| {
+            e.key
+                .as_deref()
+                .is_some_and(|k| k.starts_with("dibujo-nota-"))
+        })
+        .filter_map(|e| e.text)
+        .collect();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("bocas en el eje dibujado de TB-111 y TB-112")),
+        "{notes:?}"
+    );
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("discrepancia del apoyo") && n.contains("0.500 m")),
+        "{notes:?}"
+    );
+
+    for i in 3..=4 {
+        step(&mut rt, i);
+    }
+    assert_eq!(
+        rt.state.sel.as_deref(),
+        Some("TB-112"),
+        "the click on the pipe"
+    );
+
+    for i in 5..=6 {
+        step(&mut rt, i);
+    }
+    assert!(!rt.state.halo && rt.find(crate::selection_glow::LAMP_KEY).is_none());
+    assert!(rt.find("anillo-seleccion").is_some(), "the ring stays");
+    step(&mut rt, 7);
+    assert!(rt.state.halo && rt.find(crate::selection_glow::LAMP_KEY).is_some());
+
+    step(&mut rt, 8);
+    // The same walkthrough up to «Acercar», then TB-112 chosen in the search instead.
+    let mut by_search = close_view_window();
+    for i in 0..=7 {
+        step(&mut by_search, i);
+    }
+    by_search.state.choose_search_result("TB-112");
+    assert_eq!(camera(&rt.state), camera(&by_search.state), "Acercar");
+    assert_eq!(
+        rt.state.opts.foco,
+        rt.state.project.link_by_code("TB-112").map(|l| l.id),
+        "focused as Foco does"
+    );
+
+    for i in 9..=12 {
+        step(&mut rt, i);
+    }
+    assert_eq!(rt.state.sel.as_deref(), Some("CL-403"), "the search");
+    assert_eq!(
+        (rt.state.cam.azimuth, rt.state.cam.elevation),
+        (-55.0, 32.0)
+    );
+    step(&mut rt, 13);
+    assert_eq!(rt.state.sel, None, "a click on nothing deselects");
+    step(&mut rt, 14);
+    assert_eq!(rt.state.sel.as_deref(), Some("CL-403"), "the link's run");
+    assert_eq!(events.len(), 15);
 }
 
 /// A script added to the repo is replayed too: it needs its row in [`WALKTHROUGHS`].

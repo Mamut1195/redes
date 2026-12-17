@@ -1,0 +1,58 @@
+Compuerta revisar r1 de «Vista de cerca»: PARCIAL (parada por reinicio, 16/12/2026). HEAD 141c44be, rama cambio/vista-de-cerca, base main (85439f8b).
+
+TERMINADAS
+1. documentos.py tests --base main: VERDE, "documentos en orden", exit=0 (r1-documentos-tests.txt).
+2. Video y capturas: VERDE. Los dos videos y 14 de 20 capturas .png llevan .commit 6e8a1477 (HEAD~1). Entre 6e8a1477 y HEAD no cambia codigo: solo docs, AGENTS.md y "descripcion" de demos/vista-de-cerca.app.json. Las capturas 01-cadena-horneada-* (39743f39) y 02-cadena-horneada-vl110 (563c1967) son de VR-03; despues cambian 26/25 archivos de crates (UI y nucleo). antes-*/gpu-* no llevan .commit (r1-video-capturas.txt).
+5. regresion.py diff --base main --spec: VERDE, "sin regresion escondida", exit=0 (r1-regresion-diff.txt).
+
+A MEDIAS
+3. Mutacion sobre el diff: 48 nombres (47 nuevos y 1 reapuntado, elemento-apoyo-signo) en scripts/mutar.ps1 frente a main.
+   Corridas con -Solo: 39, todas detectadas, 0 sobrevivientes:
+   - elemento-apoyo-signo: detectada por library_placement::tests::ca02_without_met_pipes_the_support_goes_to_the_invert_and_names_its_anchor (exit=0)
+   - elemento-apoyo-manda: detectada por library_placement::tests::ca01_met_pipes_put_the_mouths_on_their_axis_and_the_support_is_only_told (exit=0)
+   - elemento-apoyo-manda-escena: detectada por ca05_tb111_and_tb112_enter_the_flanges_of_the_pinned_valve (exit=0)
+   - elemento-bocas-sin-z: detectada por library_placement::tests::ca01_met_pipes_put_the_mouths_on_their_axis_and_the_support_is_only_told (exit=0)
+   - elemento-un-solo-tubo: detectada por library_placement::tests::mouths_on_different_axes_sit_on_the_average_and_a_pipe_without_height_is_left_out (exit=0)
+   - elemento-boca-sin-cota: detectada por library_placement::tests::mouths_on_different_axes_sit_on_the_average_and_a_pipe_without_height_is_left_out (exit=0)
+   - elemento-diferencia-apoyo-signo: detectada por library_placement::tests::ca01_met_pipes_put_the_mouths_on_their_axis_and_the_support_is_only_told (exit=0)
+   - elemento-apoyo-umbral-mayor-igual: detectada por validar::element::tests::ca03_the_threshold_is_the_users_and_names_its_file (exit=0)
+   - elemento-apoyo-umbral-cero: detectada por validar::element::tests::ca03_the_threshold_is_the_users_and_names_its_file (exit=0)
+   - elemento-apoyo-umbral-cero-cli: detectada por ca03_validar_tells_the_support_off_the_axis_of_vl111_and_corrects_nothing (exit=0)
+   - elemento-apoyo-medido-con-signo: detectada por validar::element::tests::ca03_a_support_off_the_axis_is_a_warning_with_its_threshold_and_source (exit=0)
+   - elemento-apoyo-sin-fuente-de-umbral: detectada por validar::element::tests::ca03_the_threshold_is_the_users_and_names_its_file (exit=0)
+   - elemento-notas-de-respaldo: detectada por validar::element::tests::ca04_the_notes_of_a_pinned_element_say_how_it_sits_and_its_discrepancy (exit=0)
+   - inspector-notas-de-respaldo: detectada por ca04_the_card_of_a_pinned_valve_says_how_it_sits_and_the_fallback_stays (exit=0)
+   - rehornear-siempre-hace-commit: detectada por ca13_baking_again_without_changes_does_not_commit (exit=0)
+   - rehornear-sin-commit-aunque-cambie-una-pieza: detectada por ca13_a_bake_that_changes_a_piece_commits (exit=0)
+   - escena-respaldo-con-tubo-horneado: detectada por ca16_the_pipes_of_vl110_draw_their_baked_segment_not_the_fallback_tube (exit=0)
+   - escena-respaldo-y-tubo-horneado: detectada por ca16_the_pipes_of_vl110_draw_their_baked_segment_not_the_fallback_tube (exit=0)
+   - clic-por-la-cuerda: detectada por ca07_ (exit=0)
+   - clic-dos-extremos-delante: detectada por ca07_a_link_with_an_end_behind_the_camera_is_picked (exit=0)
+   - clic-sin-exageracion: detectada por ca10_ (exit=0)
+   - clic-nodo-gana-siempre: detectada por ca09_in_iso (exit=0)
+   - clic-tramo-gana-a-la-marca: detectada por ca09_in_iso (exit=0)
+   - clic-marca-sin-ancho: detectada por ca09_a_click_on_the_drawn_body (exit=0)
+   - clic-marca-solo-tapa: detectada por ca09_a_click_on_the_drawn_body (exit=0)
+   - clic-sin-radio-del-tubo: detectada por ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe (exit=0)
+   - clic-rejilla-sin-radio-del-tubo: detectada por ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe (exit=0)
+   - clic-radio-sin-recorte: detectada por ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe (exit=0)
+   - acercar-sin-seleccion: detectada por ca11_without_a_selection_the_card_has_no_acercar (exit=0)
+   - acercar-sin-encuadre: detectada por ca11_acercar_frames_the_clicked_pipe (exit=0)
+   - halo-apagado-sigue-dibujado: detectada por ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on (exit=0)
+   - halo-apagado-deja-la-luz: detectada por ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on (exit=0)
+   - halo-apagado-quita-el-anillo: detectada por ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on (exit=0)
+   - halo-boton-no-cambia: detectada por ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on (exit=0)
+   - halo-boton-sin-estado: detectada por ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on (exit=0)
+   - halo-tecla-h-ignorada: detectada por the_halo_key_does_what_the_button_does (exit=0)
+   - sin-halo-ignorado: detectada por ca18_sin_halo_starts_without_the_halo (exit=0)
+   - preferencias-sin-tope: detectada por seg_a_file_past_the_cap_is_refused (exit=0)
+   - preferencias-ausente-ilegible: detectada por ca19_an_absent_file_gives_the_halo_on (exit=0)
+   Interrumpida a mitad: preferencias-vacio-ilegible. Su .bak se devolvio a crates/redes-core/src/preferences.rs (git diff vacio) y se borro.
+   Pendientes (9): preferencias-vacio-ilegible, preferencias-sin-esquema, preferencias-guarda-de-mas, preferencia-ilegible-apaga-el-halo, snap-lee-la-preferencia, preferencia-sin-appdata, preferencia-recordada-ignorada, preferencia-no-se-guarda, preferencia-escritura-muda.
+   Falta -Comprobar.
+
+FALTAN
+4. regresion.py comparar: no empezo. El worktree de main (%LOCALAPPDATA%\fabrica\worktrees\redes\main-r1) se creo sin compilar y se quito (worktree remove --force y prune). Faltan las listas -ListarTests de main y de la rama.
+6. Recompilar la rama en release (cargo build --release -p redes-cli -p redes-app): no hecho.
+
+ESTADO DEL ARBOL AL PARAR: solo .archify/ y los r1-*.txt sin seguimiento; ningun .mutacion.bak; ni cargo ni mutar.ps1 corriendo.

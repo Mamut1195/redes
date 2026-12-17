@@ -32,6 +32,7 @@ mod joints;
 mod outlet;
 mod threshold_source;
 pub use bend_angle::BEND_ANGLE_TOLERANCE;
+pub use element::{SUPPORT_TOLERANCE, drawing_notes};
 pub use ground::{GROUND_TOLERANCE, NO_REFERENCE_SURFACE};
 pub use integrity::FREE_END;
 pub use threshold_source::{
@@ -146,6 +147,10 @@ pub const REGLAS: &[(&str, &str)] = &[
     (
         element::PARAMETER,
         "parámetro del elemento de biblioteca que contradice el mismo dato del nodo (no se corrige)",
+    ),
+    (
+        element::SUPPORT,
+        "elemento fijado cuyo `apoyo` lo pondría a otra altura que sus bocas en el eje dibujado de sus tramos, más que la tolerancia del usuario (se dibuja en el eje, no se corrige; D149)",
     ),
 ];
 
@@ -295,7 +300,7 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
         zone_edge(p, &mut cx);
     }
     integrity_rules(p, reglas, &activa, &mut cx);
-    element_rules(p, &activa, &mut cx);
+    element_rules(p, reglas, &activa, &mut cx);
     let sources = threshold_source::ThresholdSources::new(reglas);
     for finding in &mut cx.hallazgos {
         finding.threshold_source = sources.of_finding(p, finding);
@@ -365,7 +370,12 @@ fn integrity_rules(
 type ElementRule = (&'static str, fn(&Project, &mut Cx));
 
 /// The library elements of the nodes (F25-05).
-fn element_rules(p: &Project, active: &dyn Fn(&str) -> bool, cx: &mut Cx) {
+fn element_rules(
+    p: &Project,
+    reglas: &ReglasValidacion,
+    active: &dyn Fn(&str) -> bool,
+    cx: &mut Cx,
+) {
     let rules: [ElementRule; 3] = [
         (element::NOT_IN_LIBRARY, element::not_in_library),
         (element::CONNECTION, element::connections),
@@ -375,6 +385,9 @@ fn element_rules(p: &Project, active: &dyn Fn(&str) -> bool, cx: &mut Cx) {
         if active(rule) {
             check(p, cx);
         }
+    }
+    if active(element::SUPPORT) {
+        element::support(p, reglas, cx);
     }
 }
 

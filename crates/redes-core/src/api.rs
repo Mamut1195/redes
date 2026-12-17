@@ -143,6 +143,7 @@ pub mod escena {
     pub use crate::pipe_layout::{PieceKind, PipePieces, PipeSegment, drawn_axis_local};
     pub use crate::section_plane::SectionPlane;
     pub use crate::seleccion::RejillaSeleccion;
+    pub use crate::validar::drawing_notes;
     pub use crate::view::{
         Camera, Etiqueta, Layers, ModelPiece, ModelPieces, NetworkLayer, Opciones, Prim,
         ReviewFilter, Scene, SurfaceOverlay, build, build_opts, build_with_library,
@@ -246,6 +247,12 @@ pub mod catalogo {
 pub mod reimportar {
     pub use crate::deliverables::reimport_command;
     pub use crate::reimportar::{Formato, Informe, preparar};
+}
+
+/// The app's own preferences, kept in the user's Redes folder and never in the `.redes` (VR-08,
+/// D-2 (a)).
+pub mod preferencias {
+    pub use crate::preferences::{AppPreferences, read_preferences, write_preferences};
 }
 
 /// Differences between two projects.

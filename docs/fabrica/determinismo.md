@@ -22,6 +22,7 @@ Estado: activo · pendiente · línea base (N) · texto.
 | La fachada se impone por prueba y no por visibilidad (~95 `pub mod`) | arquitectura | compilador (`pub(crate)`), F15-13d | check | línea base (~95) |
 | Capas intermedias del núcleo sin nombre | arquitectura | niveles con nombre en `module_layers.rs` | check | pendiente (desviación de ARCHITECTURE.md) |
 | La CLI o la app abren el disco desde un archivo nuevo (ARQ-04, retro 15/12) | arquitectura | `io_ports.rs`: `the_cli_and_the_app_reach_the_disk_only_from_the_known_files`, regla `fs-en-los-bordes`; lista `EDGE_FILES_ON_THE_DISK` que solo baja | check, CI | línea base (16 archivos) |
+| Un código `E_*`/`W_*` escrito como literal en la CLI o la app fuera de su tabla (clase `arq/logica-fuera-de-lugar`, retro 16/12) | arquitectura | `codes_in_their_table.rs`: `error_and_warning_codes_are_named_from_their_table`, regla `codigos-en-su-tabla`; cuenta por archivo fuera de las filas de `WARNING_CODES` y salta todo `#[test]`/`#[cfg(test)]` del archivo; lista `KNOWN_LOOSE_CODES` que solo baja | check, CI | línea base (49 en 11 archivos) |
 | Función de más de 150 líneas | lint | `function_length.rs` | check, CI | activo |
 | `unwrap`, `expect`, `panic!` o `unreachable!` fuera de las pruebas | lint | clippy `deny` en los tres crates | check, CI | activo |
 | **Error tragado**: `let _ =` sobre un `Result`, `.ok()` descartado o `map_err(|_| …)` que pierde la causa (clase `fia/error-tragado`, retro 15/12) | lint | clippy `let_underscore_must_use`, `unused_result_ok` y `map_err_ignore` en el mismo pase de clippy, solo código de producción, conteo por crate y lint en `tools/fabrica/error-tragado.baseline`, regla `error-tragado`; un descarte a propósito lleva `#[expect(…, reason = "…")]` | check, CI | línea base (127) |
@@ -42,7 +43,8 @@ Estado: activo · pendiente · línea base (N) · texto.
 | Biblioteca oficial inválida | prueba | `redes biblioteca validar --capa biblioteca-oficial --estricto` | CI | activo |
 | Rendimiento empeora | prueba | banco de 20k tramos (`--test banco`, release) | CI | activo (texto: comparar con docs/21) |
 | Una prueba no detecta el cambio que dice proteger | mutación | `scripts/mutar.ps1`, 0 sobrevivientes | ticket (`-Solo`), por bloque, CI | activo |
-| Tests de otra feature borrados, apagados o cambiados sin estar en la spec | prueba | `tools/fabrica/regresion.py diff` y `comparar` | revisar | activo |
+| Tests de otra feature borrados, apagados o cambiados sin estar en la spec | prueba | `tools/fabrica/regresion.py diff` (también `#[test]` borrados en `src/**/*.rs`, retro 16/12) y `comparar` (traduce ids de cargo a archivos, retro 16/12) | revisar | activo |
+| Un CA nombrado solo por tests Rust en `src/` (`tests.rs`, `#[cfg(test)] mod`) sale como «sin test» | prueba | `tools/fabrica/documentos.py tests` cuenta las líneas añadidas dentro de `#[test]` o `#[cfg(test)]` (retro 16/12) | revisar | activo |
 | AGENTS.md fuera de presupuesto; documentos huérfanos; cifras sin respaldo en documentos vivos | lint | `tools/fabrica/documentos.py agents` (80 líneas), `huerfanos` y `mediciones`; lo ya roto en `tools/fabrica/documentos.baseline` | check, CI | línea base (16 huérfanos históricos; 35 al instalar) |
 | Registro de hallazgos inválido | lint | `tools/fabrica/hallazgos.py validar` | check, CI | activo |
 | Pieza piloto que no cuadra con su receta | prueba | `pilotos_versionados.rs` | check, CI | activo |
@@ -71,6 +73,7 @@ ninguna quedó en el árbol ni en un commit.
 | manifiesto desde el núcleo (C4, 2026-12-15) | el código de antes de C4: `manifest.insertar`/`retain`/`guardar` en `hornear.rs` y `bib.insertar`/`bib.guardar` en `main.rs` | `manifiesto_bajo_cerrojo`: `ca13_the_cli_never_writes_a_manifest` | `the CLI writes a manifest: ["…hornear.rs:479", …, "…main.rs:963"]` |
 | `error-tragado` (retro 15/12) | `let _ = std::fs::remove_file("x");` en `redes-cli/src/main.rs` | `check.ps1 -Crates redes-cli`, paso clippy | `redes-cli clippy::let_underscore_must_use subió de 38 a 39: trata el error o propágalo con contexto …` |
 | `fs-en-los-bordes` (retro 15/12) | `std::fs::write` en `redes-cli/src/cantidades.rs` | `io_ports`: `the_cli_and_the_app_reach_the_disk_only_from_the_known_files` | `new disk access in the CLI or the app: … ["redes-cli/src/cantidades.rs"]` |
+| `codigos-en-su-tabla` (retro 16/12) | `"W_SEMBRADO"` en `redes-cli/src/cantidades.rs` y `"E_ARG_INVALID"` en `redes-app/src/element_picker.rs` | `codes_in_their_table`: `error_and_warning_codes_are_named_from_their_table` | `redes-app/src/element_picker.rs: 1 (known 0): ["E_ARG_INVALID"]` y `redes-cli/src/cantidades.rs: 1 (known 0): ["W_SEMBRADO"]` |
 | `function_length` | función de 151 sentencias en `redes-cli/src/svg.rs` | `function_length`: `no_function_exceeds_the_limit` | `redes-cli/src/svg.rs: seeded_long_function (153 lines)` |
 
 Hueco encontrado al sembrar: `module_layers`, `io_ports`, `function_length` y `family_keys` dejan de
@@ -89,6 +92,73 @@ Tras C1–C6. Cada clase que `hallazgos.py repetidas` daba sin regla tiene aquí
 | `pru/criterio-sin-test` | PRU-05, PRU-06, PRU-08, PRU-09 | los cuatro son pruebas que faltan desde antes de la fábrica y son tickets de la épica 14. Los de C3–C5 (PRU-02, PRU-04, PRU-11, PRU-12) los encontró la revisión y se cerraron con su prueba antes de aprobar: ahí la red funcionó. Sin regla nueva |
 | `ren/sin-medicion` | REN-01, REN-03, REN-06, REN-07 | son caminos calientes sin fase en el banco, no frases sin cifra (eso ya lo frena `documentos.py mediciones`). Cada arreglo de la épica 14 añade su fase al banco. Sin regla nueva |
 | `dat/proyecto-danado` | DAT-13 y las abiertas de C4/C5 (copias, caché y rescate junto al `.redes`) | las propiedades de las filas «Proyecto dañado» siguen activas. Lo que se repite es un archivo junto al `.redes` que se acepta sin comprobar largo, huella ni identidad: la épica 14 lo resuelve con un solo dueño de esos archivos (necesita ADR), que es el nivel arquitectura |
+
+## Retro del 16/12: tras F25-06
+Salidas de antes y después, y las pruebas nuevas en rojo con los scripts de antes:
+`docs/fabrica/evidencia/retro-2026-12-16.txt`. Las dos herramientas se cambiaron en la skill
+(`~/.agents/skills/fabrica/scripts/`, con pruebas en `test_regresion.py` y `test_documentos.py`) y se copiaron
+idénticas a `tools/fabrica/`.
+
+### Herramientas arregladas
+**`documentos.py tests`.** Fallo pasado (F25-06, ronda 1): dijo «CA-16 no lo nombra ningún test» con seis
+`ca_16_*` en `crates/redes-app/src/element_picker/tests.rs`, porque solo contaba archivos de test por nombre
+(`tests/`, `*_test.rs`). Ahora `tests.rs` es archivo de test y, en cualquier otro `.rs`, cuenta la línea
+añadida que cae dentro de una función `#[test]` o de un bloque `#[cfg(test)]` (llaves emparejadas sin contar
+cadenas, caracteres ni comentarios). Un CA en código de producción sigue sin contar. Caso real
+(`tests <spec archivada> --base 407d6992`): antes `CA-16 no lo nombra ningún test…`, salida 1; después
+`documentos en orden`, salida 0.
+
+**`regresion.py`.** Fallo pasado (B5 de F25-06): dos `#[test]` salieron de `crates/redes-core/src/biblioteca.rs`
+fuera de la lista cerrada y ninguna herramienta lo dijo; lo encontró un cotejo a mano.
+- `diff` compara los nombres `#[test]` de cada `.rs` cambiado que no es de test entre la base y la cabeza; un
+  nombre que baja en un archivo y sube en otro del mismo diff se movió. Nueva opción `--head`. Con
+  `--base 407d6992 --head 85439f8b` y la spec de la puerta 2 (`e78e8acf`): antes `sin regresión escondida`,
+  salida 0; después nombra los dos tests de `biblioteca.rs`, salida 1. Con la spec final, que ya los lista:
+  salida 0.
+- `comparar` traduce cada id de cargo (`paquete/tipo:objetivo::modulo::test`) a los archivos que pueden
+  contenerlo (`src/lib.rs`, `src/<modulo>.rs`, `src/<modulo>/mod.rs`, `src/main.rs`, `tests/<objetivo>.rs`… bajo
+  `<prefijo>/<paquete>/`; el doctest da su ruta) y lo coteja con la lista. Con `r1-tests-main.txt` y
+  `r1-tests-rama.txt`: antes 14 problemas con cualquier spec (ninguna ruta casaba con un id); después 2 con la
+  spec de la puerta 2 (los de `biblioteca.rs`, justo B5) y 0 con la final.
+
+### Propuesta: códigos `E_`/`W_` solo en su tabla (clase `arq/logica-fuera-de-lugar`)
+Guardia en el estilo de `family_keys.rs`, escrita en `crates/redes-core/tests/codes_in_their_table.rs`
+(fila `codigos-en-su-tabla` del mapa, con su violación sembrada); ratificada por el usuario el 16/12 (acepta las recomendaciones de la retro).
+- Lee el código de producción de `crates/redes-cli/src` y `crates/redes-app/src` (sin `tests.rs`, carpetas
+  `tests/`, `demo*` ni el código de `#[test]` y `#[cfg(test)]`, en cualquier lugar del archivo, no solo el
+  módulo final: así se cierra el hueco de «Violaciones sembradas») y falla con todo literal `"E_…"`/`"W_…"`
+  fuera de las tablas `WARNING_CODES` de la CLI (el contrato que publica `redes esquema`, ya con su golden).
+- Lista conocida por archivo que solo baja, como `EDGE_FILES_ON_THE_DISK`; mensaje: «un código `E_*` se
+  nombra como `ErrorCode` desde `api`; un `W_*`, con la constante de su tabla».
+- Antes de aceptarla: sembrar `"E_ARG_INVALID"` en un archivo de `redes-app/src` y ver el fallo.
+
+Conteo de hoy (rama en `85439f8b`, código de producción): 63 literales en 11 archivos de la CLI, 29 códigos
+distintos; la app, ninguno (9 más en las pruebas de ambos crates). De los 63, 14 son filas de `WARNING_CODES`
+(`main.rs` 10, `hornear.rs` 3, `limpiar.rs` 1) y quedarían fuera de la regla: la línea base es de **49**.
+- 39 `E_*`, todos ya en la tabla `ErrorCode` del núcleo: `exportar.rs` 10, `main.rs` 8, `hornear.rs` 8,
+  `validar.rs` 7, `ficha.rs` 3, `acta.rs`, `observaciones.rs` y `perfil.rs` 1 cada uno.
+- 10 `W_*` fuera de su tabla: `main.rs` 4 (líneas 748, 1072, 1113, 2015), `hornear.rs` 3 (203, 447, 463),
+  `limpiar.rs` 1 (124), y dos constantes sueltas:
+  `loose_element.rs:267` `W_DESPIECE_INVALIDO` (la observación 5 de F25-06: la CLI repite la comprobación de
+  `redes.despiece/1`) y `superficie.rs:33` `W_SUPERFICIE_SIN_REFERENCIA`.
+Lo que no atrapa: B4 (tipos copiados en vez de bajarlos de capa) ni que la app decida qué capa gana
+(`element_picker.rs:149`); esos siguen en STANDARDS y en el revisor.
+
+### Clases repetidas (`hallazgos.py repetidas`, 16/12)
+| Clase | Hallazgos | Decisión |
+|---|---|---|
+| `arq/contrato-roto` (nueva) | F25-06 r1 ARQ-08 (reexportaciones de `api` sin uso; `Storage` crece sin D61), r2 ARQ-05 (`data` que no es objeto envuelto en `resultado`) | sin regla común: dos formas distintas. El contrato de la CLI ya tiene golden y pruebas (filas «Contrato roto»). Candidata si se repite: una guardia junto a `facade_only.rs` que falle con un nombre que `api` reexporta y ni la CLI ni la app usan. ARQ-05 va con su ticket de F25 |
+| `arq/logica-fuera-de-lugar` (nueva) | F25-06 r1 ARQ-04 (B4), ARQ-10 (obs. 5); antes ARQ-03 de la auditoría, ya con regla | la propuesta de arriba (arquitectura, línea base 49), a aprobar. B4 queda en texto (STANDARDS: el tipo baja de capa) |
+| `pru/test-no-falla-sin-cambio` (nueva) | F25-06 r1 PRU-05 (B5), auditoría PRU-04 | B5: `regresion.py` arreglado (arriba), nivel prueba en revisar. PRU-04 (prueba débil de `exportar_ifc.rs`) la cubre la mutación (`mutar.ps1`, 0 sobrevivientes) |
+| `fia/error-tragado` | + F25-06 r2 FIA-03 | sin cambio: FIA-03 es la espera del cerrojo del rescate, no un `Result` descartado; va por su ticket de F25 |
+| `dat/proyecto-danado` | + F25-06 r1 DAT-09, r2 DAT-01 (y B1) | sin cambio de nivel; F25-06 lo confirma: el cerrojo por `.redes` no alcanza para archivos de la carpeta. El ADR del dueño único de la épica 14 debe cubrir también `biblioteca/elementos/` |
+| `ren/sin-medicion` | + F25-06 r2 REN-04 | sin cambio |
+| `ux/estado-faltante` | + F25-06 r1 UX-06, UX-07 (cerrados en la ronda 2) | sin cambio |
+| `pru/criterio-sin-test`, `arq/import-prohibido` | sin hallazgos nuevos | sin cambio. El falso rojo de CA-16 fue de la herramienta, no de esta clase: arreglado arriba |
+
+Proceso: el orquestador que hace commit de un documento con trabajo del implementador en el índice usa
+`git commit -- <ruta>` (`~/.agents/skills/fabrica/roles.md`); las capturas de aprobación llevan su `.commit`
+como los videos (`~/.agents/skills/revisar/SKILL.md`, B3 de F25-06).
 
 ## Compuerta
 Dos niveles (decisión del 14/12), en `scripts/check.ps1` (pendiente de escribir y probar):
@@ -160,7 +230,7 @@ Consultadas en crates.io (`https://crates.io/api/v1/crates/<nombre>`) el 2026-12
 | scripts/mutar.ps1 | propio | este repo | — | — | MIT |
 | vhs | v2.0.0 (dda4e9d), winget; `vhs --version` | https://github.com/charmbracelet/vhs | — | 2026-12-14 | MIT |
 | ffmpeg (gdigrab) | 9.0-full_build-www.gyan.dev, winget; `ffmpeg -version` | https://ffmpeg.org/ffmpeg-devices.html#gdigrab | — | 2026-12-14 | LGPL/GPL |
-| documentos.py, regresion.py, hallazgos.py | copia de la skill `fabrica` del 2026-12-14 | `tools/fabrica/` (origen: `~/.claude/skills/fabrica/scripts/`) | — | 2026-12-14 | — |
+| documentos.py, regresion.py, hallazgos.py | copia de la skill `fabrica` del 2026-12-14; `documentos.py` y `regresion.py` igualados con la skill el 2026-12-16 | `tools/fabrica/` (origen: `~/.agents/skills/fabrica/scripts/`, con sus `test_*.py`) | — | 2026-12-16 | — |
 
 Descartadas: cargo-mutants 27.1.0 (se mantiene `mutar.ps1`), cargo-nextest 0.9.152 (no hace falta con el
 runner actual), cargo-modules 0.28.0 (las guardias ya comprueban los ciclos).

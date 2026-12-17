@@ -1,0 +1,19 @@
+Listas (scripts/demo.ps1 -ListarTests -Salida <tmp>\tests-*.txt, CARGO_TARGET_DIR=<repo>\target compartido, CARGO_INCREMENTAL=1, CARGO_BUILD_JOBS=2):
+- main 85439f8b, worktree temporal <home>\AppData\Local\fabrica\worktrees\redes\main-r1: "demo: 1855 tests", exit=0 -> r1-tests-main.txt
+- rama cambio/vista-de-cerca 2cf396e8: "demo: 1914 tests", exit=0 -> r1-tests-rama.txt
+
+$ python tools/fabrica/regresion.py comparar r1-tests-main.txt r1-tests-rama.txt --spec docs/changes/2026-12-16-vista-de-cerca/spec.md
+sin regresión escondida
+exit=0
+
+Diferencia de las listas: 60 nuevos, 1 desaparece.
+
+Desaparece:
+- redes-core/lib:redes_core::library_placement::tests::the_support_goes_to_the_invert_and_names_its_anchor
+  Justificacion: la spec lo declara en "Tests existentes que cambian" (CA-01, CA-02, D149): con D149 el apoyo
+  ya no decide cuando hay tubos emparejados. Se parte en dos pruebas que estan en la lista de la rama:
+    redes_core::library_placement::tests::ca02_without_met_pipes_the_support_goes_to_the_invert_and_names_its_anchor
+      (el caso original, ahora sobre un elemento sin tubos emparejados)
+    redes_core::library_placement::tests::ca01_met_pipes_put_the_mouths_on_their_axis_and_the_support_is_only_told
+      (el caso con tubo)
+  Ambas detectan mutaciones de r1-mutar.txt (elemento-apoyo-signo, elemento-apoyo-manda, elemento-bocas-sin-z...).

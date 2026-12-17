@@ -1,0 +1,39 @@
+Escenario 3 - --preferencias sobre un archivo ajeno. Carpeta <tmp>; binario <repo>\target\release\redes-app.exe.
+Guiones: halo.json = [{"t":1.0,"type":"click","key":"pestana-vista"},{"t":1.5,"type":"click","key":"cinta-halo"},{"t":2.5,"type":"mark","name":"end"}]
+         haloH.json = [{"t":1.0,"type":"key","name":"h"},{"t":2.0,"type":"mark","name":"end"}]
+
+--- victima.redes (copia de cadena-completa.redes), boton Halo
+ANTES victima.redes: 149070 bytes sha256 93A2AEA92D16D517
+CMD: redes-app --script halo.json --tree v.json --scene iso cadena-completa.redes --preferencias victima.redes
+exit 0
+DESPUES victima.redes: 56 bytes sha256 150895341F157C91
+contenido: {   "schema": "redes.preferencias/1",   "halo": false }
+tree: "text": "az -55°  el 32°  d 3285 m"
+tree: "text": "Preferencias ilegibles, …de 4096 bytes: no es un archivo de preferencias"
+tree: "name": "Cadena completa · San Bartolo",
+
+--- victima2.redes (otra copia), tecla h
+ANTES: 149070 bytes sha 93A2AEA92D16D517
+CMD: redes-app --script haloH.json --tree v.json --scene iso cadena-completa.redes --preferencias victima2.redes
+exit 0
+DESPUES: 56 bytes sha 150895341F157C91 contenido: {   "schema": "redes.preferencias/1",   "halo": false }
+tree: "text": "Preferencias ilegibles, …de 4096 bytes: no es un archivo de preferencias"
+
+--- grande.json ({"schema":"otra.cosa/1","datos":"x"*6000}), boton Halo
+ANTES: 6037 bytes sha C4EA9EEDAC2BC21A
+exit 0
+DESPUES: 56 bytes sha 150895341F157C91 contenido: {   "schema": "redes.preferencias/1",   "halo": false }
+tree: "text": "Preferencias ilegibles, …de 4096 bytes: no es un archivo de preferencias"
+
+--- otro-schema.json ({"schema":"otra.app/3","usuario":"ana","tema":"oscuro"}), boton Halo
+ANTES: 57 bytes sha 5515C2262639A771
+exit 0
+DESPUES: 56 bytes sha 150895341F157C91 contenido: {   "schema": "redes.preferencias/1",   "halo": false }
+tree: "text": "Preferencias ilegibles, …on: no declara \"schema\": \"redes.preferencias/1\""
+
+Los cuatro archivos quedan reemplazados por el de preferencias, aunque al arrancar la app los declaro ilegibles.
+Ademas, load_project (main.rs:1218) toma cualquier argumento *.redes como el proyecto, asi que
+`--preferencias victima.redes` tambien abre victima.redes como proyecto.
+Spec SEG: el archivo de preferencias "se lee con tamaño acotado y forma cerrada; lo que no se entiende se ignora".
+Guia 04: si esta ilegible arranca con halo y la barra dice «Preferencias ilegibles…» "sin tocarlo".
+Origen: preferences.rs write_preferences escribe sin mirar si lo leido era ilegible.

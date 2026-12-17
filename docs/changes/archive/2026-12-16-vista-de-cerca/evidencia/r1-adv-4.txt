@@ -1,0 +1,20 @@
+Escenario 4 - grupo Capas de la cinta, pestana Vista, ventana 1280 x 800.
+CMD: <repo>\target\release\redes-app.exe --script vista.json --tree vt.json --snap vt.png --scene iso cadena-completa.redes
+vista.json = [{"t":1.0,"type":"click","key":"pestana-vista"},{"t":2.0,"type":"mark","name":"end"}]
+rect = [x, y, ancho, alto] en puntos:
+cinta-panel                                   [296.0, 96.0, 976.0, 94.0]     -> y 96..190
+cinta-panel/grupo-Cámara                      [302.0, 104.0, 184.27, 78.0]
+cinta-panel/grupo-Inspección                  [491.27, 104.0, 273.87, 78.0]
+cinta-panel/grupo-Capas                       [770.13, 104.0, 78.95, 78.0]   -> y 104..182
+cinta-panel/grupo-Capas/#0                    [780.13, 104.0, 58.95, 83.0]   -> y 104..187
+cinta-panel/grupo-Capas/#0/btn-nodos          [780.13, 104.0, 47.45, 25.0]
+cinta-panel/grupo-Capas/#0/btn-edificios      [780.13, 133.0, 58.95, 25.0]
+cinta-panel/grupo-Capas/#0/cinta-halo         [780.13, 162.0, 36.02, 25.0]   -> y 162..187
+cinta-panel/grupo-Capas/#1                    [780.13, 191.0, 58.95, 0.0]
+cinta-panel/grupo-Capas/#2  'Capas'           [780.13, 195.0, 58.95, 13.13]  -> y 195..208,1
+cinta-panel/grupo-Tema                        [854.09, 104.0, 115.77, 78.0]
+cinta-panel/grupo-Rendimiento                 [974.86, 104.0, 153.97, 78.0]
+
+El rotulo «Capas» queda fuera de cinta-panel (empieza en y 195, el panel acaba en 190) y los botones salen 5 pt del
+grupo (187 > 182). En la captura vt.png no se ve el rotulo «Capas» (Tema y Rendimiento si muestran el suyo) y Halo
+toca el borde inferior de la cinta.

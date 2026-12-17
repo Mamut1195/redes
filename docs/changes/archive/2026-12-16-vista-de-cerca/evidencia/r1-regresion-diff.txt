@@ -1,0 +1,5 @@
+$ python tools/fabrica/regresion.py diff --base main --spec docs/changes/2026-12-16-vista-de-cerca/spec.md
+sin regresión escondida
+
+exit=0
+

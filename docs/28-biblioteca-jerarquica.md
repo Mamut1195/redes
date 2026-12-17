@@ -142,7 +142,7 @@ publicada **no se toca**: corregirla es publicar otra.
 | `ficha` | sí | §5.3 |
 | `parametros` | no | `{nombre: {unidad, valores: [...] \| rango: [min, max, paso]}}` para variantes (P12, §8.3) |
 | `conexiones` | sí en nivel 0–1 que se une a tubos (el validador no puede saber si se une, así que no lo exige ni lo prohíbe en ningún nivel; F25-01) | `[{nombre, pos, eje, dn_mm, union: brida\|espiga\|campana\|rosca\|soldada\|pasamuro, taladrado?}]` (`pasamuro`: el tubo atraviesa un muro de obra civil, F25-12) en el marco del elemento; generaliza las anclas `entrada`/`salida`/`solera` (docs/17 §5) |
-| `apoyo` | no | `{nombre: "solera", pos}`: el punto que va a la cota de solera (hoy el *empty* `solera`) |
+| `apoyo` | no | `{nombre: "solera", pos}`: el punto que va a la cota de solera si ninguna conexión se empareja con un tubo (D149) (hoy el *empty* `solera`) |
 | `despiece` | sí si tiene partes propias | filas del contrato `redes.despiece/1` (componente, descripción, cantidad, unidad, material, DN, clase, fuente, motivo) más `medir_del_modelo` (§9.3) |
 | `no_se_cuenta` | no | partes dibujadas que no son material, cada una con su motivo (igual que hoy) |
 | `componentes` | no en nivel 0; sí en ≥ 1 si arma otros | §5.4 |
@@ -523,7 +523,8 @@ Lo que fija F25-02 (`library_element/folder.rs`):
 
 ### 8.2 Colocar y conectar
 
-Redes coloca el elemento en el nodo (posición, cota de solera con `apoyo`, giro hacia sus tubos) y
+Redes coloca el elemento en el nodo (posición, bocas en el eje de sus tubos o, sin tubos, cota de
+solera con `apoyo` (D149), giro hacia sus tubos) y
 une cada tramo a la `conexion` cuyo DN y rumbo le corresponden, como hoy con las anclas
 (`pipe_layout::wall_offset`, `piece_anchors`): **solo dibujo**, ningún vértice del diseño se mueve
 (D46 P1). Una conexión sin tubo o un tubo sin conexión libre se dibuja igual y `validar` lo dice
@@ -563,8 +564,13 @@ Elemento que no existe en ninguna capa encendida, versión que no existe o pará
   carpeta copia desde la de origen.
 - Colocación (`library_placement`): una rotación candidata por cada par tubo y conexión de DN igual
   (un tubo sin DN casa con cualquiera); se queda con la que asigna más tubos, luego la que hace
-  entrar el agua por la `entrada`, luego la de menor error angular (tolerancia 45°). La base va a
-  la solera con `apoyo` o, si no, al eje de los tubos menos la Z de la conexión. Las anclas
+  entrar el agua por la `entrada`, luego la de menor error angular (tolerancia 45°). La base deja
+  las bocas emparejadas en el eje dibujado de sus tubos: el eje menos la Z de cada conexión, en
+  promedio si son varias (un tubo sin cota dibujada en el nodo no entra). Solo si ninguna conexión
+  se empareja va el `apoyo` a la solera del nodo; sin apoyo ni tubos, el origen a la solera (D149,
+  VR-01). La colocación dice cómo quedó (`placed_by`: en el eje de qué tramos, sobre su apoyo o en
+  la solera) y, con apoyo y tubos, la diferencia entre la altura que daría el apoyo y la de las
+  bocas (`support_offset_m`), que no se aplica ni corrige nada. Las anclas
   `<conexion>__<tramo>` alimentan `pipe_layout::wall_offset` como las de un `modelo`: solo
   dibujo (D46 P1). Sin malla (`modelo` ausente) se dibuja el respaldo.
 - `validar` gana tres reglas de aviso: `elemento_sin_biblioteca`, `elemento_conexion` (conexión

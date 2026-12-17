@@ -1,0 +1,30 @@
+Escenario 1 - CA-09 en la ventana por omision 1280 x 800 (--scene iso). Copia de demo/cadena-completa.redes
+(con su .redes-terreno, biblioteca.json y biblioteca/) en <tmp>. Binario: <repo>\target\release\redes-app.exe.
+
+Ubicar el trazo de CL-403 (copia aparte loc.redes, misma camara):
+  redes -p loc.redes objeto observar --codigo CL-403 --texto ubicar
+  redes-app --snap loc.png --tree loc.json --scene iso --filtro-estado observado loc.redes
+  barra: "az -55°  el 32°  d 3285 m" (igual que sin filtro)
+  pixeles del trazo en loc.png (escala 2): (1355,731)..(1366,734) => puntos (677.5,365.5)..(683,367), ~5,7 pt de largo
+
+Cada fila: guion de un clic, redes-app --script c1.json --tree c1-tree.json --scene iso cadena-completa.redes;
+valor "name" de la clave inspector-codigo en el arbol.
+guion [{"t":1.0,"type":"click","x":677.5,"y":365.5}] -> inspector-codigo "name": "TF-001",
+guion [{"t":1.0,"type":"click","x":678.5,"y":365.8}] -> inspector-codigo "name": "TF-001",
+guion [{"t":1.0,"type":"click","x":680.3,"y":366.3}] -> inspector-codigo "name": "TF-001",
+guion [{"t":1.0,"type":"click","x":681.5,"y":366.6}] -> inspector-codigo "name": "PZ-403",
+guion [{"t":1.0,"type":"click","x":683,"y":367}] -> inspector-codigo "name": "PZ-403",
+Puntos a +-1,5 pt del trazo:
+guion [{"t":1.0,"type":"click","x":676,"y":363.595}] -> inspector-codigo "name": "TF-001",
+guion [{"t":1.0,"type":"click","x":676,"y":366.595}] -> inspector-codigo "name": "TF-001",
+guion [{"t":1.0,"type":"click","x":679,"y":364.405}] -> inspector-codigo "name": "TF-001",
+guion [{"t":1.0,"type":"click","x":679,"y":367.405}] -> inspector-codigo "name": "TF-001",
+guion [{"t":1.0,"type":"click","x":680,"y":364.675}] -> inspector-codigo "name": "TF-001",
+guion [{"t":1.0,"type":"click","x":680,"y":367.675}] -> inspector-codigo "name": "TF-001",
+guion [{"t":1.0,"type":"click","x":681,"y":364.945}] -> inspector-codigo "name": "PZ-403",
+guion [{"t":1.0,"type":"click","x":681,"y":367.945}] -> inspector-codigo "name": "PZ-403",
+
+Spec CA-09: "DADO la cadena demo en --scene iso CUANDO se hace clic sobre el medio del trazo de CL-403 ENTONCES
+se elige CL-403, no PZ-403". En 1280 x 800 ningun punto del trazo (ni a +-1,5 pt) elige CL-403.
+La prueba crates/redes-app/src/inspector/tests.rs:674-680 usa 1920 x 1080 y su comentario lo reconoce:
+"In a 1280 × 800 window ... its middle falls on the far diamond of TF-001, which wins".
