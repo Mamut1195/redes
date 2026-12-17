@@ -24,7 +24,7 @@ Set-Location $root
 
 $workspaceCrates = @("redes-core", "redes-cli", "redes-app")
 $architectureGuards = @("facade_only", "module_layers", "io_ports", "function_length", "family_keys",
-    "codes_in_their_table")
+    "codes_in_their_table", "facade_reexports_used")
 $clippyBaselineFile = Join-Path $root "tools/fabrica/clippy-all.baseline"
 $documentsBaselineFile = Join-Path $root "tools/fabrica/documentos.baseline"
 # Paths that never reach a compiled crate or a test fixture.
