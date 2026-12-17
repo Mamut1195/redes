@@ -1,7 +1,7 @@
 # Spec: Vista de cerca — bocas al eje, clic que elige lo que se ve, cadena horneada y halo que se apaga
 
-Estado: aprobada (puerta 1, 16/12)
-Épica: [ROADMAP](../../product/ROADMAP.md), fila 16 «VR — Vista y revisión (pedidos del 16/12)»,
+Estado: entregada (17/12)
+Épica: [ROADMAP](../../../product/ROADMAP.md), fila 16 «VR — Vista y revisión (pedidos del 16/12)»,
 tickets VR-01, VR-02, VR-03 y VR-08 de docs/18 §VR (D149, D151). Diagnóstico de partida:
 `out/inv-vista-2026-12-16/LEEME.md` (síntomas 1, 2 y 6; ninguno lo causó F25-06, todos pasan igual
 en `main`).

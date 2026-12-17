@@ -1,8 +1,8 @@
 # Progreso: Vista de cerca (VR-01, VR-02, VR-03, VR-08)
 
 Rama de integración: `cambio/vista-de-cerca` (sale de `fabrica/retro-2026-12-16`; se entregan juntas)
-Estación actual: revisado (ronda 2, APROBADO)
-Siguiente paso: entregar · lanza: Jonnathan (puerta 3) · puerta pendiente: 3
+Estación actual: entregado el 17/12 (puerta 3 aceptada; fusión local en main y push)
+Siguiente paso: VR-04…07 y paridad CLI–app (ROADMAP 15 y 16) · lanza: agente · puerta pendiente: 1
 Ronda de revisión: —
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.

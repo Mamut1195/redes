@@ -1399,7 +1399,7 @@ versionados); se rehace con el binario release y las órdenes de la cabecera de 
 ### 4.43 Vista de cerca: cadena horneada y clic por el recorrido dibujado (VR-01…VR-08, D149, D151, 16/12/2026)
 
 Portátil de desarrollo (Windows 11, RTX 3060 Laptop, disco local). Evidencias en
-`docs/changes/2026-12-16-vista-de-cerca/evidencia/` (01-tamano-y-horneado.md,
+`docs/changes/archive/2026-12-16-vista-de-cerca/evidencia/` (01-tamano-y-horneado.md,
 01-rendimiento-cadena.md, 05-rejilla-seleccion.md), cada una con sus órdenes.
 
 **Tamaño de la cadena demo horneada en el repo** (`Get-ChildItem demo/biblioteca/horneado -File |
@@ -1452,7 +1452,7 @@ de muchos vértices se midió en la ronda 2 (abajo).
 **Rejilla tras la ronda 2 de revisión (B3, 16/12)**: se guarda con la cámara y el proyecto para los
 que se armó (un clic ya no la rehace) y descarta con la caja de cada tramo lo que no alcanza la vista
 antes de calcular su eje dibujado. Misma orden y máquina; fase nueva del banco con 20 vértices por
-tramo; tres corridas (`docs/changes/2026-12-16-vista-de-cerca/evidencia/r2-rejilla-seleccion.md`):
+tramo; tres corridas (`docs/changes/archive/2026-12-16-vista-de-cerca/evidencia/r2-rejilla-seleccion.md`):
 
 | Cámara | Antes, ms | Después, ms |
 |---|---|---|
