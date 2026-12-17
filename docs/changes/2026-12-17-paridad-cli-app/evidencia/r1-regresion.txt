@@ -1,0 +1,47 @@
+# r1 - regresion.py comparar (main 8c2d4fbc en worktree <localappdata>\fabrica\worktrees\redes\main-r1, rama d305ad85)
+# Listas: scripts/demo.ps1 -ListarTests; main 1931 tests, rama 2039 tests; nuevos en la rama: 122
+
+## python tools/fabrica/regresion.py comparar <tmp>\tests-main.txt <tmp>\tests-rama.txt --spec docs/changes/2026-12-17-paridad-cli-app/spec.md   (spec actual, lista ratificada)
+sin regresión escondida
+exit 0
+
+## mismo con --base main (spec 'aprobada' = primer commit de la rama; por eso marca la enmienda ratificada en d305ad85)
+la sección 'Tests existentes que cambian' de docs/changes/2026-12-17-paridad-cli-app/spec.md cambió después de aprobarse: un cambio a esa lista vuelve a la puerta 1
+test desaparecido sin estar en la spec: redes-app/bin:redes-app::tests::a_flume_shows_the_function_the_design_declares_or_a_dash
+test desaparecido sin estar en la spec: redes-app/bin:redes-app::tests::the_inspector_counts_the_grid_nodes_of_the_terrain
+test desaparecido sin estar en la spec: redes-app/bin:redes-app::tests::the_inspector_weighs_only_with_a_declared_density
+REGRESIÓN: 4 problema(s). Arréglalo o lístalo con motivo en la spec, sección 'Tests existentes que cambian'.
+exit 1
+
+## Tests que desaparecen de main y donde reaparecen en la rama (mismo nombre)
+redes-app/bin:redes-app::piece_labels::tests::a_breakdown_line_reads_quantity_material_dn_class_and_source
+    -> redes-core/lib:redes_core::piece_labels::tests::a_breakdown_line_reads_quantity_material_dn_class_and_source
+redes-app/bin:redes-app::piece_labels::tests::a_breakdown_line_without_material_says_it_has_none
+    -> redes-core/lib:redes_core::piece_labels::tests::a_breakdown_line_without_material_says_it_has_none
+redes-app/bin:redes-app::piece_labels::tests::a_piece_without_breakdown_says_why_and_an_object_without_piece_says_nothing
+    -> redes-core/lib:redes_core::piece_labels::tests::a_piece_without_breakdown_says_why_and_an_object_without_piece_says_nothing
+redes-app/bin:redes-app::piece_labels::tests::a_user_piece_shows_its_missing_row_with_its_reason_and_small_parts_unrounded
+    -> redes-core/lib:redes_core::piece_labels::tests::a_user_piece_shows_its_missing_row_with_its_reason_and_small_parts_unrounded
+redes-app/bin:redes-app::piece_labels::tests::a_value_the_manufacturer_does_not_publish_says_so_once
+    -> redes-core/lib:redes_core::piece_labels::tests::a_value_the_manufacturer_does_not_publish_says_so_once
+redes-app/bin:redes-app::piece_labels::tests::adaptable_measures_say_whether_the_design_gave_them
+    -> redes-core/lib:redes_core::piece_labels::tests::adaptable_measures_say_whether_the_design_gave_them
+redes-app/bin:redes-app::piece_labels::tests::an_unsourced_shape_reads_amber_in_metres
+    -> redes-core/lib:redes_core::piece_labels::tests::an_unsourced_shape_reads_amber_in_metres
+redes-app/bin:redes-app::piece_labels::tests::no_english_parameter_name_leaks_into_the_inspector
+    -> redes-core/lib:redes_core::piece_labels::tests::no_english_parameter_name_leaks_into_the_inspector
+redes-app/bin:redes-app::piece_labels::tests::small_recipe_values_are_not_rounded_into_others
+    -> redes-core/lib:redes_core::piece_labels::tests::small_recipe_values_are_not_rounded_into_others
+redes-app/bin:redes-app::piece_labels::tests::the_valve_box_depth_and_its_cited_shapes_are_not_amber
+    -> redes-core/lib:redes_core::piece_labels::tests::the_valve_box_depth_and_its_cited_shapes_are_not_amber
+redes-app/bin:redes-app::piece_labels::tests::values_show_in_mm_m_or_degrees_followed_by_their_source
+    -> redes-core/lib:redes_core::piece_labels::tests::values_show_in_mm_m_or_degrees_followed_by_their_source
+redes-app/bin:redes-app::tests::a_flume_shows_the_function_the_design_declares_or_a_dash
+    -> redes-core/lib:redes_core::inspector_values::tests::a_flume_shows_the_function_the_design_declares_or_a_dash
+redes-app/bin:redes-app::tests::the_inspector_counts_the_grid_nodes_of_the_terrain
+    -> redes-core/lib:redes_core::inspector_values::tests::the_inspector_counts_the_grid_nodes_of_the_terrain
+redes-app/bin:redes-app::tests::the_inspector_weighs_only_with_a_declared_density
+    -> redes-core/lib:redes_core::cantidades::tests::the_inspector_weighs_only_with_a_declared_density
+
+Justificacion en la spec ('Tests existentes que cambian'): los 11 de piece_labels::tests -> entrada crates/redes-app/src/piece_labels.rs (bajan al nucleo con sus pruebas, CA-06/CA-24);
+los 3 de redes-app::tests -> enmienda del cierre, ticket 02 (crates/redes-app/src/main.rs: a cantidades.rs e inspector_values.rs con el mismo nombre).

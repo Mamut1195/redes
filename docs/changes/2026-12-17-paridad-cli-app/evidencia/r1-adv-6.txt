@@ -1,0 +1,51 @@
+# Adversario r1, escenario 6 (Paridad CLI–app). Binario: target\release\redes.exe de la rama cambio/paridad-cli-app (HEAD d305ad85); main: out\paridad-cli-app\bin-main\redes.exe. Nota: «�» en líneas impresas por python es «—» mal decodificado por la consola.
+=== Escenario 6: copia c6 de la cadena demo
+> redes -p cadena-completa.redes proyecto historial --limite 3   exit=0   [base]
+ok= True exit= 0 error= None total= 31 n= 3 revs= [31, 30, 29] warnings= [] hint= None keys= ['codigo', 'entradas', 'total', 'truncado']
+--- escribir en minúsculas: objeto observar --codigo vl-111 --texto x
+exit=0 ok= True error= None rev= 32
+último journal en el .redes: {"revision": 32, "comando": {"op": "observar", "codigo": "VL-111", "texto": "x"}, "cuando": "2026-12-17T15:26:04Z"}
+--- aprobar con minúsculas por lote (op aprobar_objeto, codigo vl-111)
+exit=3 ok= False error= E_STATE_OBS_ABIERTAS E_STATE_OBS_ABIERTAS: comandos[0] (`aprobar_objeto`): VL-111 tiene 1 observación(es) abierta(s): #1. rev= 32
+último journal en el .redes: {"revision": 32, "comando": {"op": "observar", "codigo": "VL-111", "texto": "x"}, "cuando": "2026-12-17T15:26:04Z"}
+> redes -p cadena-completa.redes proyecto historial --codigo VL-111   exit=0   [mayúsculas]
+ok= True exit= 0 error= None total= 1 n= 1 revs= [32] warnings= [] hint= None keys= ['codigo', 'entradas', 'total', 'truncado']
+> redes -p cadena-completa.redes proyecto historial --codigo vl-111   exit=0   [minúsculas]
+ok= True exit= 0 error= None total= 1 n= 1 revs= [32] warnings= [] hint= None keys= ['codigo', 'entradas', 'total', 'truncado']
+> redes -p cadena-completa.redes proyecto historial --codigo Vl-111   exit=0   [mixto]
+ok= True exit= 0 error= None total= 1 n= 1 revs= [32] warnings= [] hint= None keys= ['codigo', 'entradas', 'total', 'truncado']
+> redes -p cadena-completa.redes proyecto historial --codigo  VL-111    exit=0   [con espacios]
+ok= True exit= 0 error= None total= 0 n= 0 revs= [] warnings= [] hint= None keys= ['codigo', 'entradas', 'total', 'truncado']
+> redes -p cadena-completa.redes proyecto historial --codigo ZZ-999   exit=0   [nunca existió]
+ok= True exit= 0 error= None total= 0 n= 0 revs= [] warnings= [] hint= None keys= ['codigo', 'entradas', 'total', 'truncado']
+> redes -p cadena-completa.redes proyecto historial --codigo    exit=0   [vacío]
+ok= True exit= 0 error= None total= 0 n= 0 revs= [] warnings= [] hint= None keys= ['codigo', 'entradas', 'total', 'truncado']
+> redes -p cadena-completa.redes objeto ver --codigo vl-111   exit=0   [objeto ver minúsculas]
+ok= True exit= 0 error= None total= None n= 0 revs= [] warnings= [] hint= None keys= ['codigo', 'elemento', 'estado', 'familia', 'red', 'secciones', 'subtipo', 'tipo']
+> redes -p cadena-completa.redes objeto ver --codigo VL-111 (sección historial)
+[('historial-32', 'Observado · 2026-12-17T15:26:04Z')]
+> redes -p cadena-completa.redes proyecto historial --limite 0   exit=2   [limite 0]
+ok= False exit= 2 error= E_ARG_INVALID total= None n= 0 revs= [] warnings= [] hint= Omita --limite para las 100 más nuevas, o dé cuántas quiere (--limite 6). keys= []
+> redes -p cadena-completa.redes proyecto historial --limite=-1   exit=2   [limite negativo (con =)]
+ok= False exit= 2 error= E_ARG_INVALID total= None n= 0 revs= [] warnings= [] hint= Omita --limite para las 100 más nuevas, o dé cuántas quiere (--limite 6). keys= []
+> redes -p cadena-completa.redes proyecto historial --limite 99999999999999999999   exit=2   [limite enorme]
+(la última orden --limite 99999999999999999999 sale por clap: 'error: invalid value ... number too large to fit in target type', exit 2, sin sobre JSON)
+> redes -p cadena-completa.redes objeto ver --codigo ' VL-111 '   exit=4
+ok= False E_STATE_NOT_FOUND None
+--- c6b: journal editado a mano: la entrada 32 con codigo 'vl-111' (como lo habría escrito un journal en minúsculas)
+> redes -p cadena-completa.redes proyecto historial --codigo VL-111   exit=0
+ok= True None None total= 0 []
+> redes -p cadena-completa.redes proyecto historial --codigo vl-111   exit=0
+ok= True None None total= 0 []
+> redes -p cadena-completa.redes objeto ver --codigo VL-111 (sección historial)   exit=0
+True None [('historial-ninguno', 'Sin cambios de revisión')]
+--- c6b: la entrada 32 pasa a codigo 'PZ-999' (código que ya no está en el proyecto, solo en el journal)
+> redes -p cadena-completa.redes proyecto historial --codigo PZ-999   exit=0
+ok= True None codigo= PZ-999 total= 1 [(32, {'codigo': 'PZ-999', 'op': 'observar', 'texto': 'x'})]
+> redes -p cadena-completa.redes proyecto historial --codigo pz-999   exit=0
+ok= True None codigo= pz-999 total= 1 [(32, {'codigo': 'PZ-999', 'op': 'observar', 'texto': 'x'})]
+--- c6b: la entrada 32 pasa a codigo 'pz-999' (minúsculas, solo en el journal)
+> redes -p cadena-completa.redes proyecto historial --codigo PZ-999   exit=0
+ok= True None codigo= PZ-999 total= 1 [(32, {'codigo': 'pz-999', 'op': 'observar', 'texto': 'x'})]
+> redes -p cadena-completa.redes proyecto historial --codigo pz-999   exit=0
+ok= True None codigo= pz-999 total= 1 [(32, {'codigo': 'pz-999', 'op': 'observar', 'texto': 'x'})]

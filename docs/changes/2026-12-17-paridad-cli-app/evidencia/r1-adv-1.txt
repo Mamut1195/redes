@@ -1,0 +1,138 @@
+# Adversario r1, escenario 1 (Paridad CLI–app). Binario: target\release\redes.exe de la rama cambio/paridad-cli-app (HEAD d305ad85); main: out\paridad-cli-app\bin-main\redes.exe. Nota: «�» en líneas impresas por python es «—» mal decodificado por la consola.
+=== luz_azimut_grados = -1e-14 (en el .redes)
+> redes -p cadena-completa.redes terreno aspecto
+exit=2
+ok= False error= {'code': 'E_ARG_INVALID', 'severity': 'error', 'message': 'E_ARG_INVALID: --luz-azimut 360: fuera de rango', 'hint': '--luz-azimut (luz_azimut_grados) admite de 0 a menos de 360; nada se cambió.'} azimut= None warnings= []
+redes identico: True
+> redes -p cadena-completa.redes terreno aspecto --curvas si
+exit=2
+ok= False error= {'code': 'E_ARG_INVALID', 'severity': 'error', 'message': 'E_ARG_INVALID: --luz-azimut 360: fuera de rango', 'hint': '--luz-azimut (luz_azimut_grados) admite de 0 a menos de 360; nada se cambió.'} cambiado= None azimut= None
+redes identico: True
+tras: "luz_azimut_grados": -1e-14,
+tras: "luz_azimut_grados": -1e-14,
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut -1e-14
+exit=2
+=== luz_azimut_grados = 360 (en el .redes)
+> redes -p cadena-completa.redes terreno aspecto
+exit=0
+ok= True error= None azimut= 0.0 warnings= []
+redes identico: True
+> redes -p cadena-completa.redes terreno aspecto --curvas si
+exit=0
+ok= True error= None cambiado= True azimut= 0.0
+redes identico: False
+tras: "luz_azimut_grados": 0.0,
+tras: "luz_azimut_grados": 360.0,
+tras: "luz_azimut_grados": 0.0,
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut 360
+exit=2
+ok= False error= E_ARG_INVALID E_ARG_INVALID: --luz-azimut 360: fuera de rango azimut= None
+=== luz_azimut_grados = 360.0 (en el .redes)
+> redes -p cadena-completa.redes terreno aspecto
+exit=0
+ok= True error= None azimut= 0.0 warnings= []
+redes identico: True
+> redes -p cadena-completa.redes terreno aspecto --curvas si
+exit=0
+ok= True error= None cambiado= True azimut= 0.0
+redes identico: False
+tras: "luz_azimut_grados": 0.0,
+tras: "luz_azimut_grados": 360.0,
+tras: "luz_azimut_grados": 0.0,
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut 360.0
+exit=2
+ok= False error= E_ARG_INVALID E_ARG_INVALID: --luz-azimut 360: fuera de rango azimut= None
+=== luz_azimut_grados = 359.9999999999999 (en el .redes)
+> redes -p cadena-completa.redes terreno aspecto
+exit=0
+ok= True error= None azimut= 359.9999999999999 warnings= []
+redes identico: True
+> redes -p cadena-completa.redes terreno aspecto --curvas si
+exit=0
+ok= True error= None cambiado= True azimut= 359.9999999999999
+redes identico: False
+tras: "luz_azimut_grados": 359.9999999999999,
+tras: "luz_azimut_grados": 359.9999999999999,
+tras: "luz_azimut_grados": 359.9999999999999,
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut 359.9999999999999
+exit=0
+ok= True error= None None azimut= 359.9999999999999
+=== luz_azimut_grados = -0.0 (en el .redes)
+> redes -p cadena-completa.redes terreno aspecto
+exit=0
+ok= True error= None azimut= -0.0 warnings= []
+redes identico: True
+> redes -p cadena-completa.redes terreno aspecto --curvas si
+exit=0
+ok= True error= None cambiado= True azimut= -0.0
+redes identico: False
+tras: "luz_azimut_grados": -0.0,
+tras: "luz_azimut_grados": -0.0,
+tras: "luz_azimut_grados": -0.0,
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut -0.0
+exit=0
+ok= True error= None None azimut= -0.0
+=== luz_azimut_grados = 0.0 (en el .redes)
+> redes -p cadena-completa.redes terreno aspecto
+exit=0
+ok= True error= None azimut= 0.0 warnings= []
+redes identico: True
+> redes -p cadena-completa.redes terreno aspecto --curvas si
+exit=0
+ok= True error= None cambiado= True azimut= 0.0
+redes identico: False
+tras: "luz_azimut_grados": 0.0,
+tras: "luz_azimut_grados": 0.0,
+tras: "luz_azimut_grados": 0.0,
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut 0.0
+exit=0
+ok= True error= None None azimut= 0.0
+=== luz_azimut_grados = -1e-300 (en el .redes)
+> redes -p cadena-completa.redes terreno aspecto
+exit=2
+ok= False error= {'code': 'E_ARG_INVALID', 'severity': 'error', 'message': 'E_ARG_INVALID: --luz-azimut 360: fuera de rango', 'hint': '--luz-azimut (luz_azimut_grados) admite de 0 a menos de 360; nada se cambió.'} azimut= None warnings= []
+redes identico: True
+> redes -p cadena-completa.redes terreno aspecto --curvas si
+exit=2
+ok= False error= {'code': 'E_ARG_INVALID', 'severity': 'error', 'message': 'E_ARG_INVALID: --luz-azimut 360: fuera de rango', 'hint': '--luz-azimut (luz_azimut_grados) admite de 0 a menos de 360; nada se cambió.'} cambiado= None azimut= None
+redes identico: True
+tras: "luz_azimut_grados": -1e-300,
+tras: "luz_azimut_grados": -1e-300,
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut -1e-300
+exit=2
+=== luz_azimut_grados = 1e-320 (en el .redes)
+> redes -p cadena-completa.redes terreno aspecto
+exit=0
+ok= True error= None azimut= 1e-320 warnings= []
+redes identico: True
+> redes -p cadena-completa.redes terreno aspecto --curvas si
+exit=0
+ok= True error= None cambiado= True azimut= 1e-320
+redes identico: False
+tras: "luz_azimut_grados": 1e-320,
+tras: "luz_azimut_grados": 1e-320,
+tras: "luz_azimut_grados": 1e-320,
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut 1e-320
+exit=0
+ok= True error= None None azimut= 1e-320
+=== complemento: .redes con luz_azimut_grados = -1e-14
+> redes -p cadena-completa.redes proyecto info
+exit=0
+{"schema":"redes.envelope/1","ok":true,"command":"proyecto.info","request_id":"req_9af22e4c","project":{"id":"prj_5b6987da","path":"cadena-completa.redes","name":"Cadena completa · San Bartolo","crs":"EPSG:32717","units":"si","revision":32},"data":{"archivo":"cadena-completa.redes","arcos":49,"bbox":[755115.0,9785415.0,758685.0,9787485.0],"capas":{"agua":56,"comun":11,"saneamiento":53},"catalogos":[{"accesorios":16,"archivo":"pvc-plastigama-presion-ec.catalogo.json","asignacion":{"codigos":["TB-201","TB-202","TB-203","TB-204","TB-205","AX-001","AX-002","AX-003"],"nivel":"tramos"},"documento":"
+> redes -p cadena-completa.redes objeto lista
+exit=0
+{"schema":"redes.envelope/1","ok":true,"command":"objeto.lista","request_id":"req_62b36c39","project":{"id":"prj_5b6987da","path":"cadena-completa.redes","name":"Cadena completa · San Bartolo","crs":"EPSG:32717","units":"si","revision":32},"data":{"items":[{"codigo":"BC-001","cota_solera":3226.9,"e":757945.0,"estado":"pendiente","familia":"agua.bocatoma","n":9786510.0,"nota":null,"red":"agua","subtipo":"barraje_fijo"},{"codigo":"RJ-001","cota_solera":3224.21,"e":757930.0,"estado":"pendiente","familia":"comun.reja","n":9786503.0,"nota":null,"red":"comun","subtipo":"gruesos_manual"},{"codigo":"D
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut=-1e-14
+exit=2
+{"schema":"redes.envelope/1","ok":false,"command":"terreno.aspecto","request_id":"req_eb48da1d","project":{"id":"prj_5b6987da","path":"cadena-completa.redes","name":"Cadena completa · San Bartolo","crs":"EPSG:32717","units":"si","revision":32},"data":null,"artifacts":[],"diagnostics":[{"code":"E_ARG_INVALID","severity":"error","message":"E_ARG_INVALID: --luz-azimut -0.00000000000001: fuera de rango","hint":"--luz-azimut (luz_azimut_grados) admite de 0 a menos de 360; nada se cambió."}],"warnings":[],"explain":null,"pagination":null,"units":{"system":"si","length":"m","area":"m2","volume":"m3",
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut 315
+exit=0
+{"schema":"redes.envelope/1","ok":true,"command":"terreno.aspecto","request_id":"req_eb48da1d","project":{"id":"prj_5b6987da","path":"cadena-completa.redes","name":"Cadena completa · San Bartolo","crs":"EPSG:32717","units":"si","revision":32},"data":{"aspecto":{"curvas":{"intervalo_m":1.0,"maestra_cada":5,"rotulos":true,"visibles":false},"densidad":{"lado_max_m":50.0,"visible":false},"luz_altura_grados":45.0,"luz_azimut_grados":315.0,"ortofoto":{"mostrar":true,"opacidad":1.0,"sombreado":false},"rampa":"hipsometrica","rampa_cota_max":"auto","rampa_cota_min":"auto","rampa_opacidad":1.0,"sombread
+> redes -p cadena-completa.redes terreno aspecto --luz-azimut -1e-14
+exit=2
+error: unexpected argument '-1' found
+
+Usage: redes.exe terreno aspecto [OPTIONS]
+
+For more information, try '--help'.
+

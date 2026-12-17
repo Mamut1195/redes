@@ -1,0 +1,40 @@
+# Adversario r1, escenario 2 (Paridad CLI–app). Binario: target\release\redes.exe de la rama cambio/paridad-cli-app (HEAD d305ad85); main: out\paridad-cli-app\bin-main\redes.exe. Nota: «�» en líneas impresas por python es «—» mal decodificado por la consola.
+=== copia c2: PZ-408 movido a (753000, 9783000), PZ-407 a (756570, 9785405); terreno de 8400 puntos
+> redes -p cadena-completa.redes objeto ver --codigo PZ-408   (7 corridas)
+  ok=True exit=0  texto='—' valor=
+  punta a punta ms: 24, 21, 20, 20, 21, 21, 20   meta.duration_ms: 7, 6, 6, 6, 6, 6, 6
+> redes -p cadena-completa.redes objeto ver --codigo PZ-407   (7 corridas)
+  ok=True exit=0  texto='12 pts/ha' valor=12
+  punta a punta ms: 20, 19, 20, 20, 20, 20, 20   meta.duration_ms: 6, 6, 6, 6, 6, 6, 6
+> redes -p cadena-completa.redes objeto ver --codigo PZ-406   (7 corridas)
+  ok=True exit=0  texto='9 pts/ha' valor=9
+  punta a punta ms: 24, 20, 35, 20, 20, 21, 20   meta.duration_ms: 9, 6, 21, 6, 6, 6, 6
+> redes -p cadena-completa.redes objeto ver --codigo TB-112   (7 corridas)
+  ok=True exit=0  sin fila inspector-densidad
+  punta a punta ms: 20, 23, 19, 23, 19, 19, 19   meta.duration_ms: 6, 6, 6, 6, 6, 6, 6
+=== copia c3: c2 + importar topografia de una malla sintética 1200x900 a 3 m (1 080 000 puntos); PZ-408 fuera (753000, 9783000)
+> redes -p cadena-completa.redes proyecto info  (terreno)
+{"contorno": false, "datum_vertical": "egm2008", "huecos": 0, "nodos_malla": 1080000, "nombre": "guamote-glo30", "puntos": 1080000, "puntos_levantamiento": 0, "quiebres": 0, "triangulos": 2155802}
+> redes -p cadena-completa.redes objeto ver --codigo PZ-408   (5 corridas)
+  ok=True texto='—' valor=
+  punta a punta ms: 73, 69, 67, 68, 71   meta.duration_ms: 51, 52, 50, 51, 51
+> redes -p cadena-completa.redes objeto ver --codigo PZ-407   (5 corridas)
+  ok=True texto='1122 pts/ha' valor=1122
+  punta a punta ms: 73, 78, 84, 74, 101   meta.duration_ms: 56, 60, 67, 57, 81
+> redes -p cadena-completa.redes objeto ver --codigo PZ-406   (5 corridas)
+  ok=True texto='1122 pts/ha' valor=1122
+  punta a punta ms: 73, 74, 76, 72, 75   meta.duration_ms: 56, 56, 59, 55, 57
+> redes -p cadena-completa.redes objeto ver --codigo TB-112   (5 corridas)
+  ok=True sin fila inspector-densidad
+  punta a punta ms: 66, 72, 78, 68, 72   meta.duration_ms: 51, 56, 61, 51, 53
+> redes -p cadena-completa.redes proyecto info (referencia de abrir)  ms: 65, 66, 72
+=== 2b: c2 (PZ-407 a 10 m al sur del borde de la superficie, PZ-408 a 2 km) con la capa Densidad encendida; ficha CLI vs inspector
+> redes -p cadena-completa.redes terreno aspecto --densidad si   exit=0
+> redes-app --snap <tmp>\snaps\pz-407.png --tree <tmp>\snaps\pz-407.tree.json --scene iso --seleccion PZ-407 <tmp>\c2\cadena-completa.redes   exit=0
+> redes -p cadena-completa.redes objeto ver --codigo PZ-407   exit=0
+  inspector-densidad | CLI: [('12 pts/ha', 12.0)] | app: ['densidad levantamiento', '12 pts/ha']
+  inspector-cota-terreno | CLI: [('3101.830 m', 3101.83)] | app: ['Cota terreno', '3101.830', 'm']
+> redes-app --snap <tmp>\snaps\pz-408.png --tree <tmp>\snaps\pz-408.tree.json --scene iso --seleccion PZ-408 <tmp>\c2\cadena-completa.redes   exit=0
+> redes -p cadena-completa.redes objeto ver --codigo PZ-408   exit=0
+  inspector-densidad | CLI: [('�', None)] | app: ['densidad levantamiento', '�']
+  inspector-cota-terreno | CLI: [('3087.730 m', 3087.73)] | app: ['Cota terreno', '3087.730', 'm']

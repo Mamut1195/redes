@@ -1,0 +1,29 @@
+# r1 - video y capturas frente a HEAD (2026-12-17)
+## git log --oneline -3
+d305ad85 Ratificación de la lista ampliada de tests que cambian (ROADMAP 15)
+5ecd94ef Traspaso: Paridad CLI–app construida, lista para revisar; check -Completo verde sobre 1133d9f6, demo y capturas de CA-25 rehechas con ese commit, y salidas de regresion.py y documentos.py en evidencia (Paridad CLI–app 12, ROADMAP 15)
+1133d9f6 La prueba de CA-25 copia la cadena desde inspector/tests.rs, el archivo de pruebas que puede tocar el disco (guardia io_ports) (Paridad CLI–app 12, ROADMAP 15)
+## .commit del video (<home>\.fabrica\demos\redes\2026-12-17-paridad-cli-app\paridad-cli-app.mp4.commit)
+1133d9f6e20074f8caf9c350c420a8302f800bdc
+## .commit de las capturas (out/paridad-cli-app/final/*.commit)
+af001-abajo-1000.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+af001-abajo-500.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+af001-aforador.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+ax001-abajo-1000.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+ax001-abajo-500.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+ax001-catalogo.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+sin-seleccion.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+tb112.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+vl111-abajo-1000.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+vl111-abajo-500.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+vl111.commit: 1133d9f6e20074f8caf9c350c420a8302f800bdc
+## git diff --stat 1133d9f6..HEAD
+ .../evidencia/12-capturas-ca25.txt                 |    2 +-
+ .../evidencia/12-check-completo.txt                | 3161 ++++++++++++++++++++
+ .../evidencia/12-check.txt                         | 2880 ++++++++++++++++++
+ .../evidencia/12-documentos-tests.txt              |    1 +
+ .../evidencia/12-regresion.txt                     |    4 +
+ .../changes/2026-12-17-paridad-cli-app/progress.md |   29 +-
+ 6 files changed, 6069 insertions(+), 8 deletions(-)
+## git diff --stat 1133d9f6..HEAD -- . ':!docs'
+(vacio = ningun cambio fuera de docs/)

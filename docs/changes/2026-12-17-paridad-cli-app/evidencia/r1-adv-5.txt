@@ -1,0 +1,66 @@
+# Adversario r1, escenario 5 (Paridad CLI–app). Binario: target\release\redes.exe de la rama cambio/paridad-cli-app (HEAD d305ad85); main: out\paridad-cli-app\bin-main\redes.exe. Nota: «�» en líneas impresas por python es «—» mal decodificado por la consola.
+=== Escenario 5: mismo .redes (copia c5 de la cadena demo), main = out\paridad-cli-app\bin-main\redes.exe, rama = target\release\redes.exe
+> redes -p cadena-completa.redes objeto lista   exit main=0 rama=0   .redes idéntico=True
+ok main=True rama=True  exit main=0 rama=0  error main=None rama=None
+  campos perdidos en la rama: []
+  tipos cambiados: []
+  orden de claves cambiado en: []
+  campos ganados: ['$.data.items[].red']
+  valores comunes distintos (0): []
+> redes -p cadena-completa.redes objeto lista --familia saneamiento.pozo --estado pendiente   exit main=0 rama=0   .redes idéntico=True
+ok main=True rama=True  exit main=0 rama=0  error main=None rama=None
+  campos perdidos en la rama: []
+  tipos cambiados: []
+  orden de claves cambiado en: []
+  campos ganados: ['$.data.items[].red']
+  valores comunes distintos (0): []
+> redes -p cadena-completa.redes objeto lista --estado otro   exit main=0 rama=0   .redes idéntico=True
+ok main=True rama=True  exit main=0 rama=0  error main=None rama=None
+  campos perdidos en la rama: []
+  tipos cambiados: []
+  orden de claves cambiado en: []
+  campos ganados: []
+  valores comunes distintos (0): []
+> redes -p cadena-completa.redes proyecto info   exit main=0 rama=0   .redes idéntico=True
+ok main=True rama=True  exit main=0 rama=0  error main=None rama=None
+  campos perdidos en la rama: []
+  tipos cambiados: []
+  orden de claves cambiado en: []
+  campos ganados: ['$.data.capas', '$.data.capas.agua', '$.data.capas.comun', '$.data.capas.saneamiento', '$.data.terreno.nodos_malla']
+  valores comunes distintos (0): []
+> redes -p cadena-completa.redes perfil --tramos CL-302,CL-303,CL-304   exit main=0 rama=0   .redes idéntico=True
+ok main=True rama=True  exit main=0 rama=0  error main=None rama=None
+  campos perdidos en la rama: []
+  tipos cambiados: []
+  orden de claves cambiado en: []
+  campos ganados: []
+  valores comunes distintos (0): []
+> redes -p cadena-completa.redes perfil --desde PZ-301 --hasta PZ-304   exit main=0 rama=0   .redes idéntico=True
+ok main=True rama=True  exit main=0 rama=0  error main=None rama=None
+  campos perdidos en la rama: []
+  tipos cambiados: []
+  orden de claves cambiado en: []
+  campos ganados: []
+  valores comunes distintos (0): []
+> redes -p cadena-completa.redes perfil --tramos NO-EXISTE   exit main=4 rama=4   .redes idéntico=True
+ok main=False rama=False  exit main=4 rama=4  error main=E_STATE_NOT_FOUND rama=E_STATE_NOT_FOUND
+  campos perdidos en la rama: []
+  tipos cambiados: []
+  orden de claves cambiado en: []
+  campos ganados: []
+  valores comunes distintos (2): ['$.diagnostics[0].hint: "Use `--tramos T1,T2` (consecutivos) o `--desde P1 --hasta P9`." -> "Elija una sola forma: `--colector X` (un tramo o un pozo), `--tramos T1,T2` (co', '$.error.hint: "Use `--tramos T1,T2` (consecutivos) o `--desde P1 --hasta P9`." -> "Elija una sola forma: `--colector X` (un tramo o un pozo), `--tramos T1,T2` (co']
+> redes -p cadena-completa.redes --dry-run aplicar --comandos <tmp>\lote5.json   exit main=0 rama=0   .redes idéntico=True
+ok main=True rama=True  exit main=0 rama=0  error main=None rama=None
+  campos perdidos en la rama: []
+  tipos cambiados: []
+  orden de claves cambiado en: []
+  campos ganados: []
+  valores comunes distintos (0): []
+> redes -p cadena-completa.redes aplicar --comandos <tmp>\lote5.json   (main en c5m, rama en c5b)   exit main=0 rama=0
+ok main=True rama=True  exit main=0 rama=0  error main=None rama=None
+  campos perdidos en la rama: []
+  tipos cambiados: []
+  orden de claves cambiado en: []
+  campos ganados: []
+  valores comunes distintos (0): []
+  .redes resultantes iguales salvo journal.cuando: True

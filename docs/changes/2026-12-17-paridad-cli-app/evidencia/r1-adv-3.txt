@@ -1,0 +1,57 @@
+# Adversario r1, escenario 3 (Paridad CLI–app). Binario: target\release\redes.exe de la rama cambio/paridad-cli-app (HEAD d305ad85); main: out\paridad-cli-app\bin-main\redes.exe. Nota: «�» en líneas impresas por python es «—» mal decodificado por la consola.
+=== Escenario 3: copia c4 = cadena demo + biblioteca fijar VL-111 + importar catalogo PVC agua
+comparador: <tmp>\cmp3.py (texto de la fila CLI vs hojas de accesibilidad del elemento con la misma clave en --tree)
+> redes-app --snap <tmp>\snaps\cl-307.png --tree <tmp>\snaps\cl-307.tree.json --scene iso --seleccion CL-307 <tmp>\c4\cadena-completa.redes
+exit=0
+> redes -p cadena-completa.redes objeto ver --codigo CL-307
+exit=0
+codigo=CL-307 tipo=tramo filas CLI=74 claves app=210
+  DISTINTO inspector-atributos: CLI etiqueta='atributos' texto='Atributos (3 de 29 declarados)' | app hojas=['ATRIBUTOS (3 DE 29 DECLARADOS)']
+  iguales=73 distintos=1
+  claves CLI sin elemento en el --tree (fuera de pantalla o sin clave en la app): []
+  claves del inspector en --tree sin fila en la CLI: ['inspector-cuerpo', 'inspector-familia', 'inspector-codigo', 'inspector-estado', 'inspector-subtipo', 'inspector-geometria', 'attr-fuente-material', 'attr-sin-dato']
+> redes-app --snap <tmp>\snaps\ca-002.png --tree <tmp>\snaps\ca-002.tree.json --scene iso --seleccion CA-002 <tmp>\c4\cadena-completa.redes
+exit=0
+> redes -p cadena-completa.redes objeto ver --codigo CA-002
+exit=0
+codigo=CA-002 tipo=nodo filas CLI=65 claves app=198
+  DISTINTO inspector-atributos: CLI etiqueta='atributos' texto='Atributos (10 de 26 declarados)' | app hojas=['ATRIBUTOS (10 DE 26 DECLARADOS)']
+  iguales=63 distintos=1
+  claves CLI sin elemento en el --tree (fuera de pantalla o sin clave en la app): ['inspector-densidad']
+  claves del inspector en --tree sin fila en la CLI: ['inspector-cuerpo', 'inspector-familia', 'inspector-codigo', 'inspector-estado', 'inspector-subtipo', 'inspector-geometria', 'elemento-elegir', 'attr-fuente-material', 'attr-sin-dato']
+> redes-app --snap <tmp>\snaps\bc-001.png --tree <tmp>\snaps\bc-001.tree.json --scene iso --seleccion BC-001 <tmp>\c4\cadena-completa.redes
+exit=0
+> redes -p cadena-completa.redes objeto ver --codigo BC-001
+exit=0
+codigo=BC-001 tipo=nodo filas CLI=66 claves app=197
+  DISTINTO inspector-atributos: CLI etiqueta='atributos' texto='Atributos (9 de 31 declarados)' | app hojas=['ATRIBUTOS (9 DE 31 DECLARADOS)']
+  iguales=64 distintos=1
+  claves CLI sin elemento en el --tree (fuera de pantalla o sin clave en la app): ['inspector-densidad']
+  claves del inspector en --tree sin fila en la CLI: ['inspector-cuerpo', 'inspector-familia', 'inspector-codigo', 'inspector-estado', 'inspector-subtipo', 'inspector-geometria', 'elemento-elegir', 'attr-fuente-material', 'attr-sin-dato']
+> redes-app --snap <tmp>\snaps\ti-001.png --tree <tmp>\snaps\ti-001.tree.json --scene iso --seleccion TI-001 <tmp>\c4\cadena-completa.redes
+exit=0
+> redes -p cadena-completa.redes objeto ver --codigo TI-001
+exit=0
+codigo=TI-001 tipo=nodo filas CLI=71 claves app=177
+  DISTINTO inspector-atributos: CLI etiqueta='atributos' texto='Atributos (11 de 33 declarados)' | app hojas=['ATRIBUTOS (11 DE 33 DECLARADOS)']
+  iguales=69 distintos=1
+  claves CLI sin elemento en el --tree (fuera de pantalla o sin clave en la app): ['inspector-densidad']
+  claves del inspector en --tree sin fila en la CLI: ['inspector-cuerpo', 'inspector-familia', 'inspector-codigo', 'inspector-estado', 'inspector-subtipo', 'inspector-geometria', 'elemento-elegir', 'attr-fuente-espesor_pared', 'attr-sin-dato']
+> redes-app --snap <tmp>\snaps\tb-204.png --tree <tmp>\snaps\tb-204.tree.json --scene iso --seleccion TB-204 <tmp>\c4\cadena-completa.redes
+exit=0
+> redes -p cadena-completa.redes objeto ver --codigo TB-204
+exit=0
+codigo=TB-204 tipo=tramo filas CLI=76 claves app=225
+  DISTINTO inspector-atributos: CLI etiqueta='atributos' texto='Atributos (4 de 32 declarados)' | app hojas=['ATRIBUTOS (4 DE 32 DECLARADOS)']
+  iguales=75 distintos=1
+  claves CLI sin elemento en el --tree (fuera de pantalla o sin clave en la app): []
+  claves del inspector en --tree sin fila en la CLI: ['inspector-cuerpo', 'inspector-familia', 'inspector-codigo', 'inspector-estado', 'inspector-subtipo', 'inspector-geometria', 'attr-fuente-clase_tuberia', 'attr-sin-dato']
+> redes-app --snap <tmp>\snaps\ds-001.png --tree <tmp>\snaps\ds-001.tree.json --scene iso --seleccion DS-001 <tmp>\c4\cadena-completa.redes
+exit=0
+> redes -p cadena-completa.redes objeto ver --codigo DS-001
+exit=0
+codigo=DS-001 tipo=nodo filas CLI=63 claves app=189
+  DISTINTO inspector-atributos: CLI etiqueta='atributos' texto='Atributos (10 de 37 declarados)' | app hojas=['ATRIBUTOS (10 DE 37 DECLARADOS)']
+  iguales=61 distintos=1
+  claves CLI sin elemento en el --tree (fuera de pantalla o sin clave en la app): ['inspector-densidad']
+  claves del inspector en --tree sin fila en la CLI: ['inspector-cuerpo', 'inspector-familia', 'inspector-codigo', 'inspector-estado', 'inspector-subtipo', 'inspector-geometria', 'elemento-elegir', 'attr-fuente-material', 'attr-sin-dato']

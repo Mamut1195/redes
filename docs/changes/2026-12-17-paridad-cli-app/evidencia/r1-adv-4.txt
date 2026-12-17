@@ -1,0 +1,66 @@
+# Adversario r1, escenario 4 (Paridad CLI–app). Binario: target\release\redes.exe de la rama cambio/paridad-cli-app (HEAD d305ad85); main: out\paridad-cli-app\bin-main\redes.exe. Nota: «�» en líneas impresas por python es «—» mal decodificado por la consola.
+=== Escenario 4: guardia PARIDAD (cargo test -p redes-app paridad::); el test usa crate::cli_equals_app::redes_binary(), el primer redes.exe en los ancestros del test: target\debug\deps\redes.exe
+hash target\debug\deps\redes.exe encontrado (17/12 10:07, sin 'objeto ver' en esquema): 02832D95…
+--- A) binario encontrado en target\debug\deps (sin objeto ver)
+test paridad::tests::ca23_the_guard_sees_a_broken_route ... ok
+test paridad::tests::ca24_the_guard_sees_a_different_text ... ok
+test paridad::tests::ca23_an_op_without_its_own_command_fails_the_guard ... FAILED
+test paridad::tests::ca23_every_route_of_the_table_exists ... FAILED
+test paridad::tests::ca22_every_key_of_the_window_has_its_row ... FAILED
+test paridad::tests::ca22_a_new_button_without_its_row_fails_the_guard ... ok
+test paridad::tests::ca24_no_value_of_the_inspector_escapes_the_comparison ... FAILED
+test paridad::tests::ca24_every_datum_of_the_window_is_its_command_s_text ... FAILED
+Exact("inspector-codigo"): la orden «objeto ver» no está en redes esquema
+Exact("inspector-familia"): la orden «objeto ver» no está en redes esquema
+Exact("inspector-subtipo"): la orden «objeto ver» no está en redes esquema
+Exact("inspector-estado"): la orden «objeto ver» no está en redes esquema
+Prefix("inspector-"): la orden «objeto ver» no está en redes esquema
+Exact("inspector-atributos"): la orden «objeto ver» no está en redes esquema
+Prefix("attr-"): la orden «objeto ver» no está en redes esquema
+Prefix("attr-fuente-"): la orden «objeto ver» no está en redes esquema
+Prefix("dato-"): la orden «objeto ver» no está en redes esquema
+Prefix("tramo-"): la orden «objeto ver» no está en redes esquema
+Prefix("tramo-fuente-"): la orden «objeto ver» no está en redes esquema
+Prefix("longitud-"): la orden «objeto ver» no está en redes esquema
+Prefix("longitud-fuente-"): la orden «objeto ver» no está en redes esquema
+Prefix("despiece-"): la orden «objeto ver» no está en redes esquema
+Prefix("catalogo-"): la orden «objeto ver» no está en redes esquema
+Prefix("elemento-"): la orden «objeto ver» no está en redes esquema
+Prefix("pieza-"): la orden «objeto ver» no está en redes esquema
+--- B) target\debug\deps\redes.exe = target\release\redes.exe de la rama (con objeto ver)
+test paridad::tests::ca23_the_guard_sees_a_broken_route ... ok
+test paridad::tests::ca24_the_guard_sees_a_different_text ... ok
+test paridad::tests::ca23_an_op_without_its_own_command_fails_the_guard ... ok
+test paridad::tests::ca23_every_route_of_the_table_exists ... ok
+test paridad::tests::ca22_a_new_button_without_its_row_fails_the_guard ... ok
+test paridad::tests::ca24_no_value_of_the_inspector_escapes_the_comparison ... ok
+test paridad::tests::ca22_every_key_of_the_window_has_its_row ... ok
+test paridad::tests::ca24_every_datum_of_the_window_is_its_command_s_text ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 326 filtered out; finished in 7.40s
+--- C) target\debug\deps\redes.exe = out\paridad-cli-app\bin-main\redes.exe (main, sin objeto ver)
+test paridad::tests::ca23_the_guard_sees_a_broken_route ... ok
+test paridad::tests::ca24_the_guard_sees_a_different_text ... ok
+test paridad::tests::ca23_an_op_without_its_own_command_fails_the_guard ... FAILED
+test paridad::tests::ca23_every_route_of_the_table_exists ... FAILED
+test paridad::tests::ca22_every_key_of_the_window_has_its_row ... FAILED
+test paridad::tests::ca24_no_value_of_the_inspector_escapes_the_comparison ... FAILED
+test paridad::tests::ca22_a_new_button_without_its_row_fails_the_guard ... ok
+test paridad::tests::ca24_every_datum_of_the_window_is_its_command_s_text ... FAILED
+Exact("inspector-codigo"): la orden «objeto ver» no está en redes esquema
+Exact("inspector-familia"): la orden «objeto ver» no está en redes esquema
+Exact("inspector-subtipo"): la orden «objeto ver» no está en redes esquema
+Exact("inspector-estado"): la orden «objeto ver» no está en redes esquema
+Prefix("inspector-"): la orden «objeto ver» no está en redes esquema
+Exact("inspector-atributos"): la orden «objeto ver» no está en redes esquema
+Prefix("attr-"): la orden «objeto ver» no está en redes esquema
+Prefix("attr-fuente-"): la orden «objeto ver» no está en redes esquema
+Prefix("dato-"): la orden «objeto ver» no está en redes esquema
+Prefix("tramo-"): la orden «objeto ver» no está en redes esquema
+Prefix("tramo-fuente-"): la orden «objeto ver» no está en redes esquema
+Prefix("longitud-"): la orden «objeto ver» no está en redes esquema
+Prefix("longitud-fuente-"): la orden «objeto ver» no está en redes esquema
+Prefix("despiece-"): la orden «objeto ver» no está en redes esquema
+Prefix("catalogo-"): la orden «objeto ver» no está en redes esquema
+Prefix("elemento-"): la orden «objeto ver» no está en redes esquema
+Prefix("pieza-"): la orden «objeto ver» no está en redes esquema
+restaurado: deps 02832D9511CA0379F5567AC27B759F023F6B3F15723E4EA51327EDA7854E73BC / debug 02832D9511CA0379F5567AC27B759F023F6B3F15723E4EA51327EDA7854E73BC

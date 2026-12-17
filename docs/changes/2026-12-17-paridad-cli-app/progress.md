@@ -1,8 +1,8 @@
 # Progreso: Paridad CLI–app
 
 Rama de integración: `cambio/paridad-cli-app`
-Estación actual: construido (listo para revisar)
-Siguiente paso: revisar · lanza: agente · puerta pendiente: ninguna hasta la 3
+Estación actual: revisar, ronda 1: CAMBIOS REQUERIDOS (verify.md: B1, B2)
+Siguiente paso: arreglo de la ronda 2 (B1, B2 y observaciones 1–4) · lanza: agente · puerta pendiente: ninguna hasta la 3
 Ronda de revisión: —
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.

@@ -1,0 +1,273 @@
+# r1 - mutacion sobre el diff (HEAD d305ad85)
+# Nombres: bloques de scripts/mutar.ps1 añadidos (95) o reapuntados (25) frente a main (comparacion bloque a bloque; 0 quitados).
+# Cada uno: pwsh -NoProfile -File scripts/mutar.ps1 -Solo <nombre>, con CARGO_INCREMENTAL=1 CARGO_BUILD_JOBS=2;
+# la salida de cargo se guardo con un envoltorio transparente de cargo en PATH (mutar.ps1 sin tocar) para distinguir
+# 'prueba que falla' (linea 'test X ... FAILED', sin error de compilacion) de 'solo no compila' (error[E...] / could not compile).
+# Columnas: nombre, clase, salida de mutar.ps1 y segundos, pruebas FAILED, error de compilacion
+
+pieza-sin-catalogo-callada	prueba	exit=0	10s	FAILED: ca06_a_piece_without_catalogue_reads_like_the_inspector	compile_error=False
+medida-adaptable-mm-sin-metros	prueba	exit=0	76s	FAILED: piece_labels::tests::adaptable_measures_say_whether_the_design_gave_them	compile_error=False
+despiece-peso-perdido	prueba	exit=0	11s	FAILED: ca06_a_breakdown_with_its_weight_reads_like_the_inspector	compile_error=False
+historial-sin-invertir	prueba	exit=0	103s	FAILED: inspector_values::tests::the_history_of_an_object_is_its_review_changes_newest_first	compile_error=False
+historial-sin-asignar-elemento	prueba	exit=0	72s	FAILED: inspector_values::tests::the_history_of_an_object_is_its_review_changes_newest_first	compile_error=False
+colector-por-ultimo-tramo	prueba	exit=0	60s	FAILED: perfil::tests::the_collector_through_a_node_is_that_of_its_first_link	compile_error=False
+red-comun-es-agua	prueba	exit=0	90s	FAILED: view::tests::a_network_layer_is_named_like_the_cli_names_the_networks	compile_error=False
+red-del-objeto-distinta-del-arbol	prueba	exit=0	26s	FAILED: network_tree::tests::the_network_the_core_names_is_the_layer_of_the_tree	compile_error=False
+peso-texto-densidad-sin-fuente	prueba	exit=0	49s	FAILED: cantidades::tests::the_inspector_weighs_only_with_a_declared_density	compile_error=False
+densidad-punto-sin-contar	prueba	exit=0	51s	FAILED: terrain_quality::point_density_tests::the_density_on_each_node_of_the_chain_is_the_inspectors, terrain_quality::point_density_tests::the_density_at_a_spot_is_the_masks	compile_error=False
+densidad-punto-sin-umbral	prueba	exit=0	54s	FAILED: terrain_quality::point_density_tests::the_density_at_a_spot_is_the_masks	compile_error=False
+densidad-punto-sin-centroide	prueba	exit=0	52s	FAILED: terrain_quality::point_density_tests::a_spot_is_marked_by_the_same_cells_as_the_mask	compile_error=False
+densidad-punto-recorre-todo	prueba	exit=0	60s	FAILED: terrain_quality::point_density_tests::the_density_at_a_spot_looks_only_at_the_triangles_near_it	compile_error=False
+inspector-desde-sin-clave	prueba	exit=0	33s	FAILED: inspector::value_keys_tests::ca24_every_value_of_the_pipe_has_a_key_and_its_text	compile_error=False
+inspector-historial-clave-compartida	prueba	exit=0	13s	FAILED: inspector::value_keys_tests::ca24_every_value_of_the_valve_has_a_key_and_its_text	compile_error=False
+inspector-pieza-clave-compartida	prueba	exit=0	15s	FAILED: inspector::value_keys_tests::ca24_every_value_of_the_pipe_has_a_key_and_its_text	compile_error=False
+inspector-terreno-sin-clave	prueba	exit=0	10s	FAILED: inspector::value_keys_tests::ca24_every_value_of_the_project_has_a_key_and_its_text	compile_error=False
+ficha-desde-hasta-cruzados	prueba	exit=0	12s	FAILED: ca01_the_card_of_a_pipe_names_its_ends	compile_error=False
+ficha-desde-perdido	prueba	exit=0	11s	FAILED: ca01_the_card_of_a_pipe_names_its_ends	compile_error=False
+ficha-guion-con-cero	prueba	exit=0	11s	FAILED: ca08_data_weight_attributes_and_what_the_origin_did_not_bring	compile_error=False
+ficha-dn-con-cero	prueba	exit=0	10s	FAILED: ca02_the_pipe_geometry_with_its_figures_and_sources	compile_error=False
+ficha-latitud-sin-crs	prueba	exit=0	13s	FAILED: ca03_the_manhole_geometry_and_no_latitude_without_a_crs	compile_error=False
+ficha-atributos-al-reves	prueba	exit=0	18s	FAILED: ca08_data_weight_attributes_and_what_the_origin_did_not_bring	compile_error=False
+ficha-sin-dato-con-valor	prueba	exit=0	18s	FAILED: ca08_data_weight_attributes_and_what_the_origin_did_not_bring	compile_error=False
+ficha-peso-sin-fuente	prueba	exit=0	13s	FAILED: ca08_data_weight_attributes_and_what_the_origin_did_not_bring	compile_error=False
+ficha-funcion-guion-con-valor	prueba	exit=0	17s	FAILED: ca08_data_weight_attributes_and_what_the_origin_did_not_bring	compile_error=False
+ficha-discrepancia-omitida	prueba	exit=0	18s	FAILED: ca04_the_drawing_notes_of_a_pinned_valve_and_of_its_fallback	compile_error=False
+ficha-discrepancia-signo	prueba	exit=0	16s	FAILED: ca04_the_drawing_notes_of_a_pinned_valve_and_of_its_fallback	compile_error=False
+ficha-elemento-no-encontrado-como-encontrado	prueba	exit=0	30s	FAILED: ca05_the_element_found_not_found_or_none	compile_error=False
+ficha-elemento-no-encontrado-con-otra-clave	prueba	exit=0	11s	FAILED: ca05_the_element_found_not_found_or_none	compile_error=False
+ficha-catalogo-sin-catalogos	prueba	exit=0	13s	FAILED: ca07_the_catalogue_of_a_fitting_or_why_none	compile_error=False
+ficha-densidad-lado-por-omision	prueba	exit=0	12s	FAILED: ca10_the_density_with_the_side_in_force_and_off_the_surface	compile_error=False
+ficha-densidad-otro-lado	prueba	exit=0	83s	FAILED: object_card::tests::the_density_uses_the_longest_side_in_force	compile_error=False
+ficha-fichas-sin-carpeta	prueba	exit=0	12s	FAILED: ca09_sheets_provenance_and_history	compile_error=False
+ficha-fichas-de-tema-perdidas	prueba	exit=0	12s	FAILED: ca09_sheets_provenance_and_history	compile_error=False
+ficha-despiece-otro-redondeo	prueba	exit=0	12s	FAILED: ca06_the_piece_its_library_and_its_breakdown	compile_error=False
+ficha-peso-despiece-sin-fuente	prueba	exit=0	62s	FAILED: object_card::tests::a_breakdown_row_carries_its_quantity_and_weight	compile_error=False
+ficha-sin-dato-perdido	prueba	exit=0	11s	FAILED: ca08_data_weight_attributes_and_what_the_origin_did_not_bring	compile_error=False
+ficha-historial-otro-objeto	prueba	exit=0	11s	FAILED: ca09_sheets_provenance_and_history	compile_error=False
+objeto-ver-otro-command	prueba	exit=0	12s	FAILED: ca01_the_card_of_a_pipe_names_its_ends	compile_error=False
+historial-orden-viejo-primero	prueba	exit=0	8s	FAILED: ca12_the_journal_newest_first_with_the_whole_command	compile_error=False
+historial-nunca-truncado	prueba	exit=0	6s	FAILED: ca12_the_journal_newest_first_with_the_whole_command	compile_error=False
+historial-limite-cero	prueba	exit=0	6s	FAILED: ca12_the_journal_newest_first_with_the_whole_command	compile_error=False
+historial-escribe	prueba	exit=0	5s	FAILED: ca27_the_history_reads_without_the_lock_and_writes_nothing	compile_error=False
+historial-otro-command	prueba	exit=0	5s	FAILED: ca12_the_journal_newest_first_with_the_whole_command	compile_error=False
+historial-usuario-inventado	prueba	exit=0	6s	FAILED: ca12_the_journal_newest_first_with_the_whole_command	compile_error=False
+historial-total-de-la-pagina	prueba	exit=0	5s	FAILED: ca12_the_journal_newest_first_with_the_whole_command	compile_error=False
+historial-codigo-ignorado	prueba	exit=0	5s	FAILED: ca13_by_object_the_entries_of_the_inspector	compile_error=False
+historial-sin-tope-de-cien	prueba	exit=0	5s	FAILED: ca12_without_a_limit_lists_the_newest_hundred	compile_error=False
+historial-comando-recortado	prueba	exit=0	7s	FAILED: ca12_the_journal_newest_first_with_the_whole_command	compile_error=False
+historial-codigo-con-mayusculas	prueba	exit=0	73s	FAILED: inspector_values::tests::a_typed_code_is_found_without_regard_to_case	compile_error=False
+historial-vivo-sin-su-codigo	prueba	exit=0	85s	FAILED: inspector_values::tests::a_typed_code_is_found_without_regard_to_case	compile_error=False
+historial-cli-codigo-tal-cual	prueba	exit=0	13s	FAILED: ca28_hostile_codes_are_not_found_and_case_does_not_matter	compile_error=False
+ficha-texto-recortado	prueba	exit=0	5s	FAILED: ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened	compile_error=False
+ficha-control-eliminado	prueba	exit=0	5s	FAILED: ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened	compile_error=False
+historial-nota-recortada	prueba	exit=0	6s	FAILED: ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened	compile_error=False
+historial-control-eliminado	prueba	exit=0	6s	FAILED: ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened	compile_error=False
+aspecto-dos-ajustes	prueba	exit=0	6s	FAILED: ca16_curvas_si_applies_one_look_differing_only_in_the_contours	compile_error=False
+aspecto-guarda-sin-cambio	prueba	exit=0	5s	FAILED: ca17_the_same_values_a_dry_run_and_a_refusal_write_nothing	compile_error=False
+aspecto-opacidad-recortada	prueba	exit=0	5s	FAILED: ca17_the_same_values_a_dry_run_and_a_refusal_write_nothing	compile_error=False
+aspecto-auto-como-cero	prueba	exit=0	5s	FAILED: ca15_without_options_the_whole_look_and_the_density_legend_come_out	compile_error=False
+aspecto-leyenda-otro-umbral	prueba	exit=0	6s	FAILED: ca15_without_options_the_whole_look_and_the_density_legend_come_out	compile_error=False
+aspecto-escritora	prueba	exit=0	5s	FAILED: ca27_the_look_reads_without_the_lock_and_a_change_there_writes_nothing	compile_error=False
+aspecto-otro-command	prueba	exit=0	5s	FAILED: ca15_without_options_the_whole_look_and_the_density_legend_come_out	compile_error=False
+aspecto-dry-run-guardado	prueba	exit=0	5s	FAILED: ca17_the_same_values_a_dry_run_and_a_refusal_write_nothing	compile_error=False
+aspecto-rango-sin-opacidad	prueba	exit=0	75s	FAILED: base::terrain_look::tests::ca_17_out_of_range_is_refused_naming_the_field_and_its_range	compile_error=False
+aspecto-rampa-invertida	prueba	exit=0	65s	FAILED: base::terrain_look::tests::ca_17_a_ramp_whose_lowest_end_is_above_its_highest_is_refused	compile_error=False
+aspecto-saneo-otro-rango	prueba	exit=0	54s	FAILED: base::terrain_look::tests::the_saneo_brings_a_read_look_into_the_ranges_an_order_is_held_to	compile_error=False
+aspecto-triangulos-todos	prueba	exit=0	80s	FAILED: terrain_quality::point_density_tests::ca_15_the_long_triangles_are_the_legend_s	compile_error=False
+lista-prefijo-distingue-mayusculas	prueba	exit=0	31s	FAILED: ca18_each_item_names_its_network_and_the_list_filters_by_it_and_by_the_code	compile_error=False
+lista-total-sin-filtrar	prueba	exit=0	5s	FAILED: ca18_each_item_names_its_network_and_the_list_filters_by_it_and_by_the_code	compile_error=False
+lista-red-reemplaza-nota	prueba	exit=0	5s	FAILED: ca26_objeto_lista_y_proyecto_info_keep_their_fields	compile_error=False
+lista-red-otra-posicion	prueba	exit=0	5s	FAILED: ca26_objeto_lista_y_proyecto_info_keep_their_fields	compile_error=False
+lista-red-sin-filtro	prueba	exit=0	6s	FAILED: ca18_each_item_names_its_network_and_the_list_filters_by_it_and_by_the_code	compile_error=False
+info-nodos-malla-cero	prueba	exit=0	6s	FAILED: ca19_the_info_counts_the_layers_and_the_grid_nodes	compile_error=False
+info-capas-cruzadas	prueba	exit=0	5s	FAILED: ca19_the_info_counts_the_layers_and_the_grid_nodes	compile_error=False
+capas-cuentan-borrados	prueba	exit=0	64s	FAILED: view::tests::the_layers_count_only_the_live_objects	compile_error=False
+perfil-colector-con-tramos	prueba	exit=0	12s	FAILED: ca20_the_profile_of_the_collector_through_a_link_or_a_manhole	compile_error=False
+perfil-colector-con-desde	prueba	exit=0	5s	FAILED: ca20_the_profile_of_the_collector_through_a_link_or_a_manhole	compile_error=False
+perfil-colector-sin-pozo	prueba	exit=0	5s	FAILED: ca20_the_profile_of_the_collector_through_a_link_or_a_manhole	compile_error=False
+rescate-recuperable-sin-base	prueba	exit=0	67s	FAILED: rescue::tests::ca21_a_rescue_is_recoverable_only_from_the_revision_on_disk	compile_error=False
+rescate-cli-recuperable-sin-base	prueba	exit=0	11s	FAILED: ca21_a_rescue_from_another_revision_is_not_recoverable	compile_error=False
+rescate-ilegible-como-ausente	compilacion	exit=0	2s	FAILED: -	compile_error=True
+rescate-diff-consigo-mismo	prueba	exit=0	5s	FAILED: ca21_a_rescue_from_the_revision_on_disk_is_recoverable_with_its_changes	compile_error=False
+rescate-escritora	prueba	exit=0	5s	FAILED: ca27_the_rescue_reads_without_the_lock_and_writes_nothing	compile_error=False
+paridad-salta-hijo	prueba	exit=0	41s	FAILED: paridad::tests::ca22_a_new_button_without_its_row_fails_the_guard, paridad::tests::ca24_no_value_of_the_inspector_escapes_the_comparison, paridad::tests::ca24_every_datum_of_the_window_is_its_command_s_text, paridad::tests::ca22_every_key_of_the_window_has_its_row	compile_error=False
+paridad-salta-una-clave	prueba	exit=0	32s	FAILED: paridad::tests::ca22_every_key_of_the_window_has_its_row	compile_error=False
+paridad-presentacion-sin-motivo	prueba	exit=0	24s	FAILED: paridad::tests::ca23_the_guard_sees_a_broken_route	compile_error=False
+paridad-texto-sin-mayusculas	prueba	exit=0	31s	FAILED: paridad::tests::ca24_the_guard_sees_a_different_text	compile_error=False
+paridad-texto-sin-espacios	prueba	exit=0	25s	FAILED: paridad::tests::ca24_the_guard_sees_a_different_text	compile_error=False
+paridad-op-solo-lote	prueba	exit=0	28s	FAILED: paridad::tests::ca23_an_op_without_its_own_command_fails_the_guard	compile_error=False
+paridad-decision-inventada	prueba	exit=0	27s	FAILED: paridad::tests::ca23_the_guard_sees_a_broken_route	compile_error=False
+paridad-pendiente-pasa	prueba	exit=0	28s	FAILED: paridad::tests::ca23_the_guard_sees_a_broken_route	compile_error=False
+paridad-fila-sin-clave-pasa	prueba	exit=0	35s	FAILED: paridad::tests::ca22_a_new_button_without_its_row_fails_the_guard	compile_error=False
+paridad-prefijo-gana-a-exacta	prueba	exit=0	40s	FAILED: paridad::tests::ca24_the_guard_sees_a_different_text, paridad::tests::ca24_every_datum_of_the_window_is_its_command_s_text, paridad::tests::ca22_every_key_of_the_window_has_its_row	compile_error=False
+terreno-sin-malla	prueba	exit=0	67s	FAILED: inspector_values::tests::the_inspector_counts_the_grid_nodes_of_the_terrain	compile_error=False
+inspector-en-ingles	prueba	exit=0	92s	FAILED: piece_labels::tests::no_english_parameter_name_leaks_into_the_inspector	compile_error=False
+no-publicado-con-guion	prueba	exit=0	63s	FAILED: piece_labels::tests::a_value_the_manufacturer_does_not_publish_says_so_once	compile_error=False
+despiece-inspector-decimales	prueba	exit=0	70s	FAILED: piece_labels::tests::a_breakdown_line_reads_quantity_material_dn_class_and_source	compile_error=False
+inspector-peso-despiece-oculto	prueba	exit=0	31s	FAILED: cli_equals_app::the_inspector_weighs_a_component_like_the_bill_of_materials	compile_error=False
+inspector-peso-despiece-decimales	prueba	exit=0	17s	FAILED: cli_equals_app::the_inspector_weighs_a_component_like_the_bill_of_materials	compile_error=False
+inspector-peso-despiece-sin-ambar	prueba	exit=0	17s	FAILED: cli_equals_app::the_inspector_weighs_a_component_like_the_bill_of_materials	compile_error=False
+inspector-forma-sin-ambar	prueba	exit=0	63s	FAILED: piece_labels::tests::adaptable_measures_say_whether_the_design_gave_them	compile_error=False
+inspector-forma-sin-metros	prueba	exit=0	56s	FAILED: piece_labels::tests::an_unsourced_shape_reads_amber_in_metres	compile_error=False
+inspector-junta-pozo-sin-nombre	prueba	exit=0	59s	FAILED: piece_labels::tests::adaptable_measures_say_whether_the_design_gave_them	compile_error=False
+inspector-boca-bomba-sin-nombre	prueba	exit=0	54s	FAILED: piece_labels::tests::adaptable_measures_say_whether_the_design_gave_them	compile_error=False
+inspector-cita-en-ambar	prueba	exit=0	83s	FAILED: piece_labels::tests::the_valve_box_depth_and_its_cited_shapes_are_not_amber	compile_error=False
+inspector-tolva-sin-nombre	prueba	exit=0	59s	FAILED: piece_labels::tests::adaptable_measures_say_whether_the_design_gave_them	compile_error=False
+inspector-ventilacion-sin-nombre	prueba	exit=0	55s	FAILED: piece_labels::tests::adaptable_measures_say_whether_the_design_gave_them	compile_error=False
+inspector-redondea	prueba	exit=0	52s	FAILED: piece_labels::tests::small_recipe_values_are_not_rounded_into_others	compile_error=False
+despiece-sin-material-callado	prueba	exit=0	58s	FAILED: piece_labels::tests::a_breakdown_line_without_material_says_it_has_none	compile_error=False
+inspector-ficha-callada	prueba	exit=0	20s	FAILED: sheet_link::tests::the_inspector_says_sin_ficha_when_no_sheet_covers_the_object	compile_error=False
+inspector-tema-callado	prueba	exit=0	18s	FAILED: sheet_link::tests::a_manhole_shows_the_joint_sheet_only_when_it_declares_its_joint	compile_error=False
+imhoff-etiqueta-ranura	prueba	exit=0	59s	FAILED: piece_labels::tests::adaptable_measures_say_whether_the_design_gave_them	compile_error=False
+aforador-funcion-deducida	prueba	exit=0	52s	FAILED: inspector_values::tests::a_flume_shows_the_function_the_design_declares_or_a_dash	compile_error=False
+inspector-referencia-sin-fuente	prueba	exit=0	19s	FAILED: cli_equals_app::the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli	compile_error=False
+inspector-peso-sin-fuente	prueba	exit=0	56s	FAILED: cantidades::tests::the_inspector_weighs_only_with_a_declared_density	compile_error=False
+cli-lista-longitud-siempre-en-planta	prueba	exit=0	21s	FAILED: the_object_list_says_what_each_length_measures	compile_error=False
+inspector-sin-historial	prueba	exit=0	22s	FAILED: inspector::tests::the_card_s_actions_go_to_the_journal_and_its_history	compile_error=False
+app-fuente-vacia	prueba	exit=0	22s	FAILED: element_picker::tests::obs2_an_element_without_source_says_a_dash	compile_error=False
+
+prueba: 119
+  pieza-sin-catalogo-callada
+  medida-adaptable-mm-sin-metros
+  despiece-peso-perdido
+  historial-sin-invertir
+  historial-sin-asignar-elemento
+  colector-por-ultimo-tramo
+  red-comun-es-agua
+  red-del-objeto-distinta-del-arbol
+  peso-texto-densidad-sin-fuente
+  densidad-punto-sin-contar
+  densidad-punto-sin-umbral
+  densidad-punto-sin-centroide
+  densidad-punto-recorre-todo
+  inspector-desde-sin-clave
+  inspector-historial-clave-compartida
+  inspector-pieza-clave-compartida
+  inspector-terreno-sin-clave
+  ficha-desde-hasta-cruzados
+  ficha-desde-perdido
+  ficha-guion-con-cero
+  ficha-dn-con-cero
+  ficha-latitud-sin-crs
+  ficha-atributos-al-reves
+  ficha-sin-dato-con-valor
+  ficha-peso-sin-fuente
+  ficha-funcion-guion-con-valor
+  ficha-discrepancia-omitida
+  ficha-discrepancia-signo
+  ficha-elemento-no-encontrado-como-encontrado
+  ficha-elemento-no-encontrado-con-otra-clave
+  ficha-catalogo-sin-catalogos
+  ficha-densidad-lado-por-omision
+  ficha-densidad-otro-lado
+  ficha-fichas-sin-carpeta
+  ficha-fichas-de-tema-perdidas
+  ficha-despiece-otro-redondeo
+  ficha-peso-despiece-sin-fuente
+  ficha-sin-dato-perdido
+  ficha-historial-otro-objeto
+  objeto-ver-otro-command
+  historial-orden-viejo-primero
+  historial-nunca-truncado
+  historial-limite-cero
+  historial-escribe
+  historial-otro-command
+  historial-usuario-inventado
+  historial-total-de-la-pagina
+  historial-codigo-ignorado
+  historial-sin-tope-de-cien
+  historial-comando-recortado
+  historial-codigo-con-mayusculas
+  historial-vivo-sin-su-codigo
+  historial-cli-codigo-tal-cual
+  ficha-texto-recortado
+  ficha-control-eliminado
+  historial-nota-recortada
+  historial-control-eliminado
+  aspecto-dos-ajustes
+  aspecto-guarda-sin-cambio
+  aspecto-opacidad-recortada
+  aspecto-auto-como-cero
+  aspecto-leyenda-otro-umbral
+  aspecto-escritora
+  aspecto-otro-command
+  aspecto-dry-run-guardado
+  aspecto-rango-sin-opacidad
+  aspecto-rampa-invertida
+  aspecto-saneo-otro-rango
+  aspecto-triangulos-todos
+  lista-prefijo-distingue-mayusculas
+  lista-total-sin-filtrar
+  lista-red-reemplaza-nota
+  lista-red-otra-posicion
+  lista-red-sin-filtro
+  info-nodos-malla-cero
+  info-capas-cruzadas
+  capas-cuentan-borrados
+  perfil-colector-con-tramos
+  perfil-colector-con-desde
+  perfil-colector-sin-pozo
+  rescate-recuperable-sin-base
+  rescate-cli-recuperable-sin-base
+  rescate-diff-consigo-mismo
+  rescate-escritora
+  paridad-salta-hijo
+  paridad-salta-una-clave
+  paridad-presentacion-sin-motivo
+  paridad-texto-sin-mayusculas
+  paridad-texto-sin-espacios
+  paridad-op-solo-lote
+  paridad-decision-inventada
+  paridad-pendiente-pasa
+  paridad-fila-sin-clave-pasa
+  paridad-prefijo-gana-a-exacta
+  terreno-sin-malla
+  inspector-en-ingles
+  no-publicado-con-guion
+  despiece-inspector-decimales
+  inspector-peso-despiece-oculto
+  inspector-peso-despiece-decimales
+  inspector-peso-despiece-sin-ambar
+  inspector-forma-sin-ambar
+  inspector-forma-sin-metros
+  inspector-junta-pozo-sin-nombre
+  inspector-boca-bomba-sin-nombre
+  inspector-cita-en-ambar
+  inspector-tolva-sin-nombre
+  inspector-ventilacion-sin-nombre
+  inspector-redondea
+  despiece-sin-material-callado
+  inspector-ficha-callada
+  inspector-tema-callado
+  imhoff-etiqueta-ranura
+  aforador-funcion-deducida
+  inspector-referencia-sin-fuente
+  inspector-peso-sin-fuente
+  cli-lista-longitud-siempre-en-planta
+  inspector-sin-historial
+  app-fuente-vacia
+compilacion: 1
+  rescate-ilegible-como-ausente
+sobrevive: 0
+otro: 0
+
+## Detalle de la unica detectada solo por compilacion: rescate-ilegible-como-ausente
+
+== Mutacion: rescate-ilegible-como-ausente - un rescate ilegible da ok:true con existe:false (Paridad CLI-app 09)
+   Detectada por ca21_an_unreadable_rescue_fails_with_its_code_and_stays
+
+Todas las mutaciones fueron detectadas.
+
+error[E0308]: `match` arms have incompatible types
+  --> crates\redes-cli\src\rescate.rs:45:19
+error: could not compile `redes-cli` (bin "redes") due to 1 previous error
+
+## pwsh -NoProfile -File scripts/mutar.ps1 -Comprobar
+Los 1316 patrones aplican.
+exit 0
+
+## git status --short tras la tanda
+?? .archify/
+?? docs/changes/2026-12-17-paridad-cli-app/evidencia/r1-documentos-tests.txt
+?? docs/changes/2026-12-17-paridad-cli-app/evidencia/r1-video-capturas.txt
+archivos *.mutacion.bak: 0

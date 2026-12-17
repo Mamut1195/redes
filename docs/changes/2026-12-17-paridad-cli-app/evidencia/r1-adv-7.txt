@@ -1,0 +1,231 @@
+# Adversario r1, escenario 7 (Paridad CLI–app). Binario: target\release\redes.exe de la rama cambio/paridad-cli-app (HEAD d305ad85); main: out\paridad-cli-app\bin-main\redes.exe. Nota: «�» en líneas impresas por python es «—» mal decodificado por la consola.
+=== 7A: carpeta <tmp>\c7ro con icacls /deny <usuario>:(OI)(CI)(W,D,DC)
+> redes -p cadena-completa.redes objeto ver --codigo TB-112   exit=7   [leer]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+> redes -p cadena-completa.redes proyecto historial --limite 2   exit=7   [leer]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+> redes -p cadena-completa.redes terreno aspecto   exit=7   [leer]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+> redes -p cadena-completa.redes terreno aspecto --curvas no   exit=7   [mismo valor]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+> redes -p cadena-completa.redes terreno aspecto --curvas si   exit=7   [cambia]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+> redes -p cadena-completa.redes --dry-run terreno aspecto --curvas si   exit=7   [dry-run cambia]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+> redes -p cadena-completa.redes proyecto rescate   exit=7   [leer]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+> redes -p cadena-completa.redes objeto lista --red agua --codigo-prefijo vl   exit=7   [leer]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+> redes -p cadena-completa.redes perfil --colector CL-302   exit=7   [leer]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+> redes -p cadena-completa.redes proyecto info   exit=7   [leer]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+ficheros nuevos en c7ro: biblioteca.json, cadena-completa.6abf945644c4ea8f.redes-terreno, cadena-completa.redes
+=== 7B: <tmp>\c7lock\cadena-completa.redes.cerrojo abierto por PowerShell con FileShare.None
+> redes -p cadena-completa.redes objeto ver --codigo TB-112   exit=0   [leer]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= ['W_SIN_CERROJO'] | cambiado= None existe= None recuperable= None rev= 31
+  ms=72
+> redes -p cadena-completa.redes terreno aspecto --curvas si   exit=7   [cambia]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_FALLO E_IO_FALLO: cadena-completa.redes.cerrojo: The process cannot access the file because it is being used by another process. (os error 32) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+  ms=60
+> redes -p cadena-completa.redes objeto observar --codigo PZ-301 --texto x   exit=7   [cambia]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_FALLO E_IO_FALLO: cadena-completa.redes.cerrojo: The process cannot access the file because it is being used by another process. (os error 32) | warnings= [] | cambiado= None existe= None recuperable= None rev= None
+  ms=61
+=== 7C: rescates hostiles junto a <tmp>\c7r\cadena-completa.redes
+--- rescate: es una carpeta
+> redes -p cadena-completa.redes proyecto rescate   exit=7   [carpeta]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: cadena-completa.redes.rescate: Access is denied. (os error 5) | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+  sigue la carpeta: True
+--- rescate: otro proyecto (id cambiado) con la misma revisión
+> redes -p cadena-completa.redes proyecto rescate   exit=0   [otro id]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= None existe= True recuperable= True rev= 31
+--- rescate: revision_base negativa
+> redes -p cadena-completa.redes proyecto rescate   exit=7   [neg]   .redes idéntico=True
+ok= False exit= 7 error= E_FMT_PARSE E_FMT_PARSE: cadena-completa.redes.rescate: invalid value: integer `-1`, expected u64 at line 1 column 46 | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+--- rescate: revision_base 2^64
+> redes -p cadena-completa.redes proyecto rescate   exit=7   [2^64]   .redes idéntico=True
+ok= False exit= 7 error= E_FMT_PARSE E_FMT_PARSE: cadena-completa.redes.rescate: invalid type: floating point `1.8446744073709552e+19`, expected u64 at line 1 column 64 | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+--- rescate: revision_base 31.0
+> redes -p cadena-completa.redes proyecto rescate   exit=7   [float]   .redes idéntico=True
+ok= False exit= 7 error= E_FMT_PARSE E_FMT_PARSE: cadena-completa.redes.rescate: invalid type: floating point `31.0`, expected u64 at line 1 column 48 | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+--- rescate: BOM UTF-8 delante
+> redes -p cadena-completa.redes proyecto rescate   exit=7   [bom]   .redes idéntico=True
+ok= False exit= 7 error= E_FMT_PARSE E_FMT_PARSE: cadena-completa.redes.rescate: expected value at line 1 column 1 | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+--- rescate: campo extra desconocido
+> redes -p cadena-completa.redes proyecto rescate   exit=0   [extra]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= None existe= True recuperable= True rev= 31
+--- rescate: terreno citado en ruta absoluta que no existe
+> redes -p cadena-completa.redes proyecto rescate   exit=1   [terreno ajeno]   .redes idéntico=True
+ok= False exit= 1 error= E_TIN_INVALIDO E_TIN_INVALIDO: nombre de archivo de terreno no válido: C:\\no-existe\\x.redes-terreno | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+--- rescate: proyecto con revision menor que revision_base
+> redes -p cadena-completa.redes proyecto rescate   exit=0   [rev menor]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= None existe= True recuperable= True rev= 31
+--- rescate: válido con 150 MB de espacios
+> redes -p cadena-completa.redes proyecto rescate   exit=0  ms=310  pico de memoria ~158 MB
+ok= True exit= 0 error= None  | warnings= [] | cambiado= None existe= True recuperable= True rev= 31
+=== 7D: terreno aspecto, valores límite (todos con --dry-run)
+> redes -p cadena-completa.redes --dry-run terreno aspecto --rampa-min 3200 --rampa-max 3100   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --rampa-min 3200: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --rampa-min 3100 --rampa-max 3100   exit=0   [límite]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= True existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --rampa-min=inf   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --rampa-min inf: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --rampa-min NaN   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --rampa-min NaN: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --rampa-min 1e308 --rampa-max auto   exit=0   [límite]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= True existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-altura 90   exit=0   [límite]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= True existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-altura 0   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --luz-altura 0: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-altura=-1   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --luz-altura -1: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-altura 91   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --luz-altura 91: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut 360   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --luz-azimut 360: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --luz-azimut 359.99999999999997   exit=0   [límite]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= True existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --curvas-intervalo 1e-300   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --curvas-intervalo 0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --curvas-intervalo 0.001   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --curvas-intervalo 0.001: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --curvas-maestra-cada 0   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --curvas-maestra-cada 0: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --curvas-maestra-cada 4294967296   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --curvas-maestra-cada 4294967296: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --densidad-lado-max 4.999   exit=0   [límite]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= True existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --densidad-lado-max 200.0001   exit=0   [límite]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= True existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --densidad-lado-max 5   exit=0   [límite]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= True existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --rampa-opacidad=-0.0   exit=0   [límite]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= True existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --rampa-opacidad 1.0000000000000002   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --rampa-opacidad 1.0000000000000002: fuera de rango | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --ortofoto-opacidad 0   exit=0   [límite]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= True existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --rampa GRISES   exit=2   [límite]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --rampa "GRISES" no es una rampa | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes --dry-run terreno aspecto --curvas SI   exit=2   [límite]   .redes idéntico=True
+  error: invalid value 'SI' for '--curvas <CURVAS>'
+  [possible values: si, no]
+
+For more information, try '--help'.
+> redes -p cadena-completa.redes --dry-run terreno aspecto --curvas true   exit=2   [límite]   .redes idéntico=True
+  error: invalid value 'true' for '--curvas <CURVAS>'
+  [possible values: si, no]
+
+For more information, try '--help'.
+=== 7E: objeto ver y perfil --colector extremos
+> redes -p cadena-completa.redes objeto ver --codigo AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA   exit=4   [codigo 10000]   .redes idéntico=True
+ok= False exit= 4 error= E_STATE_NOT_FOUND E_STATE_NOT_FOUND: no hay un nodo ni un tramo con el código AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes objeto ver --codigo PZ-301[31m   exit=4   [codigo control]   .redes idéntico=True
+ok= False exit= 4 error= E_STATE_NOT_FOUND E_STATE_NOT_FOUND: no hay un nodo ni un tramo con el código PZ-301[31m | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes perfil --colector VL-111   exit=0   [colector en válvula]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes perfil --colector FL-001   exit=0   [colector en planta]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes perfil --colector TB-112   exit=0   [colector en tramo de agua]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes perfil --colector CL-302 --tramos CL-302   exit=2   [colector + tramos]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID --colector no va con --tramos ni con --desde/--hasta | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes perfil --colector ZZ-1   exit=4   [colector inexistente]   .redes idéntico=True
+ok= False exit= 4 error= E_STATE_NOT_FOUND el tramo 'ZZ-1' no existe | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes objeto lista --red otra   exit=2   [lista red otra]   .redes idéntico=True
+ok= False exit= 2 error= E_ARG_INVALID E_ARG_INVALID: --red otra: no es una red | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes objeto lista --codigo-prefijo    exit=0   [lista prefijo vacío]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+> redes -p cadena-completa.redes objeto lista --red AGUA   exit=0   [lista red mayúsculas]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= None existe= None recuperable= None rev= 31
+=== 7A (repetida): icacls <tmp>\c7ro2 /deny <usuario>:(WD,AD) — sin herencia: no se crean archivos en la carpeta; el .redes se lee
+  comprobación: crear un archivo en la carpeta -> denegado
+> redes -p cadena-completa.redes objeto ver --codigo TB-112   exit=0   [leer]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [('W_SIN_CERROJO', 'la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: E_IO_PERMISSION: cadena-c')] | cambiado= None guardado= None rev= 31
+> redes -p cadena-completa.redes proyecto historial --limite 2   exit=0   [leer]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [('W_SIN_CERROJO', 'la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: E_IO_PERMISSION: cadena-c')] | cambiado= None guardado= None rev= 31
+> redes -p cadena-completa.redes terreno aspecto   exit=0   [leer]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [('W_SIN_CERROJO', 'la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: E_IO_PERMISSION: cadena-c')] | cambiado= False guardado= False rev= 31
+> redes -p cadena-completa.redes terreno aspecto --curvas no   exit=0   [mismo valor]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [('W_SIN_CERROJO', 'la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: E_IO_PERMISSION: cadena-c')] | cambiado= False guardado= False rev= 31
+> redes -p cadena-completa.redes terreno aspecto --curvas si   exit=7   [cambia]   .redes idéntico=True
+ok= False exit= 7 error= E_IO_PERMISSION E_IO_PERMISSION: cadena-completa.redes.cerrojo: Access is denied. (os error 5) | warnings= [] | cambiado= None guardado= None rev= None
+> redes -p cadena-completa.redes --dry-run terreno aspecto --curvas si   exit=0   [dry-run cambia]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [] | cambiado= True guardado= False rev= 31
+> redes -p cadena-completa.redes proyecto rescate   exit=0   [leer]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [('W_SIN_CERROJO', 'la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: E_IO_PERMISSION: cadena-c')] | cambiado= None guardado= None rev= 31
+> redes -p cadena-completa.redes objeto lista --red agua --codigo-prefijo vl   exit=0   [leer]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [('W_SIN_CERROJO', 'la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: E_IO_PERMISSION: cadena-c')] | cambiado= None guardado= None rev= 31
+> redes -p cadena-completa.redes perfil --colector CL-302   exit=0   [leer]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [('W_SIN_CERROJO', 'la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: E_IO_PERMISSION: cadena-c')] | cambiado= None guardado= None rev= 31
+> redes -p cadena-completa.redes proyecto info   exit=0   [leer]   .redes idéntico=True
+ok= True exit= 0 error= None  | warnings= [('W_SIN_CERROJO', 'la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: E_IO_PERMISSION: cadena-c')] | cambiado= None guardado= None rev= 31
+  archivos en c7ro2: biblioteca.json, cadena-completa.6abf945644c4ea8f.redes-terreno, cadena-completa.redes
+=== 7C (detalle): rescate con revision_base 31 y proyecto.revision 5
+> redes -p cadena-completa.redes proyecto rescate   exit=0
+{'existe': True, 'revision_base': 31, 'revision_redes': 31, 'recuperable': True, 'cambios': 0} resumen= {'altas': 0, 'bajas': 0, 'cambios_diseno': 0, 'cambios_revision': 0, 'modificados': 0, 'por_familia': {}, 'sin_cambios': True}
+=== 7C (detalle): rescate de otro proyecto (id y nombre distintos), misma revisión
+> redes -p cadena-completa.redes proyecto rescate   exit=0
+{'existe': True, 'revision_base': 31, 'revision_redes': 31, 'recuperable': True, 'cambios': 0} a= Cadena completa · San Bartolo b= Otro proyecto warnings= []
+=== 7D (ida y vuelta): se aplica de verdad en una copia y se vuelve a leer
+> redes -p cadena-completa.redes terreno aspecto --densidad-lado-max 4.999   exit=0
+  escrito:  True None cambiado= True {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 4.999, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": "auto", "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+  en .redes: {"densidad": {"lado_max_m": 4.999, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "rampa": "hipsometrica", "rampa_opacidad": 1.0, "sombreado": true}
+> redes -p cadena-completa.redes terreno aspecto   exit=0
+  leído:    True None  {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 4.999, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": "auto", "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+> (otra vez) redes -p cadena-completa.redes terreno aspecto --densidad-lado-max 4.999   exit=0
+  True None cambiado= False rev= 32
+> redes -p cadena-completa.redes terreno aspecto --densidad-lado-max 200.0001   exit=0
+  escrito:  True None cambiado= True {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 200.0001, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": "auto", "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+  en .redes: {"densidad": {"lado_max_m": 200.0001, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "rampa": "hipsometrica", "rampa_opacidad": 1.0, "sombreado": true}
+> redes -p cadena-completa.redes terreno aspecto   exit=0
+  leído:    True None  {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 200.0001, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": "auto", "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+> (otra vez) redes -p cadena-completa.redes terreno aspecto --densidad-lado-max 200.0001   exit=0
+  True None cambiado= False rev= 32
+> redes -p cadena-completa.redes terreno aspecto --rampa-min 3100 --rampa-max 3100   exit=0
+  escrito:  True None cambiado= True {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 50.0, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": 3100.0, "rampa_cota_min": 3100.0, "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+  en .redes: {"luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "rampa": "hipsometrica", "rampa_cota_max": 3100.0, "rampa_cota_min": 3100.0, "rampa_opacidad": 1.0, "sombreado": true}
+> redes -p cadena-completa.redes terreno aspecto   exit=0
+  leído:    True None  {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 50.0, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": 3100.0, "rampa_cota_min": 3100.0, "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+> (otra vez) redes -p cadena-completa.redes terreno aspecto --rampa-min 3100 --rampa-max 3100   exit=0
+  True None cambiado= False rev= 32
+> redes -p cadena-completa.redes terreno aspecto --rampa-min 1e308   exit=0
+  escrito:  True None cambiado= True {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 50.0, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": 1e+308, "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+  en .redes: {"luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "rampa": "hipsometrica", "rampa_cota_min": 1e+308, "rampa_opacidad": 1.0, "sombreado": true}
+> redes -p cadena-completa.redes terreno aspecto   exit=0
+  leído:    True None  {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 50.0, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": 1e+308, "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+> (otra vez) redes -p cadena-completa.redes terreno aspecto --rampa-min 1e308   exit=0
+  True None cambiado= False rev= 32
+> redes -p cadena-completa.redes terreno aspecto --rampa-opacidad=-0.0   exit=0
+  escrito:  True None cambiado= True {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 50.0, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": "auto", "rampa_opacidad": -0.0, "sombreado": true, "suavizado": false}
+  en .redes: {"luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "rampa": "hipsometrica", "rampa_opacidad": -0.0, "sombreado": true}
+> redes -p cadena-completa.redes terreno aspecto   exit=0
+  leído:    True None  {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 50.0, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": "auto", "rampa_opacidad": -0.0, "sombreado": true, "suavizado": false}
+> (otra vez) redes -p cadena-completa.redes terreno aspecto --rampa-opacidad=-0.0   exit=0
+  True None cambiado= False rev= 32
+> redes -p cadena-completa.redes terreno aspecto --luz-altura 90   exit=0
+  escrito:  True None cambiado= True {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 50.0, "visible": false}, "luz_altura_grados": 90.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": "auto", "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+  en .redes: {"luz_altura_grados": 90.0, "luz_azimut_grados": 315.0, "rampa": "hipsometrica", "rampa_opacidad": 1.0, "sombreado": true}
+> redes -p cadena-completa.redes terreno aspecto   exit=0
+  leído:    True None  {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 50.0, "visible": false}, "luz_altura_grados": 90.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 1.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": "auto", "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+> (otra vez) redes -p cadena-completa.redes terreno aspecto --luz-altura 90   exit=0
+  True None cambiado= False rev= 32
+> redes -p cadena-completa.redes terreno aspecto --ortofoto-opacidad 0   exit=0
+  escrito:  True None cambiado= True {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 50.0, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 0.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": "auto", "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+  en .redes: {"luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 0.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_opacidad": 1.0, "sombreado": true}
+> redes -p cadena-completa.redes terreno aspecto   exit=0
+  leído:    True None  {"curvas": {"intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true, "visibles": false}, "densidad": {"lado_max_m": 50.0, "visible": false}, "luz_altura_grados": 45.0, "luz_azimut_grados": 315.0, "ortofoto": {"mostrar": true, "opacidad": 0.0, "sombreado": false}, "rampa": "hipsometrica", "rampa_cota_max": "auto", "rampa_cota_min": "auto", "rampa_opacidad": 1.0, "sombreado": true, "suavizado": false}
+> (otra vez) redes -p cadena-completa.redes terreno aspecto --ortofoto-opacidad 0   exit=0
+  True None cambiado= False rev= 32
+=== 7D (rango de --densidad-lado-max; la guía de la app dice «Lado máximo (5 a 200 m…)»)
+> redes -p cadena-completa.redes --dry-run terreno aspecto --densidad-lado-max 0   exit=2
+ok= False E_ARG_INVALID: --densidad-lado-max 0: fuera de rango | hint= --densidad-lado-max (densidad.lado_max_m) admite mayor que 0; nada se cambió. | densidad= None
+> redes -p cadena-completa.redes --dry-run terreno aspecto --densidad-lado-max 4.99   exit=0
+ok= True None | hint= None | densidad= {'lado_max_m': 4.99, 'visible': False}
+> redes -p cadena-completa.redes --dry-run terreno aspecto --densidad-lado-max 201   exit=0
+ok= True None | hint= None | densidad= {'lado_max_m': 201.0, 'visible': False}
+> redes -p cadena-completa.redes --dry-run terreno aspecto --densidad-lado-max 1000000   exit=0
+ok= True None | hint= None | densidad= {'lado_max_m': 1000000.0, 'visible': False}
+docs/04-guia.md:180: En **Terreno → Densidad del levantamiento: No / Sí**, con **Lado máximo** (5 a 200 m, 50 m por
+docs/04-guia.md:1164:     levantamiento sale si el proyecto tiene terreno: pts/ha en su hectárea con el lado máximo de la
