@@ -202,10 +202,20 @@ pub enum SheetLine {
 
 impl SheetLine {
     pub fn of(dir: Option<&Path>, family: &str, subtype: &str) -> SheetLine {
+        SheetLine::of_in(&DiskStorage, dir, family, subtype)
+    }
+
+    /// [`SheetLine::of`] reading the sheets from `storage`.
+    pub fn of_in(
+        storage: &dyn Storage,
+        dir: Option<&Path>,
+        family: &str,
+        subtype: &str,
+    ) -> SheetLine {
         let Some(dir) = dir else {
             return SheetLine::Missing(format!("{NO_SHEET} (no se encontró {SHEETS_DIR})"));
         };
-        match find_sheet(dir, family, subtype) {
+        match find_sheet_in(storage, dir, family, subtype) {
             Ok(Some(sheet)) => SheetLine::Found(sheet),
             Ok(None) => SheetLine::Missing(NO_SHEET.to_string()),
             Err(why) => SheetLine::Missing(format!("{NO_SHEET} ({why})")),
@@ -224,7 +234,17 @@ impl SheetLine {
 /// The topic sheets in `dir` an object opens; none when the folder or the index cannot be read
 /// (the line of its own sheet already says why).
 pub fn topic_sheets(dir: Option<&Path>, family: &str, declared: &[&str]) -> Vec<Sheet> {
-    dir.and_then(|dir| find_topic_sheets(dir, family, declared).ok())
+    topic_sheets_in(&DiskStorage, dir, family, declared)
+}
+
+/// [`topic_sheets`] reading the sheets from `storage`.
+pub fn topic_sheets_in(
+    storage: &dyn Storage,
+    dir: Option<&Path>,
+    family: &str,
+    declared: &[&str],
+) -> Vec<Sheet> {
+    dir.and_then(|dir| find_topic_sheets_in(storage, dir, family, declared).ok())
         .unwrap_or_default()
 }
 

@@ -519,6 +519,15 @@ fn ca27_the_card_reads_without_the_lock_and_writes_nothing() {
         .iter()
         .any(|w| w["code"] == "W_SIN_CERROJO");
     assert!(warned, "{env}");
+    // Revisar, ronda 1, observación 1: the hint lists the readings, this one among them.
+    let hint = env["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["code"] == "W_SIN_CERROJO")
+        .and_then(|w| w["hint"].as_str())
+        .unwrap_or_default();
+    assert!(hint.contains("objeto ver"), "{hint}");
     assert!(env["data"]["desde"].is_string(), "{env}");
     assert_eq!(std::fs::read(&project).unwrap(), before);
     assert_eq!(open(&project).revision, revision);
@@ -619,11 +628,11 @@ fn ca04_the_drawing_notes_of_a_pinned_valve_and_of_its_fallback() {
     assert!(text.contains("no se corrige"), "{text}");
     assert_eq!(
         discrepancy["fuente"],
-        api::validar::SUPPORT_DISCREPANCY_SOURCE
+        redes_core::validar::SUPPORT_DISCREPANCY_SOURCE
     );
     let n = p.node_by_code("VL-111").unwrap();
     assert_eq!(
-        api::validar::support_discrepancy(&p, n, &rules),
+        redes_core::validar::support_discrepancy(&p, n, &rules),
         Some(offset),
         "the same figure `validar` judges"
     );
@@ -1008,7 +1017,7 @@ fn ca10_the_density_with_the_side_in_force_and_off_the_surface() {
     let p = open(&project);
     let terrain = p.terrain.as_ref().expect("the chain carries its terrain");
     let n = p.node_by_code(MANHOLE).unwrap();
-    let expected = api::terreno::calidad::survey_density_at(terrain, p.origin, side, n.pos);
+    let expected = redes_core::terrain_quality::survey_density_at(terrain, p.origin, side, n.pos);
     let c = card(&project, MANHOLE);
     let density = row(&c, "inspector-densidad");
     assert_eq!(

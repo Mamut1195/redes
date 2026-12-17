@@ -793,7 +793,7 @@ fn refused_without_lock(command: &str, why: &RedesError) -> Envelope {
     Envelope::from_error(command, why, WITHOUT_LOCK_HINT)
 }
 
-const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, proyecto historial, proyecto rescate, objeto lista, superficie listar, terreno aspecto sin cambios; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
+const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, proyecto historial, proyecto rescate, objeto lista, objeto ver, superficie listar, terreno aspecto sin cambios; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
 
 /// Whether `cmd` writes a file of its own while it runs, besides the `.redes` that `run` saves:
 /// a bake's pieces and manifest, an export, a view, a CSV. Without the `.redes`'s lock such a
@@ -1926,6 +1926,7 @@ fn error_catalogue() -> Vec<(&'static str, &'static str, i32)> {
                 .iter()
                 .chain(hornear::WARNING_CODES)
                 .chain(limpiar::WARNING_CODES)
+                .chain(historial::WARNING_CODES)
                 .chain(superficie::WARNING_CODES)
                 .chain(api::terreno::calidad::WARNING_CODES)
                 .chain(redes_core::api::importar::WARNING_CODES)

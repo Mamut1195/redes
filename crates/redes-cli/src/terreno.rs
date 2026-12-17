@@ -117,6 +117,7 @@ const OPTION_OF_FIELD: [(&str, &str); 9] = [
 
 const RAMP_HINT: &str = "Las rampas son sin, hipsometrica, verde-ocre y grises (--rampa grises).";
 const RAMP_END_HINT: &str = "Dé la cota en metros (--rampa-min 2400) o `auto` para la del terreno.";
+const APPLY_HINT: &str = "Nada se cambió. Lea el aspecto vigente con `redes terreno aspecto` sin opciones y pida de nuevo solo lo que quiere cambiar.";
 
 pub fn ejecutar(p: &mut Project, cmd: &TerrenoCmd, dry: bool) -> Envelope {
     match cmd {
@@ -126,15 +127,20 @@ pub fn ejecutar(p: &mut Project, cmd: &TerrenoCmd, dry: bool) -> Envelope {
 
 fn aspect(p: &mut Project, args: &AspectoArgs, dry: bool) -> Envelope {
     let in_force = p.effective_terrain_look();
-    let asked = match asked_look(in_force, args) {
-        Ok(look) => look,
-        Err((e, hint)) => return Envelope::from_error(ASPECT_COMMAND, &e, &hint),
+    // A reading answers with what was read: only what an order asks is held to the ranges.
+    let asked = if asks_nothing(args) {
+        in_force
+    } else {
+        match asked_look(in_force, args) {
+            Ok(look) => look,
+            Err((e, hint)) => return Envelope::from_error(ASPECT_COMMAND, &e, &hint),
+        }
     };
     let changed = asked != in_force;
     if changed {
         // With --dry-run `p` is the copy `run` does not save (F15-14b).
         if let Err(e) = api::aplicar(p, Comando::AspectoTerreno { aspecto: asked }) {
-            return Envelope::from_error(ASPECT_COMMAND, &e, "");
+            return refused_change(&e);
         }
     }
     let look = p.effective_terrain_look();
@@ -147,9 +153,42 @@ fn aspect(p: &mut Project, args: &AspectoArgs, dry: bool) -> Envelope {
     }))
 }
 
-/// The look in force with what `args` asks changed, refused if a value is not admitted.
+/// Whether `a` changes nothing: the order only reads the look.
+fn asks_nothing(a: &AspectoArgs) -> bool {
+    let switches = [
+        a.sombreado,
+        a.curvas,
+        a.curvas_rotulos,
+        a.densidad,
+        a.ortofoto,
+        a.ortofoto_sombreado,
+        a.suavizado,
+    ];
+    let numbers = [
+        a.luz_azimut,
+        a.luz_altura,
+        a.rampa_opacidad,
+        a.curvas_intervalo,
+        a.densidad_lado_max,
+        a.ortofoto_opacidad,
+    ];
+    switches.iter().all(Option::is_none)
+        && numbers.iter().all(Option::is_none)
+        && [&a.rampa, &a.rampa_min, &a.rampa_max]
+            .iter()
+            .all(|v| v.is_none())
+        && a.curvas_maestra_cada.is_none()
+}
+
+/// The channel refused the look: nothing changed, and the hint says where to start again.
+fn refused_change(e: &RedesError) -> Envelope {
+    Envelope::from_error(ASPECT_COMMAND, e, APPLY_HINT)
+}
+
+/// The look in force, brought into its ranges, with what `args` asks changed; refused if a value
+/// asked is not admitted. What was read is never the reason of a refusal.
 fn asked_look(in_force: TerrainLook, a: &AspectoArgs) -> Result<TerrainLook, (RedesError, String)> {
-    let mut l = in_force;
+    let mut l = in_force.sanitised();
     let set = |flag: &mut bool, v: Option<SiNo>| {
         if let Some(v) = v {
             *flag = v.on();
@@ -281,14 +320,99 @@ mod tests {
         assert_eq!(look_json(&look), saved);
     }
 
+    /// Every number of `vista_terreno` (each one the table of ranges holds) has its option.
     #[test]
-    fn every_number_of_the_table_has_its_option() {
-        for range in redes_core::api::terreno::rangos::LOOK_RANGES {
-            assert!(
-                OPTION_OF_FIELD.iter().any(|(f, _)| *f == range.field),
-                "{}",
-                range.field
-            );
+    fn every_number_of_the_look_has_its_option() {
+        let look = TerrainLook {
+            ramp_min: Some(1.0),
+            ramp_max: Some(2.0),
+            ..TerrainLook::default()
+        };
+        let json = look_json(&look);
+        let mut numbers = Vec::new();
+        for (key, value) in json.as_object().unwrap() {
+            match value.as_object() {
+                Some(group) => numbers.extend(
+                    group
+                        .iter()
+                        .filter(|(_, v)| v.is_number())
+                        .map(|(k, _)| format!("{key}.{k}")),
+                ),
+                None if value.is_number() => numbers.push(key.clone()),
+                None => {}
+            }
         }
+        assert_eq!(numbers.len(), OPTION_OF_FIELD.len(), "{numbers:?}");
+        for field in numbers {
+            assert!(OPTION_OF_FIELD.iter().any(|(f, _)| *f == field), "{field}");
+        }
+    }
+
+    fn no_options() -> AspectoArgs {
+        AspectoArgs {
+            sombreado: None,
+            luz_azimut: None,
+            luz_altura: None,
+            rampa: None,
+            rampa_min: None,
+            rampa_max: None,
+            rampa_opacidad: None,
+            curvas: None,
+            curvas_intervalo: None,
+            curvas_maestra_cada: None,
+            curvas_rotulos: None,
+            densidad: None,
+            densidad_lado_max: None,
+            ortofoto: None,
+            ortofoto_opacidad: None,
+            ortofoto_sombreado: None,
+            suavizado: None,
+        }
+    }
+
+    /// Revisar, ronda 1, B1: without options the order reads; any option asks for a change.
+    #[test]
+    fn only_an_order_without_options_reads() {
+        assert!(asks_nothing(&no_options()));
+        let asking: [fn(&mut AspectoArgs); 5] = [
+            |a| a.curvas = Some(SiNo::No),
+            |a| a.luz_azimut = Some(315.0),
+            |a| a.rampa_max = Some("auto".into()),
+            |a| a.curvas_maestra_cada = Some(5),
+            |a| a.suavizado = Some(SiNo::No),
+        ];
+        for ask in asking {
+            let mut a = no_options();
+            ask(&mut a);
+            assert!(!asks_nothing(&a));
+        }
+    }
+
+    /// Revisar, ronda 1, B1: a change is held to the ranges only in what it asks; a look read out
+    /// of range is brought into range, never the reason of a refusal.
+    #[test]
+    fn a_change_is_not_refused_for_what_was_read() {
+        let read = TerrainLook {
+            light_azimuth_deg: 360.0,
+            ..TerrainLook::default()
+        };
+        let mut contours = no_options();
+        contours.curvas = Some(SiNo::Si);
+        let asked = asked_look(read, &contours).expect("only the contours were asked");
+        assert!(asked.contours.shown);
+        assert_eq!(asked.light_azimuth_deg, 0.0);
+        let mut azimuth = no_options();
+        azimuth.luz_azimut = Some(360.0);
+        assert!(asked_look(TerrainLook::default(), &azimuth).is_err());
+    }
+
+    /// Revisar, ronda 1, observación 1: a refusal of the channel comes with what to do.
+    #[test]
+    fn a_change_the_channel_refuses_names_what_to_do() {
+        let env = refused_change(&redes_err!(Internal, "rechazado"));
+        let json = serde_json::to_value(&env).unwrap();
+        let hint = json["error"]["hint"].as_str().unwrap_or_default();
+        assert!(hint.contains("terreno aspecto"), "{json}");
+        assert!(hint.contains("Nada se cambió"), "{json}");
     }
 }

@@ -101,6 +101,8 @@ fn the_saneo_brings_a_read_look_into_the_ranges_an_order_is_held_to() {
         for v in [
             -1e9,
             -1.0,
+            -1e-14,
+            -1e-300,
             0.0,
             0.05,
             0.5,
@@ -126,6 +128,19 @@ fn the_saneo_brings_a_read_look_into_the_ranges_an_order_is_held_to() {
             }
         }
     }
+}
+
+/// Revisar, ronda 1, B1: `rem_euclid` of an azimuth a hair under 0 rounds to exactly 360, which the
+/// range leaves out; the saneo of a read `.redes` gives 0 instead, so what it leaves is admitted.
+#[test]
+fn an_azimuth_a_hair_under_zero_or_at_360_is_read_as_zero() {
+    for v in [-1e-14, -1e-300, -f64::MIN_POSITIVE, -5e-324, 360.0, 720.0] {
+        let read = with("luz_azimut_grados", v).sanitised();
+        assert_eq!(read.light_azimuth_deg, 0.0, "{v}");
+        assert!(read.validated().is_ok(), "{v} sanitised to {read:?}");
+    }
+    let kept = with("luz_azimut_grados", 359.999_999_999_999_9).sanitised();
+    assert_eq!(kept.light_azimuth_deg, 359.999_999_999_999_9);
 }
 
 #[test]

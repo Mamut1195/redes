@@ -65,8 +65,8 @@ pub mod lote {
 /// The project's own checks against the rules the user brings (D4: nothing is computed).
 pub mod validar {
     pub use crate::validar::{
-        Hallazgo, Informe, REDES_REFERENCE, REGLAS, SUPPORT_DISCREPANCY_SOURCE, Severidad,
-        regla_desconocida, rules_file_label, support_discrepancy, validar,
+        Hallazgo, Informe, REDES_REFERENCE, REGLAS, Severidad, regla_desconocida, rules_file_label,
+        validar,
     };
 }
 
@@ -98,13 +98,13 @@ pub mod cantidades {
 pub mod inspector {
     pub use crate::cantidades::node_weight_text;
     pub use crate::inspector_values::{
-        HISTORY_ROWS, NO_HISTORY, TerrainCounts, flume_function, history_label, history_line,
-        object_history, survey_density_text, terrain_counts, typed_code_history,
+        HISTORY_ROWS, NO_HISTORY, flume_function, history_line, object_history,
+        survey_density_text, terrain_counts, typed_code_history,
     };
     pub use crate::object_card::{
         CardContext, CardElement, CardKind, CardRow, CardSection, CardValue, NO_ELEMENT,
         ObjectCard, catalogue_title_line, delivery_line, drawing_note_line, element_source_line,
-        no_catalogue_line, object_card, piece_source_line,
+        no_catalogue_line, object_card, object_card_in, piece_source_line,
     };
     pub use crate::object_sheet::{
         DECLARED_LENGTH, FROM_DECLARED_VERTICES_3D, FROM_DECLARED_VERTICES_PLAN,
@@ -113,8 +113,8 @@ pub mod inspector {
         link_lengths, node_attributes, node_measures, provenance_rows,
     };
     pub use crate::piece_labels::{
-        PieceLine, WeightLine, adaptable_lines, breakdown_line, breakdown_weight_line,
-        missing_breakdown_line, piece_lines,
+        PieceLine, adaptable_lines, breakdown_line, breakdown_weight_line, missing_breakdown_line,
+        piece_lines,
     };
 }
 
@@ -205,14 +205,13 @@ pub mod terreno {
             DEFAULT_DENSITY_CELL_M, DEFAULT_MAX_EDGE_M, DEFAULT_SAME_PLACE_M, DEFAULT_SPIKE_M,
             MAX_EDGE_STEPS_M, QualityOptions, SPARSE_COLOUR, SPARSE_MASK_SIDE, SPARSE_OPACITY,
             SparseMask, SurveyQuality, WARNING_CODES, assess, long_triangle_count,
-            survey_density_at,
         };
     }
 
     /// The ranges a `vista_terreno` admits: the saneo of a `.redes` read and the strict check of
     /// an order share them (Paridad CLI–app).
     pub mod rangos {
-        pub use crate::base::{INDEX_EVERY_RANGE, LOOK_RANGES, LookOutOfRange, LookRange};
+        pub use crate::base::{INDEX_EVERY_RANGE, LookOutOfRange};
     }
 
     /// Drawn smoothing of the terrain (presentation only).

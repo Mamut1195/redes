@@ -217,6 +217,15 @@ function Test-ParityInputsChanged([string[]]$names) {
     return [bool](Get-ChangedPaths | Where-Object { $_ -match '^docs/(22|25)-' })
 }
 
+# The app's tests that run the CLI (the PARIDAD guard, the card and the readings compared with the
+# window, cli_equals_app) take the first redes.exe above their own binary: built here first, or they
+# would judge the binary another branch left (revisar, ronda 1, B2).
+$cliReadingAppTests = @("paridad::", "card_parity", "cli_reads_as_app", "cli_equals_app")
+
+function Invoke-CliBuild {
+    cargo build -p redes-cli
+}
+
 function Invoke-QuickCheck {
     Invoke-Step "formato" { Invoke-Fmt }
     Invoke-Step "documentos (agents, huerfanos, mediciones)" { Invoke-DocumentLints }
@@ -235,11 +244,15 @@ function Invoke-QuickCheck {
     if (-not $guardsCovered) {
         Invoke-Step "guardias de arquitectura" { Invoke-ArchitectureGuards }
     }
+    $parityOnly = $names -notcontains "redes-app" -and (Test-ParityInputsChanged $names)
+    if ($names -contains "redes-app" -or $names -contains "redes-cli" -or $parityOnly) {
+        Invoke-Step "binario redes (lo corren las pruebas de la app)" { Invoke-CliBuild }
+    }
     if ($names.Count) {
         Invoke-Step "pruebas ($($names -join ', '))" { cargo test @(Get-PackageArgs $names) }
     }
-    if ($names -notcontains "redes-app" -and (Test-ParityInputsChanged $names)) {
-        Invoke-Step "guardia PARIDAD" { cargo build -p redes-cli; if ($LASTEXITCODE -eq 0) { cargo test -p redes-app paridad:: } }
+    if ($parityOnly) {
+        Invoke-Step "guardia PARIDAD" { cargo test -p redes-app -- @cliReadingAppTests }
     }
 }
 
@@ -249,6 +262,7 @@ function Invoke-FullCheck {
     Invoke-Step "registro de hallazgos" { Invoke-FindingsLint }
     Invoke-Step "clippy (tres crates, línea base de clippy::all)" { Invoke-Clippy $workspaceCrates -CountWarnings }
     Invoke-Step "clippy del núcleo sin demos" { cargo clippy -p redes-core --lib -- -D clippy::correctness }
+    Invoke-Step "binario redes (lo corren las pruebas de la app)" { Invoke-CliBuild }
     Invoke-Step "pruebas (workspace)" { cargo test --workspace }
     Invoke-Step "release" { cargo build --release -p redes-app -p redes-cli }
     Invoke-Step "capa oficial (estricta)" { & ./target/release/redes.exe biblioteca validar --capa biblioteca-oficial --estricto }

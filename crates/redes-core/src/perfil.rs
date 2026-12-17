@@ -350,7 +350,13 @@ pub fn collector_through(p: &Project, code: &str) -> Result<Vec<String>, PerfilE
             })?
             .code
             .clone(),
-        None => code.to_string(),
+        None if p.link_by_code(code).is_some() => code.to_string(),
+        None => {
+            return Err(PerfilError::new(
+                ErrorCode::StateNotFound,
+                format!("'{code}' no es un tramo ni un nodo del proyecto"),
+            ));
+        }
     };
     colector_de(p, &link)
 }

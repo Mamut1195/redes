@@ -564,6 +564,11 @@ expression: schema
         0
       ],
       [
+        "W_HISTORIAL_CODIGO_DESCONOCIDO",
+        "proyecto historial --codigo: el código no es de ningún objeto del proyecto ni aparece en su journal; la lista sale vacía (ok:true) y la pista nombra objeto lista",
+        0
+      ],
+      [
         "W_SUPERFICIE_SIN_REFERENCIA",
         "aviso: el proyecto tiene varias superficies y ninguna es la de referencia; ninguna cota se lee del terreno hasta elegirla (superficie referencia)",
         0

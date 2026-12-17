@@ -2072,8 +2072,8 @@ $mutaciones = @(
     @{
         Nombre = "inspector-tema-callado"
         Archivo = "crates/redes-core/src/family_sheet.rs"
-        Patron = 'find_topic_sheets\(dir, family, declared\)\.ok\(\)'
-        Reemplazo = 'find_topic_sheets(dir, family, declared).ok().filter(|_| false)'
+        Patron = 'find_topic_sheets_in\(storage, dir, family, declared\)\.ok\(\)'
+        Reemplazo = 'find_topic_sheets_in(storage, dir, family, declared).ok().filter(|_| false)'
         Prueba = "a_manhole_shows_the_joint_sheet_only_when_it_declares_its_joint"
         Paquete = "redes-app"
         Que = "no mostrar en el inspector la ficha de tema del componente que el objeto declara (F20-09c)"
@@ -11017,8 +11017,8 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "ficha-fichas-de-tema-perdidas"
         Archivo = "crates/redes-core/src/object_card.rs"
-        Patron = 'topic_sheets\(dir, family, &declared\)'
-        Reemplazo = 'topic_sheets(None, family, &declared)'
+        Patron = 'topic_sheets_in\(read\.storage, dir, family, &declared\)'
+        Reemplazo = 'topic_sheets_in(read.storage, None, family, &declared)'
         Paquete = "redes-cli"
         Destino = "objeto_ver"
         Prueba = "ca09_sheets_provenance_and_history"
@@ -11481,8 +11481,8 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "rescate-ilegible-como-ausente"
         Archivo = "crates/redes-cli/src/rescate.rs"
-        Patron = 'Err\(e\) => return failed\(&e\),'
-        Reemplazo = 'Err(_) => None,'
+        Patron = '(Ok\(found\) => found,\s+)Err\(e\) => return failed\(&e\),'
+        Reemplazo = '${1}Err(_) => None,'
         Paquete = "redes-cli"
         Destino = "rescate"
         Prueba = "ca21_an_unreadable_rescue_fails_with_its_code_and_stays"
@@ -11598,6 +11598,117 @@ $1to: end_code(p, l.from),'
         Prueba = "paridad::"
         Paquete = "redes-app"
         Que = "la fila exacta no gana al prefijo (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "azimut-vuelta-entera"
+        Archivo = "crates/redes-core/src/base/terrain_look.rs"
+        Patron = 'light_azimuth_deg: if azimuth < turn \{ azimuth \} else \{ 0\.0 \},'
+        Reemplazo = 'light_azimuth_deg: azimuth,'
+        Prueba = "an_azimuth_a_hair_under_zero"
+        Que = "un azimut leido casi en 0 queda en 360, fuera de rango (Paridad CLI-app, revisar r1 B1)"
+    },
+    @{
+        Nombre = "aspecto-sin-opciones-olvida-una"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = '\s*&& a\.curvas_maestra_cada\.is_none\(\)'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Prueba = "only_an_order_without_options_reads"
+        Que = "--curvas-maestra-cada sola se toma por una lectura (Paridad CLI-app, revisar r1 B1)"
+    },
+    @{
+        Nombre = "aspecto-cambio-valida-lo-leido"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'let mut l = in_force\.sanitised\(\);'
+        Reemplazo = 'let mut l = in_force;'
+        Paquete = "redes-cli"
+        Prueba = "a_change_is_not_refused_for_what_was_read"
+        Que = "un cambio se rechaza por lo leido fuera de rango (Paridad CLI-app, revisar r1 B1)"
+    },
+    @{
+        Nombre = "aspecto-rechazo-sin-pista"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'Envelope::from_error\(ASPECT_COMMAND, e, APPLY_HINT\)'
+        Reemplazo = 'Envelope::from_error(ASPECT_COMMAND, e, "")'
+        Paquete = "redes-cli"
+        Prueba = "a_change_the_channel_refuses_names_what_to_do"
+        Que = "el rechazo del canal sale sin pista (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "perfil-colector-desconocido-como-tramo"
+        Archivo = "crates/redes-core/src/perfil.rs"
+        Patron = 'None if p\.link_by_code\(code\)\.is_some\(\) => code\.to_string\(\),'
+        Reemplazo = 'None => code.to_string(), #[allow(unreachable_patterns)]'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "an_unknown_collector_code_is_not_called_a_link"
+        Que = "un codigo que no es tramo ni nodo se llama tramo (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "historial-desconocido-sin-aviso"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'env\.warnings\.push\(unknown_code_warning\(code\)\);'
+        Reemplazo = 'let _ = unknown_code_warning(code);'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "a_code_neither_live_nor_journalled"
+        Que = "un codigo que no existe da la lista vacia sin aviso (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "historial-aviso-con-codigo-vivo"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'total == 0 && p\.node_by_code\(code\)\.is_none\(\) && p\.link_by_code\(code\)\.is_none\(\)'
+        Reemplazo = 'total == 0'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "a_code_neither_live_nor_journalled"
+        Que = "un objeto vivo sin entradas da el aviso de codigo desconocido (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "historial-aviso-con-entradas"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'total == 0 && p\.node_by_code'
+        Reemplazo = 'p.node_by_code'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "a_code_neither_live_nor_journalled"
+        Que = "un codigo que solo guarda el journal da el aviso de codigo desconocido (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "historial-aviso-sin-pista"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '\s*\.hint\(UNKNOWN_CODE_HINT\)'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "a_code_neither_live_nor_journalled"
+        Que = "el aviso de codigo desconocido no nombra objeto lista (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "sin-cerrojo-pista-sin-objeto-ver"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'objeto lista, objeto ver, superficie listar'
+        Reemplazo = 'objeto lista, superficie listar'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca27_the_card_reads_without_the_lock"
+        Que = "la pista de W_SIN_CERROJO no nombra objeto ver (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "ficha-fichas-del-disco"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'SheetLine::of_in\(read\.storage, dir, family, subtype\)'
+        Reemplazo = 'SheetLine::of(dir, family, subtype)'
+        Prueba = "the_card_reads_its_sheets_from_the_storage"
+        Que = "la ficha lee la ficha de familia del disco y no del puerto (Paridad CLI-app, revisar r1 obs. 2)"
+    },
+    @{
+        Nombre = "ficha-temas-del-disco"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'topic_sheets_in\(read\.storage, dir, family, &declared\)'
+        Reemplazo = 'crate::family_sheet::topic_sheets(dir, family, &declared)'
+        Prueba = "the_card_reads_its_sheets_from_the_storage"
+        Que = "la ficha lee las fichas de tema del disco y no del puerto (Paridad CLI-app, revisar r1 obs. 2)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

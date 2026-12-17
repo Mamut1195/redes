@@ -1,9 +1,9 @@
 # Progreso: Paridad CLI–app
 
 Rama de integración: `cambio/paridad-cli-app`
-Estación actual: revisar, ronda 1: CAMBIOS REQUERIDOS (verify.md: B1, B2)
-Siguiente paso: arreglo de la ronda 2 (B1, B2 y observaciones 1–4) · lanza: agente · puerta pendiente: ninguna hasta la 3
-Ronda de revisión: —
+Estación actual: revisar, ronda 2: arreglo de B1, B2 y observaciones 1–4 construido (verify.md)
+Siguiente paso: ronda de cierre de revisar con un revisor nuevo sobre verify.md y el diff del arreglo · lanza: agente · puerta pendiente: ninguna hasta la 3
+Ronda de revisión: 2
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
 
@@ -495,3 +495,43 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `-Solo` sin sobrevivientes): queda para `revisar`.
 - Siguiente: ratificar la enmienda de la lista (puerta 1) y revisar.
 - 17/12, puerta 1 ratificada de nuevo por el orquestador con la regla de Jonnathan (acepta las recomendaciones): la lista ampliada de «Tests existentes que cambian» (pruebas movidas al núcleo, rutas de import, pruebas de esta misma feature, el comentario de `rescate.rs` y la fase ignorada de `banco.rs`). Los tres avisos de `regresion.py diff` son los esperados de esa enmienda (la herramienta compara con la primera spec aprobada) y `revisar` los trata así.
+- 17/12, arreglo de la ronda 2 (verify.md, implementador nuevo):
+  - B1: el saneo deja el azimut en [0, 360) también tras el redondeo (`rem_euclid` de `-1e-14` o
+    `-1e-300` da exactamente 360: ahora 0; `base/terrain_look.rs`). `terreno aspecto` sin opciones no
+    valida lo leído (`asks_nothing`), y con opciones parte del aspecto saneado y valida solo el
+    resultado (`asked_look`). Rojo antes: `evidencia/r2-rojo-b1-nucleo.txt` (núcleo, `-1e-14` → 360)
+    y `evidencia/r2-rojo-cli.txt` (binario: `terreno aspecto` con `-1e-14` daba `E_ARG_INVALID`).
+    Pruebas: `terreno_aspecto.rs::a_read_azimuth_a_hair_under_zero_reads_and_takes_a_change` (binario
+    real con `-1e-14`, `-1e-300` y 360: lectura `ok:true` con 0 y el `.redes` intacto, y `--curvas si`
+    aplica), núcleo `an_azimuth_a_hair_under_zero_or_at_360_is_read_as_zero` y la propiedad del saneo con
+    `-1e-14` y `-1e-300`; unitarias de `terreno.rs`.
+  - B2: `scripts/check.ps1` (BOM conservado) gana el paso «binario redes» (`cargo build -p redes-cli`)
+    antes de las pruebas siempre que entren `redes-app` o `redes-cli` (rápido y `-Completo`), y la
+    «guardia PARIDAD» sin `redes-app` corre `paridad::`, `card_parity`, `cli_reads_as_app` y
+    `cli_equals_app`. Siembra (`evidencia/r2-siembra-b2.txt`): con el `redes.exe` de `main` en
+    `target\debug` y `deps`, `cargo test -p redes-app paridad::` da 5 de 8 en rojo; `check -Crates
+    redes-app` lo recompila y sale VERDE; el binario queda el de la rama. Fila `paridad` y su siembra
+    en `docs/fabrica/determinismo.md`.
+  - Observación 1: pista en el rechazo de `api::aplicar` de `terreno aspecto` (`APPLY_HINT`);
+    `WITHOUT_LOCK_HINT` nombra `objeto ver`; `perfil --colector` con un código que no es tramo ni nodo
+    dice «'X' no es un tramo ni un nodo del proyecto» (`collector_through`); `proyecto historial
+    --codigo` con un código ni vivo ni en el journal da la lista vacía con `ok:true` y el aviso nuevo
+    `W_HISTORIAL_CODIGO_DESCONOCIDO` (tabla `historial::WARNING_CODES`, publicada en `redes esquema`:
+    el golden gana 5 líneas), cuya pista nombra `objeto lista`. Rojo antes en `evidencia/r2-rojo-cli.txt`.
+  - Observación 2: `api` deja de reexportar `history_label`, `TerrainCounts`, `WeightLine`,
+    `LookRange`, `LOOK_RANGES`, `support_discrepancy`, `SUPPORT_DISCREPANCY_SOURCE` y
+    `survey_density_at` (`codegraph impact`: ningún uso de producción fuera del núcleo; las pruebas de
+    la CLI y `banco.rs` los leen por su módulo del núcleo, que D48 admite en pruebas). `object_card`
+    pasa a `object_card_in(&dyn Storage, …)` (la de siempre llama con `DiskStorage`, como `find_sheet`)
+    y lee la ficha y las de tema con `SheetLine::of_in` y `topic_sheets_in`; la CLI no cambia de
+    llamada. Prueba `the_card_reads_its_sheets_from_the_storage_it_is_given` (fichas solo en memoria).
+  - Observación 3: enmienda en la spec («Enmienda de la ronda 2») y en D154.
+  - Observación 4: `rescate-ilegible-como-ausente` mutaba también la comparación (en `mutar.ps1` el 4.º
+    argumento de `[regex]::Replace` es `RegexOptions`, no un conteo: reemplaza todas): el patrón
+    se ancla a la lectura del rescate; compila y la tumba `ca21_an_unreadable_rescue_fails_with_its_code_and_stays`.
+  - docs/18 §PC: PC-08…PC-12 (observación 5).
+- Verificado (ronda 2): `mutar.ps1 -Comprobar` (1328 patrones aplican); `-Solo` de las 12 nuevas, de la
+  arreglada y de las dos reapuntadas (`inspector-tema-callado`, `ficha-fichas-de-tema-perdidas`): todas
+  detectadas (`evidencia/r2-mutar-solo.txt`); 30 del código tocado corridas como `mutar.ps1` y leído su
+  `cargo`: las 30 compilan y las tumba una prueba (`evidencia/r2-mutacion-detalle.txt`). La UI no
+  cambia (ninguna línea de `redes-app`): sin capturas nuevas de CA-25.

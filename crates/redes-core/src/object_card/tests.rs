@@ -418,3 +418,57 @@ fn a_breakdown_row_carries_its_quantity_and_weight() {
     assert_eq!((&rows[0].value, &rows[0].unit), (&None, &None));
     assert_eq!(rows[0].source.as_deref(), Some("sin dimensiones"));
 }
+
+/// Revisar, ronda 1, observación 2: the card reads the family sheet and the topic sheets through
+/// the storage port, so the sheets only a memory storage holds are the ones the card names, and
+/// the disk (where that folder is not) is not read.
+#[test]
+fn the_card_reads_its_sheets_from_the_storage_it_is_given() {
+    use crate::family_sheet::{INDEX_FILE, SHEETS_DIR};
+    use crate::storage::MemoryStorage;
+    let p = chain();
+    let n = p
+        .nodes
+        .iter()
+        .find(|n| !n.deleted && !n.attrs.is_empty())
+        .expect("a node of the chain declares an attribute");
+    let component = n.attrs.keys().next().unwrap();
+    let dir = std::path::Path::new("en-memoria").join(SHEETS_DIR);
+    let index = format!(
+        r#"{{"schema": "redes.fichas/1",
+            "fichas": [{{"archivo": "familia.md", "familia": "{family}", "subtipos": ["*"]}}],
+            "temas": [{{"archivo": "tema.md", "familias": ["{family}"], "componentes": ["{component}"]}}]}}"#,
+        family = n.family
+    );
+    let sheet = "| Familia | Subtipo | Estado |\n|---|---|---|\n";
+    let storage = MemoryStorage::new()
+        .with(dir.join(INDEX_FILE), index.into_bytes())
+        .with(dir.join("familia.md"), sheet.as_bytes().to_vec())
+        .with(dir.join("tema.md"), sheet.as_bytes().to_vec());
+    let ctx = CardContext {
+        sheets_dir: Some(dir.clone()),
+        ..CardContext::default()
+    };
+    let rows = |card: ObjectCard| -> Vec<(String, Option<CardValue>)> {
+        card.sections
+            .into_iter()
+            .filter(|s| s.key == "fichas")
+            .flat_map(|s| s.rows)
+            .map(|r| (r.key, r.value))
+            .collect()
+    };
+    let path = |file: &str| Some(CardValue::Text(dir.join(file).display().to_string()));
+    let in_memory = rows(object_card_in(&storage, &p, None, &n.code, &ctx).unwrap());
+    assert_eq!(
+        in_memory,
+        [
+            ("ficha-archivo".to_string(), path("familia.md")),
+            ("ficha-tema-tema.md".to_string(), path("tema.md")),
+        ],
+        "{}",
+        n.code
+    );
+    let on_disk = rows(object_card(&p, None, &n.code, &ctx).unwrap());
+    assert_eq!(on_disk.len(), 1, "the disk has no such folder: {on_disk:?}");
+    assert_ne!(on_disk[0], in_memory[0]);
+}

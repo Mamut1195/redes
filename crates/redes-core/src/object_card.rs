@@ -16,7 +16,7 @@ use crate::catalogue::{AssignedCatalogue, catalogue_of_link, catalogue_of_node};
 use crate::crs::latitude_longitude;
 use crate::families::{Value, family};
 use crate::family_key::Family;
-use crate::family_sheet::{SheetLine, topic_sheets};
+use crate::family_sheet::{SheetLine, topic_sheets_in};
 use crate::geom::P2;
 use crate::inspector_values::{
     HISTORY_ROWS, NO_HISTORY, flume_function, history_line, object_history, survey_density_text,
@@ -32,6 +32,7 @@ use crate::piece_labels::{
     PieceLine, adaptable_lines, breakdown_line, breakdown_weight_line, missing_breakdown_line,
     piece_lines,
 };
+use crate::storage::{DiskStorage, Storage};
 use crate::terrain_quality::survey_density_at;
 use crate::validar::{
     SUPPORT_DISCREPANCY_NOTE, SUPPORT_DISCREPANCY_SOURCE, drawing_notes, support_discrepancy,
@@ -245,15 +246,34 @@ pub fn object_card(
     code: &str,
     ctx: &CardContext,
 ) -> Option<ObjectCard> {
+    object_card_in(&DiskStorage, p, bib, code, ctx)
+}
+
+/// [`object_card`] reading the family sheets from `storage` (F15-08b, D61).
+pub fn object_card_in(
+    storage: &dyn Storage,
+    p: &Project,
+    bib: Option<&Biblioteca>,
+    code: &str,
+    ctx: &CardContext,
+) -> Option<ObjectCard> {
+    let read = CardReader { storage, ctx };
     if let Some(n) = p.node_by_code(code) {
-        return Some(node_card(p, bib, n, ctx));
+        return Some(node_card(p, bib, n, &read));
     }
-    p.link_by_code(code).map(|l| link_card(p, bib, l, ctx))
+    p.link_by_code(code).map(|l| link_card(p, bib, l, &read))
+}
+
+/// What the card reads besides the project: the context and where the sheets are read from.
+struct CardReader<'a> {
+    storage: &'a dyn Storage,
+    ctx: &'a CardContext,
 }
 
 /// The sections of a node in the inspector's order; the validation finding and the observations
 /// have their own commands (`validar`, `objeto observaciones`).
-fn node_card(p: &Project, bib: Option<&Biblioteca>, n: &Node, ctx: &CardContext) -> ObjectCard {
+fn node_card(p: &Project, bib: Option<&Biblioteca>, n: &Node, read: &CardReader) -> ObjectCard {
+    let ctx = read.ctx;
     let piece = piece_of(bib, n.modelo.as_deref());
     let mut sections = vec![section(
         "geometria",
@@ -261,7 +281,7 @@ fn node_card(p: &Project, bib: Option<&Biblioteca>, n: &Node, ctx: &CardContext)
         node_geometry(p, n, piece, ctx),
     )];
     sections.extend(drawing_section(p, n));
-    sections.push(sheets_section(ctx, &n.family, &n.ty, n.attrs.keys()));
+    sections.push(sheets_section(read, &n.family, &n.ty, n.attrs.keys()));
     if let Some(function) = flume_function(n) {
         let declared = Some(function).filter(|f| f != SIN_DATO);
         let row = text_row("aforador-funcion", "función", declared);
@@ -300,10 +320,10 @@ fn node_card(p: &Project, bib: Option<&Biblioteca>, n: &Node, ctx: &CardContext)
     }
 }
 
-fn link_card(p: &Project, bib: Option<&Biblioteca>, l: &Link, ctx: &CardContext) -> ObjectCard {
+fn link_card(p: &Project, bib: Option<&Biblioteca>, l: &Link, read: &CardReader) -> ObjectCard {
     let mut sections = vec![
         section("geometria", "Geometría", link_geometry(p, l)),
-        sheets_section(ctx, &l.family, &l.ty, l.attrs.keys()),
+        sheets_section(read, &l.family, &l.ty, l.attrs.keys()),
     ];
     sections.extend(breakdown_section(p, bib, &l.code));
     sections.extend(catalogue_section(p, catalogue_of_link(p, l)));
@@ -371,13 +391,13 @@ fn drawing_section(p: &Project, n: &Node) -> Option<CardSection> {
 /// The family sheet of the object and the topic sheets its declared attributes open (D20,
 /// F20-09c), each with its path behind the text «file · status», as `redes ficha` finds them.
 fn sheets_section<'a>(
-    ctx: &CardContext,
+    read: &CardReader,
     family: &str,
     subtype: &str,
     declared: impl Iterator<Item = &'a String>,
 ) -> CardSection {
-    let dir = ctx.sheets_dir.as_deref();
-    let line = SheetLine::of(dir, family, subtype);
+    let dir = read.ctx.sheets_dir.as_deref();
+    let line = SheetLine::of_in(read.storage, dir, family, subtype);
     let value = match &line {
         SheetLine::Found(sheet) => sheet.path.display().to_string(),
         SheetLine::Missing(why) => why.clone(),
@@ -392,7 +412,7 @@ fn sheets_section<'a>(
     }];
     let declared: Vec<&str> = declared.map(String::as_str).collect();
     rows.extend(
-        topic_sheets(dir, family, &declared)
+        topic_sheets_in(read.storage, dir, family, &declared)
             .into_iter()
             .map(|sheet| {
                 let path = sheet.path.display().to_string();

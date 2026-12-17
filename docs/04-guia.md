@@ -544,7 +544,9 @@ nada; corre sin cerrojo (`W_SIN_CERROJO`, D147):
   `--codigo vl-111` da lo mismo que `--codigo VL-111`. Si el objeto está vivo, `data.codigo` es su
   código tal como está en el proyecto (`VL-111`, como `objeto ver`) y las entradas son las del
   inspector; si ya no está, `data.codigo` es lo tecleado y se buscan en el journal sin distinguir
-  mayúsculas.
+  mayúsculas. Un código que ni está vivo ni aparece en el journal (mal tecleado) da también la lista
+  vacía con `ok:true`, y el aviso `W_HISTORIAL_CODIGO_DESCONOCIDO` con la pista de buscarlo con
+  `objeto lista`.
 - `--limite N` (100 por omisión): las N más nuevas; `total` cuenta todas las que corresponden y
   `truncado` dice si quedaron fuera. `--limite 0` o negativo: `E_ARG_INVALID` (código 2).
 
@@ -837,7 +839,9 @@ redes -p obra.redes --dry-run terreno aspecto --densidad si --densidad-lado-max 
 - Los rangos son los mismos con que Redes sanea un `vista_terreno` leído del `.redes`, pero aquí lo
   que queda fuera se **rechaza**, no se recorta: NaN, `--rampa-opacidad 1.5`, `--curvas-intervalo
   0`, una rampa que no existe o `--rampa-min` mayor que `--rampa-max` dan `E_ARG_INVALID` (código 2)
-  con el rango admitido en la pista, y nada cambia. Un `si|no` mal escrito es un error de uso
+  con el rango admitido en la pista, y nada cambia. Lo que se rechaza es solo lo pedido: un número
+  del `.redes` fuera de rango (un azimut `-1e-14` o `360` escrito a mano) se lee saneado (0) y
+  no impide leer ni cambiar otro ajuste. Un `si|no` mal escrito es un error de uso
   (código 2, sin sobre). Sin cambios corre sin cerrojo (`W_SIN_CERROJO`); un cambio, no.
 
 **Ortofoto (F21-03).** `redes importar ortofoto foto.png --crs EPSG:32717` (o `foto.jpg`, o un

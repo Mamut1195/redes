@@ -249,8 +249,7 @@ fn banco_densidad_en_un_punto() {
     let terrain = p.terrain.as_ref().unwrap();
     let mut densidad = None;
     let punto = mediana_ms(9, || {
-        densidad =
-            redes_core::api::terreno::calidad::survey_density_at(terrain, p.origin, edge, at);
+        densidad = redes_core::terrain_quality::survey_density_at(terrain, p.origin, edge, at);
     });
     let ctx = CardContext {
         sheets_dir: None,

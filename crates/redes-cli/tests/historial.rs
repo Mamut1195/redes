@@ -377,6 +377,66 @@ fn ca13_by_object_the_entries_of_the_inspector() {
     assert_eq!(entries(&data)[0]["op"], "observar");
 }
 
+/// The warnings of a `proyecto historial` envelope with this code.
+fn warned(env: &Json, code: &str) -> Vec<Json> {
+    env["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|w| w["code"] == code)
+        .cloned()
+        .collect()
+}
+
+/// Revisar, ronda 1, observación 1: a code that is neither a live object nor in the journal still
+/// lists nothing with `ok:true` (CA-13), and a warning says so with a hint that names `objeto
+/// lista`; a live object without entries and a code only the journal keeps give no such warning.
+#[test]
+fn a_code_neither_live_nor_journalled_comes_with_a_hint() {
+    let project = reviewed_chain("historial-desconocido");
+    let (exit, env, err) = redes(&project, &["proyecto", "historial", "--codigo", "ZZ-999"]);
+    assert_eq!(exit, 0, "{env} {err}");
+    assert_eq!(env["ok"], true);
+    assert_eq!(env["data"]["total"], 0);
+    let unknown = warned(&env, "W_HISTORIAL_CODIGO_DESCONOCIDO");
+    assert_eq!(unknown.len(), 1, "{env}");
+    assert!(
+        unknown[0]["message"].as_str().unwrap().contains("ZZ-999"),
+        "{env}"
+    );
+    assert!(
+        unknown[0]["hint"]
+            .as_str()
+            .unwrap()
+            .contains("objeto lista"),
+        "{env}"
+    );
+
+    for known in [UNTOUCHED, VALVE] {
+        let (exit, env, _) = redes(&project, &["proyecto", "historial", "--codigo", known]);
+        assert_eq!(exit, 0, "{env}");
+        assert!(
+            warned(&env, "W_HISTORIAL_CODIGO_DESCONOCIDO").is_empty(),
+            "{known}: {env}"
+        );
+    }
+    let mut kept = saved(&project);
+    for link in kept["links"].as_array_mut().unwrap() {
+        if link["code"] == PIPE {
+            link["code"] = json!("TB-999");
+        }
+    }
+    std::fs::write(&project, serde_json::to_string_pretty(&kept).unwrap()).unwrap();
+    assert!(open(&project).link_by_code(PIPE).is_none());
+    let (exit, env, _) = redes(&project, &["proyecto", "historial", "--codigo", PIPE]);
+    assert_eq!(exit, 0, "{env}");
+    assert!(env["data"]["total"].as_u64().unwrap() > 0, "{env}");
+    assert!(
+        warned(&env, "W_HISTORIAL_CODIGO_DESCONOCIDO").is_empty(),
+        "only in the journal: {env}"
+    );
+}
+
 /// CA-14: the `asignar_elemento` entry pasted in a batch and applied on another copy leaves
 /// VL-111 pinned with the same reference and fingerprint as `biblioteca fijar`.
 #[test]

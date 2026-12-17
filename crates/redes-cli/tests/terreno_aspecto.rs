@@ -273,6 +273,43 @@ fn ca17_the_same_values_a_dry_run_and_a_refusal_write_nothing() {
     assert_eq!(open(&project).revision, revision);
 }
 
+/// Revisar, ronda 1, B1 (CA-15, CA-27): an azimuth a hand or another program left a hair under 0
+/// (or at 360) in the `.redes` reads as 0 and does not stop a change: without options the look
+/// comes out `ok:true` with the `.redes` byte for byte, and `--curvas si` applies.
+#[test]
+fn a_read_azimuth_a_hair_under_zero_reads_and_takes_a_change() {
+    for (i, azimuth) in [-1e-14, -1e-300, 360.0].into_iter().enumerate() {
+        let project = copy_the_chain(&format!("aspecto-azimut-{i}"));
+        let mut saved: Json =
+            serde_json::from_str(&std::fs::read_to_string(&project).unwrap()).unwrap();
+        let mut look = serde_json::to_value(api::terreno::TerrainLook::default()).unwrap();
+        look["luz_azimut_grados"] = json!(azimuth);
+        saved["vista_terreno"] = look;
+        std::fs::write(&project, serde_json::to_string_pretty(&saved).unwrap()).unwrap();
+        let before = std::fs::read(&project).unwrap();
+
+        let read = aspect(&project, &[]);
+        assert_eq!(
+            read["data"]["aspecto"]["luz_azimut_grados"], 0.0,
+            "{azimuth}: {read}"
+        );
+        assert_eq!(read["data"]["cambiado"], false, "{azimuth}: {read}");
+        assert_eq!(
+            std::fs::read(&project).unwrap(),
+            before,
+            "{azimuth}: a read wrote"
+        );
+
+        let changed = aspect(&project, &["--curvas", "si"]);
+        assert_eq!(changed["data"]["cambiado"], true, "{azimuth}: {changed}");
+        assert_eq!(changed["data"]["aspecto"]["curvas"]["visibles"], true);
+        assert_eq!(changed["data"]["aspecto"]["luz_azimut_grados"], 0.0);
+        let after = open(&project).terrain_look.expect("the look saved");
+        assert!(after.contours.shown, "{azimuth}");
+        assert_eq!(after.light_azimuth_deg, 0.0, "{azimuth}");
+    }
+}
+
 /// A folder this user cannot write into: the write rights denied while it lives.
 struct ReadOnlyFolder(PathBuf);
 

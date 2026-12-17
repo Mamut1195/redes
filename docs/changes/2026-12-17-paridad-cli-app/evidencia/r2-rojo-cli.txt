@@ -1,0 +1,24 @@
+### cargo test -p redes-cli --test terreno_aspecto a_read_azimuth
+test a_read_azimuth_a_hair_under_zero_reads_and_takes_a_change ... FAILED
+thread 'a_read_azimuth_a_hair_under_zero_reads_and_takes_a_change' (43700) panicked at crates\redes-cli\tests\terreno_aspecto.rs:99:5:
+assertion `left == right` failed: ["terreno", "aspecto"]: {"artifacts":[],"command":"terreno.aspecto","data":null,"diagnostics":[{"code":"E_ARG_INVALID","hint":"--luz-azimut (luz_azimut_grados) admite de 0 a menos de 360; nada se cambió.","message":"E_ARG_INVALID: --luz-azimut 360: fuera de rango","severity":"error"}],"error":{"code":"E_ARG_INVALID","hint":"--luz-azimut (luz_azimut_grados) admite 
+  left: 2
+ right: 0
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.36s
+### cargo test -p redes-cli --test historial a_code_neither
+test a_code_neither_live_nor_journalled_comes_with_a_hint ... FAILED
+---- a_code_neither_live_nor_journalled_comes_with_a_hint stdout ----
+thread 'a_code_neither_live_nor_journalled_comes_with_a_hint' (29496) panicked at crates\redes-cli\tests\historial.rs:402:5:
+assertion `left == right` failed: {"artifacts":[],"command":"proyecto.historial","data":{"codigo":"ZZ-999","entradas":[],"total":0,"truncado":false},"diagnostics":[],"error":null,"explain":null,"meta":{"cli_version":"0.1.0","deterministic":false,"duration_ms":14,"engine_version":"0.1.0","envelope_schema":"redes.envelope/1","exit_code":0,"host":"windows"},"ok":true,"pagination":null,"project":{"crs
+  left: 0
+ right: 1
+    a_code_neither_live_nor_journalled_comes_with_a_hint
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.41s
+### cargo test -p redes-cli --test lista_info_perfil an_unknown_collector
+test an_unknown_collector_code_is_not_called_a_link ... FAILED
+thread 'an_unknown_collector_code_is_not_called_a_link' (11856) panicked at crates\redes-cli\tests\lista_info_perfil.rs:307:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.10s
+### cargo test -p redes-cli --test objeto_ver ca27_the_card_reads
+test ca27_the_card_reads_without_the_lock_and_writes_nothing ... FAILED
+thread 'ca27_the_card_reads_without_the_lock_and_writes_nothing' (42512) panicked at crates\redes-cli\tests\objeto_ver.rs:530:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.24s

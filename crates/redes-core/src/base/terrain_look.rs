@@ -430,9 +430,11 @@ impl TerrainLook {
             other => other,
         };
         let (altitude, opacity) = (LIGHT_ALTITUDE_RANGE, RAMP_OPACITY_RANGE);
+        let turn = LIGHT_AZIMUTH_RANGE.max;
+        // `rem_euclid` of a hair under 0 rounds to exactly a full turn, which the range leaves out.
+        let azimuth = finite(self.light_azimuth_deg, DEFAULT_AZIMUTH_DEG).rem_euclid(turn);
         TerrainLook {
-            light_azimuth_deg: finite(self.light_azimuth_deg, DEFAULT_AZIMUTH_DEG)
-                .rem_euclid(LIGHT_AZIMUTH_RANGE.max),
+            light_azimuth_deg: if azimuth < turn { azimuth } else { 0.0 },
             light_altitude_deg: finite(self.light_altitude_deg, DEFAULT_ALTITUDE_DEG)
                 .clamp(altitude.min, altitude.max),
             ramp_opacity: finite(self.ramp_opacity, 1.0).clamp(opacity.min, opacity.max),

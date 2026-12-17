@@ -1,0 +1,86 @@
+# Siembra B2 (revisar r1): un target\debug\redes.exe sin 'objeto ver' (el de main) y check lo recompila
+rama compilada: debug  deps ; main: 
+sembrado: debug  deps  (= main)
+--- A) sin compilar: cargo test -p redes-app paridad:: con el binario de main
+test paridad::tests::ca23_the_guard_sees_a_broken_route ... ok
+test paridad::tests::ca24_the_guard_sees_a_different_text ... ok
+test paridad::tests::ca23_an_op_without_its_own_command_fails_the_guard ... FAILED
+test paridad::tests::ca23_every_route_of_the_table_exists ... FAILED
+test paridad::tests::ca22_every_key_of_the_window_has_its_row ... FAILED
+test paridad::tests::ca24_every_datum_of_the_window_is_its_command_s_text ... FAILED
+test paridad::tests::ca22_a_new_button_without_its_row_fails_the_guard ... ok
+test paridad::tests::ca24_no_value_of_the_inspector_escapes_the_comparison ... FAILED
+test result: FAILED. 3 passed; 5 failed; 0 ignored; 0 measured; 326 filtered out; finished in 1.07s
+re-sembrado: debug  deps 
+--- B) pwsh -NoProfile -File scripts/check.ps1 -Crates redes-app
+== formato
+== documentos (agents, huerfanos, mediciones)
+== registro de hallazgos
+check: crates tocados respecto de main: redes-app
+== clippy (redes-app)
+    Checking wgpu-hal v30.0.1 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\vendor\rune\vendor\wgpu-hal)
+    Checking winit v0.30.13 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\vendor\rune\vendor\winit)
+    Checking redes-core v0.1.0 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\crates\redes-core)
+    Checking wgpu-core-deps-windows-linux-android v30.0.2
+    Checking wgpu-core v30.0.2
+    Checking wgpu v30.0.2
+    Checking rune-staging v0.0.1 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\vendor\rune\crates\rune-staging)
+    Checking rune v0.0.1 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\vendor\rune\crates\rune)
+    Checking rune-kit v0.0.1 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\vendor\rune\crates\rune-kit)
+    Checking rune-light v0.0.1 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\vendor\rune\crates\rune-light)
+    Checking redes-app v0.1.0 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\crates\redes-app)
+== guardias de arquitectura
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.79s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.31s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+== binario redes (lo corren las pruebas de la app)
+== pruebas (redes-app)
+180 | pub(super) struct Fallbacks {
+test cli_equals_app::the_window_changes_the_project_only_through_the_session ... ok
+test cli_reads_as_app::ca20_the_collector_profile_is_the_strip_s ... ok
+test cli_reads_as_app::ca18_the_codes_of_each_network_are_those_of_the_tree ... ok
+test cli_equals_app::the_terrain_look_is_journalled_and_undone ... ok
+test cli_reads_as_app::ca19_the_layer_counts_and_the_grid_nodes_are_those_of_the_window ... ok
+test cli_equals_app::the_inspector_weighs_a_component_like_the_bill_of_materials ... ok
+test cli_equals_app::choosing_the_reference_surface_and_undoing_gives_it_back ... ok
+test cli_equals_app::the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli ... ok
+test cli_equals_app::a_failed_export_tells_the_cli_code_and_without_a_dialog_it_goes_beside_the_project ... ok
+test cli_equals_app::ca_02_the_element_picker_and_biblioteca_fijar_leave_the_same_project_and_undo_gives_it_back ... ok
+test cli_equals_app::ca_02_with_a_save_between_choosing_and_undoing_no_copy_is_lost ... ok
+test cli_equals_app::the_cli_and_the_app_leave_the_same_project_for_the_same_commands ... ok
+test cli_equals_app::the_cli_and_the_app_reimport_alike ... ok
+test cli_equals_app::the_cli_and_the_app_approve_the_project_and_reopen_alike ... ok
+test cli_equals_app::the_cli_and_the_app_write_the_same_files ... ok
+test inspector::card_parity_tests::the_card_of_a_flume_with_data_is_its_inspector ... ok
+test inspector::card_parity_tests::the_card_of_a_fitting_and_its_catalogue_is_its_inspector ... ok
+test inspector::card_parity_tests::the_card_of_a_pipe_is_its_inspector ... ok
+test inspector::card_parity_tests::ca25_the_keys_of_main_keep_their_texts ... ok
+test inspector::card_parity_tests::the_card_of_a_pipe_with_missing_data_is_its_inspector ... ok
+test inspector::card_parity_tests::the_card_of_a_node_is_its_inspector ... ok
+test inspector::card_parity_tests::the_card_of_an_element_not_found_is_its_inspector ... ok
+test inspector::card_parity_tests::the_object_history_of_the_cli_is_the_inspector_s ... ok
+test inspector::card_parity_tests::the_card_of_a_pinned_valve_is_its_inspector ... ok
+test inspector::card_parity_tests::the_card_with_the_density_layer_on_is_its_inspector ... ok
+test inspector::tests::ca04_the_card_of_a_pinned_valve_says_how_it_sits_and_the_fallback_stays ... ok
+test paridad::tests::ca23_the_guard_sees_a_broken_route ... ok
+test paridad::tests::ca23_an_op_without_its_own_command_fails_the_guard ... ok
+test paridad::tests::ca23_every_route_of_the_table_exists ... ok
+test paridad::tests::ca24_the_guard_sees_a_different_text ... ok
+test paridad::tests::ca22_a_new_button_without_its_row_fails_the_guard ... ok
+test cli_equals_app::ca_16_the_contours_chip_and_terreno_aspecto_leave_the_same_project ... ok
+test search::tests::the_filter_options_of_a_capture_are_read_and_checked ... ok
+test paridad::tests::ca24_no_value_of_the_inspector_escapes_the_comparison ... ok
+test paridad::tests::ca22_every_key_of_the_window_has_its_row ... ok
+test paridad::tests::ca24_every_datum_of_the_window_is_its_command_s_text ... ok
+test result: ok. 333 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 28.59s
+check: VERDE en 2.4 min
+check exit=0
+tras check: debug  deps 
+--- Comprobación posterior. Las huellas de arriba salieron vacías: la función se llamaba H, que en PowerShell es el alias de Get-History; se rehacen con .NET.
+main 4F5CD625B9BC1A8B; target\debug\redes.exe 4F46A789CF667FB4; target\debug\deps\redes.exe 4F46A789CF667FB4
+'objeto ver' en redes esquema de target\debug\redes.exe (tras check): True
+'objeto ver' en redes esquema del de main (el sembrado): False

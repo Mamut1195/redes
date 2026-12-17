@@ -295,6 +295,22 @@ fn ca20_the_profile_of_the_collector_through_a_link_or_a_manhole() {
     }
 }
 
+/// Revisar, ronda 1, observación 1: `--colector` takes a link or a node, so a code that is neither
+/// is not called a link.
+#[test]
+fn an_unknown_collector_code_is_not_called_a_link() {
+    let project = copy_the_chain("perfil-desconocido");
+    let (exit, env) = redes(&project, &["perfil", "--colector", "ZZ-1"]);
+    assert_eq!(exit, 4, "{env}");
+    assert_eq!(env["error"]["code"], "E_STATE_NOT_FOUND");
+    let message = env["error"]["message"].as_str().unwrap();
+    assert!(!message.contains("el tramo"), "{message}");
+    assert!(
+        message.contains("'ZZ-1'") && message.contains("no es un tramo ni un nodo"),
+        "{message}"
+    );
+}
+
 /// A folder this user cannot write into: the write rights denied while it lives.
 struct ReadOnlyFolder(PathBuf);
 

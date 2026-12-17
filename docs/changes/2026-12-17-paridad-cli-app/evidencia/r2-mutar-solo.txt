@@ -1,0 +1,62 @@
+## mutar.ps1 -Solo azimut-vuelta-entera (exit 0)
+== Mutacion: azimut-vuelta-entera - un azimut leido casi en 0 queda en 360, fuera de rango (Paridad CLI-app, revisar r1 B1)
+   Detectada por an_azimuth_a_hair_under_zero
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo aspecto-sin-opciones-olvida-una (exit 0)
+== Mutacion: aspecto-sin-opciones-olvida-una - --curvas-maestra-cada sola se toma por una lectura (Paridad CLI-app, revisar r1 B1)
+   Detectada por only_an_order_without_options_reads
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo aspecto-cambio-valida-lo-leido (exit 0)
+== Mutacion: aspecto-cambio-valida-lo-leido - un cambio se rechaza por lo leido fuera de rango (Paridad CLI-app, revisar r1 B1)
+   Detectada por a_change_is_not_refused_for_what_was_read
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo aspecto-rechazo-sin-pista (exit 0)
+== Mutacion: aspecto-rechazo-sin-pista - el rechazo del canal sale sin pista (Paridad CLI-app, revisar r1 obs. 1)
+   Detectada por a_change_the_channel_refuses_names_what_to_do
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo perfil-colector-desconocido-como-tramo (exit 0)
+== Mutacion: perfil-colector-desconocido-como-tramo - un codigo que no es tramo ni nodo se llama tramo (Paridad CLI-app, revisar r1 obs. 1)
+   Detectada por an_unknown_collector_code_is_not_called_a_link
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo historial-desconocido-sin-aviso (exit 0)
+== Mutacion: historial-desconocido-sin-aviso - un codigo que no existe da la lista vacia sin aviso (Paridad CLI-app, revisar r1 obs. 1)
+   Detectada por a_code_neither_live_nor_journalled
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo historial-aviso-con-codigo-vivo (exit 0)
+== Mutacion: historial-aviso-con-codigo-vivo - un objeto vivo sin entradas da el aviso de codigo desconocido (Paridad CLI-app, revisar r1 obs. 1)
+   Detectada por a_code_neither_live_nor_journalled
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo historial-aviso-con-entradas (exit 0)
+== Mutacion: historial-aviso-con-entradas - un codigo que solo guarda el journal da el aviso de codigo desconocido (Paridad CLI-app, revisar r1 obs. 1)
+   Detectada por a_code_neither_live_nor_journalled
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo historial-aviso-sin-pista (exit 0)
+== Mutacion: historial-aviso-sin-pista - el aviso de codigo desconocido no nombra objeto lista (Paridad CLI-app, revisar r1 obs. 1)
+   Detectada por a_code_neither_live_nor_journalled
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo sin-cerrojo-pista-sin-objeto-ver (exit 0)
+== Mutacion: sin-cerrojo-pista-sin-objeto-ver - la pista de W_SIN_CERROJO no nombra objeto ver (Paridad CLI-app, revisar r1 obs. 1)
+   Detectada por ca27_the_card_reads_without_the_lock
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo ficha-fichas-del-disco (exit 0)
+== Mutacion: ficha-fichas-del-disco - la ficha lee la ficha de familia del disco y no del puerto (Paridad CLI-app, revisar r1 obs. 2)
+   Detectada por the_card_reads_its_sheets_from_the_storage
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo ficha-temas-del-disco (exit 0)
+== Mutacion: ficha-temas-del-disco - la ficha lee las fichas de tema del disco y no del puerto (Paridad CLI-app, revisar r1 obs. 2)
+   Detectada por the_card_reads_its_sheets_from_the_storage
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo rescate-ilegible-como-ausente (exit 0)
+== Mutacion: rescate-ilegible-como-ausente - un rescate ilegible da ok:true con existe:false (Paridad CLI-app 09)
+   Detectada por ca21_an_unreadable_rescue_fails_with_its_code_and_stays
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo inspector-tema-callado (exit 0)
+== Mutacion: inspector-tema-callado - no mostrar en el inspector la ficha de tema del componente que el objeto declara (F20-09c)
+   Detectada por a_manhole_shows_the_joint_sheet_only_when_it_declares_its_joint
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Solo ficha-fichas-de-tema-perdidas (exit 0)
+== Mutacion: ficha-fichas-de-tema-perdidas - la ficha pierde las fichas de tema que abre el objeto (F20-09c, Paridad CLI-app 05)
+   Detectada por ca09_sheets_provenance_and_history
+Todas las mutaciones fueron detectadas.
+## mutar.ps1 -Comprobar
+Los 1328 patrones aplican.

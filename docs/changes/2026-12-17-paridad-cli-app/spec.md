@@ -379,6 +379,37 @@ orquestador en progress.md); ninguna de estas pruebas cambia lo que afirma de ot
   `#[ignore]`: es nueva, a mano (arma un terreno de 5 M de puntos), como las otras fases ignoradas
   del banco; ninguna fase existente se apaga.
 
+Enmienda de la ronda 2 de revisar (17/12, verify.md observación 3): lo que la construcción hizo y la
+spec no decía, sin cambiar ningún CA.
+- CA-24: `inspector-atributos` se compara sin distinguir mayúsculas (la app pinta el encabezado en
+  versalitas); el resto, carácter a carácter.
+- D-0: `valor` de una fila numérica es el número que muestra el `texto`, redondeado como él (no el
+  del modelo con todos sus decimales); el del modelo se lee con las órdenes que lo publican.
+- D-0: `elemento` (`encontrado` y lo pedido) va solo en la cabecera de un nodo; un tramo no lleva el
+  campo.
+- UX: la pista de `perfil` nombra ahora sus tres formas (`--colector`, `--tramos`, `--desde/--hasta`):
+  su texto cambió, como pedía la sección UX; un código de `--colector` que no es tramo ni nodo se
+  dice así, no «el tramo».
+- UX (ronda 2): `proyecto historial --codigo` con un código que no es de ningún objeto vivo ni
+  aparece en el journal sigue dando la lista vacía con `ok:true` (CA-13), con el aviso
+  `W_HISTORIAL_CODIGO_DESCONOCIDO` cuya pista nombra `objeto lista`; `redes esquema` lo publica.
+
+Tests existentes que cambian en la ronda 2 (todos de esta feature; ninguno de otra):
+- `crates/redes-cli/tests/snapshots/golden_esquema__esquema.snap` — gana el aviso
+  `W_HISTORIAL_CODIGO_DESCONOCIDO` (5 líneas); nada más cambia.
+- `crates/redes-cli/src/terreno.rs` (prueba unitaria) — `every_number_of_the_table_has_its_option`
+  pasa a `every_number_of_the_look_has_its_option`: lee los números del aspecto en vez de
+  `api::terreno::rangos::LOOK_RANGES`, que deja la fachada (observación 2); afirma lo mismo.
+- `crates/redes-cli/tests/objeto_ver.rs` y `crates/redes-core/tests/banco.rs` — `support_discrepancy`,
+  `SUPPORT_DISCREPANCY_SOURCE` y `survey_density_at` se leen por su módulo del núcleo
+  (`redes_core::validar`, `redes_core::terrain_quality`) y no por `api`, que deja de reexportarlos;
+  lo que afirman no cambia. `objeto_ver.rs` gana además que la pista de `W_SIN_CERROJO` nombra
+  `objeto ver`.
+- `scripts/mutar.ps1` — `rescate-ilegible-como-ausente` muta solo la lectura del rescate (antes, por
+  `RegexOptions` en el lugar del conteo, mutaba también la comparación y no compilaba);
+  `inspector-tema-callado` y `ficha-fichas-de-tema-perdidas` se reapuntan a las variantes `_in` de las
+  fichas, sin cambiar qué rompen; y 12 nuevas del arreglo.
+
 ## Fuera de alcance
 - Deshacer y rehacer desde la CLI (docs/25 §2.2, ratificado el 17/12), y volver a una revisión
   anterior del journal.
