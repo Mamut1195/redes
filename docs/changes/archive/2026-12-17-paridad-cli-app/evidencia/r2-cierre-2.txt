@@ -1,0 +1,17 @@
+# Ronda de cierre, sonda adversarial de B1: un vista_terreno escrito a mano con TODOS los números fuera de rango (azimut -1e-14, altura 120, rampa 3300>3100, opacidades 1.5 y 7, intervalo 0, maestra_cada 0, lado -3)
+sin opciones -> exit=0 ok=True cambiado=False error= | .redes intacto: True
+  aspecto leído: {"curvas":{"intervalo_m":0.1,"maestra_cada":1,"rotulos":true,"visibles":false},"densidad":{"lado_max_m":50.0,"visible":false},"luz_altura_grados":90.0,"luz_azimut_grados":0.0,"ortofoto":{"mostrar":true,"opacidad":1.0,"sombreado":false},"rampa":"hipsometrica","rampa_cota_max":3300.0,"rampa_cota_min":3100.0,"rampa_opacidad":1.0,"sombreado":true,"suavizado":false}
+--curvas si -> exit=0 ok=True cambiado=True error= 
+  aspecto aplicado: {"curvas":{"intervalo_m":0.1,"maestra_cada":1,"rotulos":true,"visibles":true},"densidad":{"lado_max_m":50.0,"visible":false},"luz_altura_grados":90.0,"luz_azimut_grados":0.0,"ortofoto":{"mostrar":true,"opacidad":1.0,"sombreado":false},"rampa":"hipsometrica","rampa_cota_max":3300.0,"rampa_cota_min":3100.0,"rampa_opacidad":1.0,"sombreado":true,"suavizado":false}
+validar tras el cambio -> ok=True
+journal, última entrada: op=aspecto_terreno
+
+# Observación 1 con el binario
+proyecto historial --codigo ZZ-999 -> ok=True codigo=ZZ-999 total=0 avisos=W_HISTORIAL_CODIGO_DESCONOCIDO
+proyecto historial --codigo zz-1 -> ok=True codigo=zz-1 total=0 avisos=W_HISTORIAL_CODIGO_DESCONOCIDO
+proyecto historial --codigo TB-112 -> ok=True codigo=TB-112 total=0 avisos=
+proyecto historial --codigo tb-112 -> ok=True codigo=TB-112 total=0 avisos=
+proyecto historial --codigo BC-001 -> ok=True codigo=BC-001 total=0 avisos=
+proyecto historial --codigo bc-001 -> ok=True codigo=BC-001 total=0 avisos=
+(barrido: los 120 objetos de objeto lista, cada código en mayúsculas y en minúsculas, total 0 los 240 y ninguno con W_HISTORIAL_CODIGO_DESCONOCIDO)
+perfil --colector ZZ-1 -> exit=4 E_STATE_NOT_FOUND: 'ZZ-1' no es un tramo ni un nodo del proyecto | pista: Elija una sola forma: `--colector X` (un tramo o un pozo), `--tramos T1,T2` (consecutivos) o `--desde P1 --hasta P9`.

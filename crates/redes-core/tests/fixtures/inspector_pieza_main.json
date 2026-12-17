@@ -1,0 +1,90 @@
+{
+  "_origen": "Textos del inspector de la app en main (8c2d4fbc), sacados del --tree de out/paridad-cli-app/antes/ (capturas.ps1, ticket 01 de Paridad CLI–app): pieza horneada (valores y medidas adaptables), su fuente y el despiece.",
+  "objetos": {
+    "AX-001": {
+      "pieza": [
+        "ángulo: 90° · catálogo",
+        "profundidad de inserción: no publicada por el fabricante",
+        "radio de curvatura / DN: 1 · forma de la receta, sin fuente",
+        "diámetro del cuerpo / DN: 1.2 · forma de la receta, sin fuente",
+        "brazo máximo del codo / DN: 3 · forma de la receta, sin fuente",
+        "largo de la embocadura / DN: 0.6 · forma de la receta, sin fuente",
+        "diámetro de la embocadura / DN: 1.45 · forma de la receta, sin fuente"
+      ],
+      "fuente": "fuente: catálogo Plastigama Wavin (Orbia), Ecuador · Presión Espigo Campana (E/C): tubería de PVC a presión con junta por cementado solvente; Plastigama Wavin, Ficha técnica «Presión Espigo Campana (E/C)», 2 págs. (Rev.: 2021-11-07); Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»",
+      "despiece": [
+        [
+          "despiece-cuerpo",
+          "codo: 1 u · pvc · DN 160 · diseño + catálogo Plastigama Wavin (Orbia), Ecuador · Presión Espigo Campana (E/C): tubería de PVC a presión con junta por cementado solvente; Plastigama Wavin, Ficha técnica «Presión Espigo Campana (E/C)», 2 págs. (Rev.: 2021-11-07); Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»"
+        ]
+      ]
+    },
+    "TB-112": {
+      "pieza": [
+        "diámetro interior: 150 mm · sin especificación de fabricante",
+        "tipo de junta: tabla de la receta · sin especificación de fabricante",
+        "diámetro exterior: — · sin especificación de fabricante",
+        "longitud de tubo: tabla de la receta · sin especificación de fabricante",
+        "espesor de pared: 3.7 mm · sin especificación de fabricante",
+        "alto del cordón / pared: 0.6 · forma de la receta, sin fuente",
+        "ancho del cordón / pared: 1.5 · forma de la receta, sin fuente",
+        "largo de la transición de la campana: 3 · forma de la receta, sin fuente",
+        "pared de la campana / pared del tubo: 1 · forma de la receta, sin fuente",
+        "largo del manguito / diámetro exterior: 1.5 · forma de la receta, sin fuente",
+        "pared del manguito / pared del tubo: 1.5 · forma de la receta, sin fuente",
+        "diámetro de la brida / diámetro exterior: 1.6 · forma de la receta, sin fuente",
+        "espesor de la brida / pared del tubo: 2 · forma de la receta, sin fuente",
+        "tramo del anillo en la campana: [0.55,0.8] · forma de la receta, sin fuente",
+        "tipo de junta: tabla de la receta · forma de la receta, según Plastigama Wavin, ficha Presión E/C (Ecuador, 2021), p. 2: espigo y campana",
+        "longitud de tubo: tabla de la receta · forma de la receta, según Plastigama Wavin, ficha Presión E/C (Ecuador, 2021), p. 2: tubo de 6 m más la campana",
+        "holgura de la campana: 0.002 m · forma de la receta, sin fuente",
+        "profundidad mínima de la campana: 0.08 m · forma de la receta, sin fuente",
+        "profundidad de la campana / diámetro exterior: 0.5 · forma de la receta, sin fuente",
+        "chaflán del espigo: 1.5 · forma de la receta, sin fuente"
+      ],
+      "fuente": "fuente: sin especificación de fabricante",
+      "despiece": [
+        [
+          "despiece-cuerpo",
+          "tubo de longitud comercial: — u (sin longitud de tubo del catálogo del fabricante: el número de tubos no consta)"
+        ],
+        [
+          "despiece-campana",
+          "campana del tubo (de fábrica, va con el tubo): — u (sin longitud de tubo del catálogo del fabricante: el número de tubos no consta)"
+        ]
+      ]
+    },
+    "AF-001": {
+      "pieza": [
+        "espesor de la losa de fondo: 0.25 m · forma de la receta, sin fuente"
+      ],
+      "fuente": null,
+      "despiece": [
+        [
+          "despiece-losa_fondo",
+          "losa de fondo (convergente, garganta y divergente): 0.559 m³ · hormigon · diseño + fuente: receta"
+        ],
+        [
+          "despiece-peso-losa_fondo",
+          "peso: — (sin densidad declarada con fuente (D26))"
+        ],
+        [
+          "despiece-muros",
+          "muros de la canaleta: 0.850 m³ · hormigon · diseño"
+        ],
+        [
+          "despiece-peso-muros",
+          "peso: — (sin densidad declarada con fuente (D26))"
+        ],
+        [
+          "despiece-canal_llegada",
+          "canal de llegada y transición al ancho D: — m3 (el diseño no da la longitud del canal de llegada ni de su transición)"
+        ],
+        [
+          "despiece-limnimetro",
+          "regla limnimétrica o pozo de medición a 2/3 A: — u (el diseño no declara la regla ni el pozo, ni la longitud A del muro convergente)"
+        ]
+      ]
+    }
+  }
+}

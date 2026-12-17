@@ -1,0 +1,30 @@
+
+test base::terrain_look::tests::an_azimuth_a_hair_under_zero_or_at_360_is_read_as_zero ... FAILED
+test base::terrain_look::tests::ca_17_a_ramp_whose_lowest_end_is_above_its_highest_is_refused ... ok
+test base::terrain_look::tests::ca_17_out_of_range_is_refused_naming_the_field_and_its_range ... ok
+test base::terrain_look::tests::ca_17_the_bounds_of_each_range_are_admitted ... ok
+test base::terrain_look::tests::ca_17_the_default_look_is_admitted ... ok
+test base::terrain_look::tests::every_field_of_the_table_is_named_as_in_the_project ... ok
+test base::terrain_look::tests::the_saneo_brings_a_read_look_into_the_ranges_an_order_is_held_to ... FAILED
+test terrain_look::tests::a_slope_facing_the_light_is_brighter_than_one_facing_away ... ok
+test terrain_look::tests::hand_edited_settings_are_brought_into_range ... ok
+test terrain_look::tests::no_ramp_hides_the_network ... ok
+test terrain_look::tests::opacity_fades_the_ramp_into_the_single_colour ... ok
+test terrain_look::tests::ramp_colours_are_linear_between_stops ... ok
+test terrain_look::tests::the_legend_goes_from_the_top_down_and_only_with_a_ramp ... ok
+test terrain_look::tests::the_gpu_uniform_gives_the_painters_colour ... ok
+test terrain_look::tests::the_light_comes_from_the_north_west_at_45_degrees ... ok
+test terrain_look::tests::the_ramp_is_fitted_to_the_terrain_and_clamped_outside ... ok
+test terrain_look::tests::the_settings_keep_their_spanish_names_in_the_project ... ok
+test terrain_look::tests::the_user_sets_the_ramp_ends ... ok
+test project_io::tests::the_terrain_look_is_saved_with_the_project ... ok
+test session::tests::the_terrain_look_and_the_rules_are_commands_that_undo ... ok
+thread 'base::terrain_look::tests::an_azimuth_a_hair_under_zero_or_at_360_is_read_as_zero' (35836) panicked at crates\redes-core\src\base\terrain_look\tests.rs:139:9:
+assertion `left == right` failed: -0.00000000000001
+  left: 360.0
+ right: 0.0
+thread 'base::terrain_look::tests::the_saneo_brings_a_read_look_into_the_ranges_an_order_is_held_to' (38264) panicked at crates\redes-core\src\base\terrain_look\tests.rs:121:13:
+test result: FAILED. 18 passed; 2 failed; 0 ignored; 0 measured; 968 filtered out; finished in 0.03s
+error: test failed, to rerun pass `-p redes-core --lib`
+
+

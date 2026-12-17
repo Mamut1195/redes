@@ -42,6 +42,7 @@ Estado: activo · pendiente · línea base (N) · texto.
 | DXF de ida y vuelta | prueba | `dxf_round_trip` | check, CI | activo |
 | Biblioteca oficial inválida | prueba | `redes biblioteca validar --capa biblioteca-oficial --estricto` | CI | activo |
 | Rendimiento empeora | prueba | banco de 20k tramos (`--test banco`, release) | CI | activo (texto: comparar con docs/21) |
+| Una lectura de la CLI (`objeto ver` de un nodo y de un tramo, `proyecto historial --codigo`) pasa de 1 000 ms de punta a punta con 20k tramos y un journal de 20 000 entradas (Paridad CLI–app, CA-29) | prueba | `crates/redes-cli/tests/banco_lectura.rs` (`#[ignore]`, release: el binario real, mediana de 7 corridas) | `check -Completo` (paso «lecturas de punta a punta»), CI | activo (cifras en docs/21 §4.44, de `docs/changes/archive/2026-12-17-paridad-cli-app/evidencia/11-rendimiento.md`) |
 | Una prueba no detecta el cambio que dice proteger | mutación | `scripts/mutar.ps1`, 0 sobrevivientes | ticket (`-Solo`), por bloque, CI | activo |
 | Tests de otra feature borrados, apagados o cambiados sin estar en la spec | prueba | `tools/fabrica/regresion.py diff` (también `#[test]` borrados en `src/**/*.rs`, retro 16/12) y `comparar` (traduce ids de cargo a archivos, retro 16/12) | revisar | activo |
 | Un CA nombrado solo por tests Rust en `src/` (`tests.rs`, `#[cfg(test)] mod`) sale como «sin test» | prueba | `tools/fabrica/documentos.py tests` cuenta las líneas añadidas dentro de `#[test]` o `#[cfg(test)]` (retro 16/12) | revisar | activo |
@@ -54,6 +55,7 @@ Estado: activo · pendiente · línea base (N) · texto.
 | Prueba de feature: tornillería por unión por la CLI | prueba | falta; ver features.md | check | pendiente |
 | Prueba de feature: `redes vista` (SVG) | prueba | falta; ver features.md | check | pendiente |
 | Prueba de feature a medias: ingesta SWMM y EPANET por la CLI, capturas con el binario real, `.glb` releído, `proyecto plantilla`, `empaquetar.ps1` | prueba | features.md, filas `parcial` | check | pendiente |
+| Un botón, un atajo o un dato de la app sin camino en la CLI, o un texto del inspector distinto del que da su orden (Paridad CLI–app, CA-22…CA-24) | prueba | `crates/redes-app/src/paridad.rs`, regla `paridad`: tabla `PARIDAD` (cada clave o familia de claves con su `op`, su orden de `redes esquema` con la fila de `objeto ver` o un puntero JSON, «presentación» con motivo o «decidido» con su D# o apartado de docs/25) y `OP_COMMANDS` (cada `op` con su orden propia); pruebas en `paridad/tests.rs` sobre el `--tree` de los estados de referencia, cada pestaña y cada desplegable, las teclas que toma `keyboard::on_key` y `redes esquema` corrido una vez; sus 8 pruebas tardan 7,8 s en depuración (out/paridad-cli-app/evidencia/paridad-10.txt) | check (siempre que entren `redes-app` o `redes-cli`, el paso «binario redes» compila `redes-cli` antes de las pruebas: las de la app corren el primer `redes.exe` sobre su binario, revisar r1 B2; con las pruebas de `redes-app`, o como paso «guardia PARIDAD» si cambia `redes-cli` o docs/22–25 sin ella, que corre `paridad::`, `card_parity`, `cli_reads_as_app` y `cli_equals_app`), CI | activo |
 | Un guion de demo de la app deja de reproducirse | prueba | `redes-app/src/versioned_scripts.rs`: recorre `docs/`, `demo/`, `demos/`… y juega clic, arrastre, rueda, `key` y `type`; `the_search_walkthrough_presses_its_keys` mira qué deja el guion de `buscar` | check | activo |
 
 Cada fila activa de nivel arquitectura se prueba sembrando una violación: la herramienta falla y se
@@ -74,6 +76,8 @@ ninguna quedó en el árbol ni en un commit.
 | `error-tragado` (retro 15/12) | `let _ = std::fs::remove_file("x");` en `redes-cli/src/main.rs` | `check.ps1 -Crates redes-cli`, paso clippy | `redes-cli clippy::let_underscore_must_use subió de 38 a 39: trata el error o propágalo con contexto …` |
 | `fs-en-los-bordes` (retro 15/12) | `std::fs::write` en `redes-cli/src/cantidades.rs` | `io_ports`: `the_cli_and_the_app_reach_the_disk_only_from_the_known_files` | `new disk access in the CLI or the app: … ["redes-cli/src/cantidades.rs"]` |
 | `codigos-en-su-tabla` (retro 16/12) | `"W_SEMBRADO"` en `redes-cli/src/cantidades.rs` y `"E_ARG_INVALID"` en `redes-app/src/element_picker.rs` | `codes_in_their_table`: `error_and_warning_codes_are_named_from_their_table` | `redes-app/src/element_picker.rs: 1 (known 0): ["E_ARG_INVALID"]` y `redes-cli/src/cantidades.rs: 1 (known 0): ["W_SEMBRADO"]` |
+| `paridad` (Paridad CLI–app, 17/12) | botón `cinta-sembrada` en `review_actions` de `redes-app/src/ribbon.rs` y la fila Este del inspector con 2 decimales en `inspector.rs` (`{:.2}`) | `paridad::tests`: `ca22_every_key_of_the_window_has_its_row` y `ca24_every_datum_of_the_window_is_its_command_s_text` | `1 keys without a row in PARIDAD: cinta-sembrada` (`paridad\tests.rs:443:5`) y `VL-111: inspector-este: la ventana "755880.00 m", la orden "755880.000 m"` (`:600:5`); log en `out/paridad-cli-app/siembra-10.log` |
+| `paridad`, binario de la guardia (revisar r1 B2, 17/12) | `target\debug\redes.exe` y `target\debug\deps\redes.exe` cambiados por el de `main` (sin `objeto ver`, `out/paridad-cli-app/bin-main/`) | `scripts/check.ps1 -Crates redes-app`: el paso «binario redes» lo recompila antes de las pruebas | sin el paso, `cargo test -p redes-app paridad::` da 5 de 8 en rojo («la orden «objeto ver» no está en redes esquema»); con él, `check` VERDE y el binario vuelve a tener `objeto ver` (`docs/changes/archive/2026-12-17-paridad-cli-app/evidencia/r2-siembra-b2.txt`) |
 | `function_length` | función de 151 sentencias en `redes-cli/src/svg.rs` | `function_length`: `no_function_exceeds_the_limit` | `redes-cli/src/svg.rs: seeded_long_function (153 lines)` |
 
 Hueco encontrado al sembrar: `module_layers`, `io_ports`, `function_length` y `family_keys` dejan de
@@ -173,7 +177,7 @@ Dos niveles (decisión del 14/12), en `scripts/check.ps1` (pendiente de escribir
   primera vez (compila las guardias y la CLI) y 9,6 min con un cambio en `redes-core` (531 s de pruebas).
 - `check -Completo`: lo mismo que el job `calidad` del CI, que ahora solo llama a este script (fmt, clippy
   de los tres crates con la línea base de `clippy::all` y del núcleo sin demos, `cargo test --workspace`,
-  release, biblioteca oficial `--estricto`, banco) más los lints de documentos y hallazgos. Va antes de
+  release, biblioteca oficial `--estricto`, banco y las lecturas de la CLI de punta a punta, CA-29) más los lints de documentos y hallazgos. Va antes de
   `revisar` y de abrir un PR, y en el CI. Medido el 14/12 con el release desde cero
   (`docs/fabrica/evidencia/check-2026-12-14.txt`): 29,9 min, de ellos 865 s de release, 499 s de pruebas y 394 s
   de banco.

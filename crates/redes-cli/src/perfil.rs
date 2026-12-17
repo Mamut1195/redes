@@ -21,6 +21,10 @@ pub struct PerfilArgs {
     /// Tramos consecutivos, separados por comas (`T1,T2,T3`).
     #[arg(long, value_delimiter = ',')]
     pub tramos: Vec<String>,
+    /// Código de un tramo o de un pozo: se dibuja el colector que contiene el tramo, o el del
+    /// primer tramo del pozo, de la cabecera a la descarga, como la tira de perfil de la app.
+    #[arg(long)]
+    pub colector: Option<String>,
     /// SVG de salida.
     #[arg(long)]
     pub salida: Option<PathBuf>,
@@ -32,14 +36,34 @@ pub struct PerfilArgs {
     pub paso: f64,
 }
 
+const ONE_WAY_HINT: &str = "Elija una sola forma: `--colector X` (un tramo o un pozo), `--tramos T1,T2` (consecutivos) o `--desde P1 --hasta P9`.";
+
 fn falla(e: PerfilError) -> Envelope {
     Envelope::fail(
         "perfil",
-        vec![
-            Diagnostic::new(e.code.as_str(), Severity::Error, e.message)
-                .hint("Use `--tramos T1,T2` (consecutivos) o `--desde P1 --hasta P9`."),
-        ],
+        vec![Diagnostic::new(e.code.as_str(), Severity::Error, e.message).hint(ONE_WAY_HINT)],
     )
+}
+
+/// The run `a` asks for: the collector through a code, consecutive links, or the path between two
+/// manholes; more than one of them is refused.
+fn asked_run(p: &Project, a: &PerfilArgs) -> Result<Perfil, PerfilError> {
+    let by_ends = a.desde.is_some() || a.hasta.is_some();
+    match (&a.colector, &a.desde, &a.hasta, a.tramos.is_empty()) {
+        (Some(_), ..) if by_ends || !a.tramos.is_empty() => Err(PerfilError {
+            code: ErrorCode::ArgInvalid,
+            message: "--colector no va con --tramos ni con --desde/--hasta".into(),
+        }),
+        (Some(code), ..) => api::perfil::collector_through(p, code)
+            .and_then(|run| api::perfil::desde_tramos(p, &run, a.paso)),
+        (None, Some(d), Some(h), true) => api::perfil::desde_pozos(p, d, h, a.paso),
+        (None, None, None, false) => api::perfil::desde_tramos(p, &a.tramos, a.paso),
+        _ => Err(PerfilError {
+            code: ErrorCode::ArgMissing,
+            message: "indique `--colector X`, `--desde P1 --hasta P9` o `--tramos T1,T2` (una de las tres formas)"
+                .into(),
+        }),
+    }
 }
 
 pub fn ejecutar(p: &Project, a: &PerfilArgs, dry: bool) -> Envelope {
@@ -49,16 +73,7 @@ pub fn ejecutar(p: &Project, a: &PerfilArgs, dry: bool) -> Envelope {
             message: "--exageracion debe ser un número mayor que 0".into(),
         });
     }
-    let r = match (&a.desde, &a.hasta, a.tramos.is_empty()) {
-        (Some(d), Some(h), true) => api::perfil::desde_pozos(p, d, h, a.paso),
-        (None, None, false) => api::perfil::desde_tramos(p, &a.tramos, a.paso),
-        _ => Err(PerfilError {
-            code: ErrorCode::ArgMissing,
-            message: "indique `--desde P1 --hasta P9` o `--tramos T1,T2` (una de las dos formas)"
-                .into(),
-        }),
-    };
-    let pf = match r {
+    let pf = match asked_run(p, a) {
         Ok(pf) => pf,
         Err(e) => return falla(e),
     };

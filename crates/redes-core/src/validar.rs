@@ -32,7 +32,10 @@ mod joints;
 mod outlet;
 mod threshold_source;
 pub use bend_angle::BEND_ANGLE_TOLERANCE;
-pub use element::{SUPPORT_TOLERANCE, drawing_notes};
+pub use element::{
+    SUPPORT_DISCREPANCY_NOTE, SUPPORT_DISCREPANCY_SOURCE, SUPPORT_TOLERANCE, drawing_notes,
+    support_discrepancy,
+};
 pub use ground::{GROUND_TOLERANCE, NO_REFERENCE_SURFACE};
 pub use integrity::FREE_END;
 pub use threshold_source::{

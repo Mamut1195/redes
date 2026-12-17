@@ -73,8 +73,8 @@ pub mod validar {
 /// Longitudinal profile of a run of pipes, read from the design.
 pub mod perfil {
     pub use crate::perfil::{
-        Perfil, PerfilError, PozoPerfil, SurfaceLine, TramoPerfil, colector_de, desde_pozos,
-        desde_tramos,
+        Perfil, PerfilError, PozoPerfil, SurfaceLine, TramoPerfil, colector_de, collector_through,
+        desde_pozos, desde_tramos,
     };
     pub use crate::surfaces::surface_colour_hex;
 }
@@ -94,13 +94,27 @@ pub mod cantidades {
 }
 
 /// What the inspector lists of one object: its attributes, fields and lengths with their source
-/// (F18-03, D63).
+/// (F18-03, D63), and the lines of its baked piece and of its breakdown (D20, D24).
 pub mod inspector {
+    pub use crate::cantidades::node_weight_text;
+    pub use crate::inspector_values::{
+        HISTORY_ROWS, NO_HISTORY, flume_function, history_line, object_history,
+        survey_density_text, terrain_counts, typed_code_history,
+    };
+    pub use crate::object_card::{
+        CardContext, CardElement, CardKind, CardRow, CardSection, CardValue, NO_ELEMENT,
+        ObjectCard, catalogue_title_line, delivery_line, drawing_note_line, element_source_line,
+        no_catalogue_line, object_card, object_card_in, piece_source_line,
+    };
     pub use crate::object_sheet::{
         DECLARED_LENGTH, FROM_DECLARED_VERTICES_3D, FROM_DECLARED_VERTICES_PLAN,
         FROM_DESIGN_ELEVATIONS, FROM_PIECE_MESH, SOME_DELIVERY, SheetRow, delivery_source,
-        elevation, imported_data, link_attributes, link_fields, link_lengths, node_attributes,
-        node_measures, provenance_rows,
+        elevation, height_reference_row, imported_data, length_note, link_attributes, link_fields,
+        link_lengths, node_attributes, node_measures, provenance_rows,
+    };
+    pub use crate::piece_labels::{
+        PieceLine, adaptable_lines, breakdown_line, breakdown_weight_line, missing_breakdown_line,
+        piece_lines,
     };
 }
 
@@ -189,9 +203,15 @@ pub mod terreno {
     pub mod calidad {
         pub use crate::terrain_quality::{
             DEFAULT_DENSITY_CELL_M, DEFAULT_MAX_EDGE_M, DEFAULT_SAME_PLACE_M, DEFAULT_SPIKE_M,
-            MAX_EDGE_STEPS_M, QualityOptions, SPARSE_COLOUR, SPARSE_OPACITY, SparseMask,
-            SurveyQuality, WARNING_CODES, assess,
+            MAX_EDGE_STEPS_M, QualityOptions, SPARSE_COLOUR, SPARSE_MASK_SIDE, SPARSE_OPACITY,
+            SparseMask, SurveyQuality, WARNING_CODES, assess, long_triangle_count,
         };
+    }
+
+    /// The ranges a `vista_terreno` admits: the saneo of a `.redes` read and the strict check of
+    /// an order share them (Paridad CLI–app).
+    pub mod rangos {
+        pub use crate::base::{INDEX_EVERY_RANGE, LookOutOfRange};
     }
 
     /// Drawn smoothing of the terrain (presentation only).
@@ -257,7 +277,7 @@ pub mod preferencias {
 
 /// Differences between two projects.
 pub mod diferencias {
-    pub use crate::diff::{Clase, Opciones, a_csv, comparar};
+    pub use crate::diff::{Clase, Diff, Opciones, a_csv, comparar};
 }
 
 /// Families of objects and their sheets.
@@ -265,8 +285,8 @@ pub mod familias {
     pub use crate::families::{AttrType, Category, Value, caps, families, family};
     pub use crate::family_key::Family;
     pub use crate::family_sheet::{
-        INDEX_FILE, NO_SHEET, SHEETS_DIR, Sheet, SheetIndex, WHOLE_FAMILY, find_sheet,
-        find_topic_sheets, sheets_dir_from,
+        INDEX_FILE, NO_SHEET, SHEETS_DIR, Sheet, SheetIndex, SheetLine, WHOLE_FAMILY, find_sheet,
+        find_topic_sheets, sheets_dir_from, topic_sheets,
     };
 }
 

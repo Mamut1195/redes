@@ -9,43 +9,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use redes_core::api;
-use redes_core::api::familias::{NO_SHEET, Sheet};
+#[cfg(test)]
+use redes_core::api::familias::NO_SHEET;
+use redes_core::api::familias::Sheet;
+pub use redes_core::api::familias::{SheetLine, topic_sheets};
 use rune::tok::type_;
 use rune::{El, row, text};
 
 use super::look::pal;
 use super::{State, button, kv};
-
-/// What the inspector says of the sheet of a family and subtype.
-#[derive(Clone, Debug, PartialEq)]
-pub enum SheetLine {
-    Found(Sheet),
-    /// No sheet covers it, or the sheets folder is not there (the reason).
-    Missing(String),
-}
-
-impl SheetLine {
-    pub fn of(dir: Option<&Path>, family: &str, subtype: &str) -> SheetLine {
-        let Some(dir) = dir else {
-            return SheetLine::Missing(format!(
-                "{NO_SHEET} (no se encontró {})",
-                api::familias::SHEETS_DIR
-            ));
-        };
-        match api::familias::find_sheet(dir, family, subtype) {
-            Ok(Some(sheet)) => SheetLine::Found(sheet),
-            Ok(None) => SheetLine::Missing(NO_SHEET.to_string()),
-            Err(why) => SheetLine::Missing(format!("{NO_SHEET} ({why})")),
-        }
-    }
-
-    pub fn text(&self) -> String {
-        match self {
-            SheetLine::Found(s) => format!("{} · {}", s.file, s.status.label()),
-            SheetLine::Missing(why) => why.clone(),
-        }
-    }
-}
 
 /// The «Ficha» rows of the inspector for a family and subtype.
 pub fn rows(family: &str, subtype: &str) -> Vec<El> {
@@ -92,14 +64,9 @@ fn sheet_rows(sheet: Sheet, label: &str, button_key: String, file_key: String) -
     ]
 }
 
-/// The topic sheets in `dir` an object opens; none when the folder or the index cannot be read
-/// (the line of its own sheet already says why).
-pub fn topic_sheets(dir: Option<&Path>, family: &str, declared: &[&str]) -> Vec<Sheet> {
-    dir.and_then(|dir| api::familias::find_topic_sheets(dir, family, declared).ok())
-        .unwrap_or_default()
-}
-
-fn cached_dir() -> Option<&'static Path> {
+/// The folder of the sheets the inspector reads: the package's next to the executable, or the
+/// repository's the app runs in.
+pub(crate) fn cached_dir() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(sheets_dir).as_deref()
 }

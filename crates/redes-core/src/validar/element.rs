@@ -155,6 +155,19 @@ pub(super) fn support(p: &Project, rules: &ReglasValidacion, cx: &mut Cx) {
     }
 }
 
+/// How the drawing note of the support's discrepancy starts.
+pub const SUPPORT_DISCREPANCY_NOTE: &str = "discrepancia del apoyo";
+/// Where the figure of the support's discrepancy comes from.
+pub const SUPPORT_DISCREPANCY_SOURCE: &str = "colocación del elemento fijado: altura de su apoyo menos la de sus bocas en el eje dibujado (D149)";
+
+/// The discrepancy of the support of the element pinned to `n` (m, negative when the support
+/// would sit it lower), when it passes the user's threshold; `None` below it or without a pinned
+/// element. It is reported, never corrected (D149).
+pub fn support_discrepancy(p: &Project, n: &Node, rules: &ReglasValidacion) -> Option<f64> {
+    pinned_element_of(p, n)?;
+    support_discrepancy_m(&element_placement(p, n)?, rules)
+}
+
 /// The support's height minus the mouths' on the axis (m), when it passes the user's threshold:
 /// the rule and the inspector judge with this one comparison.
 fn support_discrepancy_m(at: &ElementPlacement, rules: &ReglasValidacion) -> Option<f64> {
@@ -205,7 +218,7 @@ pub fn drawing_notes(p: &Project, n: &Node, rules: &ReglasValidacion) -> Vec<Str
     if let Some(offset) = support_discrepancy_m(&at, rules) {
         let source = ThresholdSources::new(rules).of_key(SUPPORT_TOLERANCE);
         notes.push(format!(
-            "discrepancia del apoyo: lo pondría {} que sus bocas en el eje (umbral {:.3} m, {source}); no se corrige",
+            "{SUPPORT_DISCREPANCY_NOTE}: lo pondría {} que sus bocas en el eje (umbral {:.3} m, {source}); no se corrige",
             offset_words(offset),
             rules.elemento_apoyo_tolerancia_m
         ));

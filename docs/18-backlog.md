@@ -867,6 +867,33 @@ Salen de la prueba de Jonnathan en la app (16/12) y de la investigación `out/in
 | VR-17 | P2 | **La barra de estado no pierde ni acorta avisos** (salió de VR-08; con UX-03 de la auditoría) | un aviso (preferencias ilegibles, guardado, rescate) no se corta ni lo pisa el siguiente mensaje antes de leerse: se ve entero y se puede volver a ver | prueba de la app: con la preferencia ilegible y un mensaje después, el aviso sigue alcanzable y entero | 1 |
 | VR-18 | P1 | **Selección con las anclas horneadas y el nodo intermedio lejano** (revisar «Vista de cerca», ronda 2, obs. 1 y 2) | la selección mide con las anclas de la pieza horneada; el rombo lejano de un nodo intermedio se elige en su mitad central; la clave de la rejilla retiene el `Arc` del proyecto y compara con `ptr_eq` | 17 clics dentro del rombo de TF-001 en `iso` lo eligen en su mitad central; prueba de rejilla tras deshacer y un comando nuevo | 1 |
 
+## PC — Paridad CLI–app (ROADMAP 15, D154)
+
+Cambio `docs/changes/archive/2026-12-17-paridad-cli-app/` (spec aprobada el 17/12, 12 tickets). Sale de la
+[auditoría de paridad del 15/12](audits/2026-12-15-paridad-cli-app/auditoria.md). **Construido el 17/12**
+(falta `revisar` y la puerta 3); prueba de feature
+`redes-cli/tests/paridad_cli_app.rs::feature_paridad_cli_app_…`, demo `scripts/demo.ps1 paridad-cli-app`,
+cifras en docs/21 §4.44.
+
+| # | P | Ticket | Qué | Criterio | Días |
+|---|---|---|---|---|---|
+| PC-01 | P0 | **Ficha del objeto** — **hecho 17/12** | `redes objeto ver --codigo X [--fichas]`: la ficha del inspector por secciones, cada fila con su clave, su texto y su `Dato`; lo que calculaba solo la app (líneas de la pieza, peso, función del aforador, historial, densidad en un punto, red) baja al núcleo detrás de `api` | CA-01…CA-11 con el binario real; cada texto igual al `--tree` del inspector | — |
+| PC-02 | P0 | **Journal legible** — **hecho 17/12** | `redes proyecto historial [--codigo] [--limite]`, la más nueva primero, con el comando pegable en un lote; `--codigo` sin distinguir mayúsculas (D11) | CA-12…CA-14 | — |
+| PC-03 | P0 | **Aspecto del terreno** — **hecho 17/12** | `redes terreno aspecto` lee el aspecto entero y cambia solo lo pedido con `aspecto_terreno` por el canal; una tabla de rangos para la entrada y el saneo | CA-15…CA-17 | — |
+| PC-04 | P1 | **Red, capas, malla y colector** — **hecho 17/12** | `objeto lista --red --codigo-prefijo` y campo `red`; `proyecto info` con `capas` y `terreno.nodos_malla`; `perfil --colector` | CA-18…CA-20; `contrato.rs` fija los campos de antes | — |
+| PC-05 | P1 | **Rescate visible** — **hecho 17/12** (D148 enmendada) | `redes proyecto rescate`: si existe, ambas revisiones, si es recuperable y sus cambios con la forma de `proyecto diff`, sin tocarlo | CA-21 | — |
+| PC-06 | P0 | **Guardia PARIDAD** — **hecho 17/12** | tabla `PARIDAD` en la app (solo pruebas): cada botón, atajo y dato de la ventana con su `op`, su orden, «presentación» con motivo o «decidido»; los textos del inspector iguales a los de su orden; ninguna fila pendiente | CA-22…CA-25; violación sembrada en docs/fabrica/determinismo.md | — |
+| PC-07 | P2 | **Límite de tamaño común para `.redes` y rescate** (salió del ticket 09; va a la épica 14, ROADMAP fila 14) | abrir un `.redes` y leer un `.rescate` (app y CLI) rechazan, con el mismo límite y un código existente, un archivo más grande que el máximo admitido; hoy `project_io::load_from` lo lee entero | un `.redes` y un `.rescate` por encima del límite dan el error sin leerse entero, en la app y en `proyecto rescate`; D148 lo dice | 0,5 |
+| PC-08 | P2 | **La app pinta las filas de la ficha** (revisar r1, observación 5) | la app y el núcleo arman la ficha por separado (el inspector con sus funciones, `object_card` con las mismas); el inspector pasa a pintar las `CardRow` de `object_card`, una sola fuente de la ficha, y la red de un objeto sale de `view` hacia el módulo de la ficha | el inspector de VL-111, TB-112, AX-001 y AF-001 lee sus textos de `object_card`; CA-24 y CA-25 siguen en verde sin la comparación texto a texto | 1 |
+| PC-09 | P2 | **Filas «presentación» con camino citado sin comprobar** (revisar r1, observación 5) | `leyenda-ortofoto` y `perfil-tabla-` citan un camino en su motivo que la guardia PARIDAD no corre | cada «presentación» que nombra una orden la comprueba la guardia como las de `objeto ver`, o deja de nombrarla | 0,5 |
+| PC-10 | P2 | **El peso cita todas sus fuentes** (revisar r1, observación 5) | la fila del peso en la ficha cita solo la fuente de la densidad; debe citar también la del volumen (el `.glb` o el despiece) | la `fuente` del peso nombra densidad y volumen; `assert_every_figure_sourced` lo comprueba | 0,5 |
+| PC-11 | P2 | **`--densidad-lado-max` con el rango de la app** (revisar r1, observación 5) | `terreno aspecto --densidad-lado-max` admite cualquier número mayor que 0 y la app solo deja 5–200 m (`MAX_EDGE_STEPS_M`): una sola regla para los dos, en la tabla de rangos (D154) | `--densidad-lado-max 1` y `500` dan `E_ARG_INVALID` con el rango de la app, o la app admite lo mismo que la CLI; decisión anotada en D154 | 0,5 |
+| PC-12 | P2 | **Cerrojo retenido: `E_IO_BLOQUEADO`** (revisar r1, observación 5) | con el cerrojo del `.redes` en manos de otro proceso, una orden que guarda sale con `E_IO_FALLO` y no con `E_IO_BLOQUEADO` | la orden da `E_IO_BLOQUEADO` con su pista, sin escribir nada; prueba con el cerrojo retenido | 0,5 |
+
+Quedan para la épica 14 (ROADMAP fila 14), anotados en el cambio: los errores de uso de clap (sin
+`--codigo`, `si|no` mal escrito) siguen fuera del sobre con salida 2 (UX-06 de la auditoría), y la
+prueba inestable de `atomic_file` (`2026-12-17-paridad-cli-app-r0-FIA-01`, preexistente).
+
 ## F22 — Idiomas: inglés y portugués (D54) (P1)
 
 La app es global (cada usuario trae su norma); hoy todo lo que se muestra está en español. Se

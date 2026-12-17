@@ -375,6 +375,36 @@ fn chain_with_vl111_pinned(name: &str) -> std::path::PathBuf {
     project
 }
 
+/// The versioned chain demo copied to `dir` with its baked pieces (`biblioteca.json` and
+/// `biblioteca/`), without the lock file. Here because this file may reach the disk (`io_ports`);
+/// `card_parity_tests.rs` uses it for CA-25 («Paridad CLI–app»).
+pub(super) fn copy_the_chain_with_its_pieces(dir: &std::path::Path) {
+    fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let path = entry.unwrap().path();
+            let target = to.join(path.file_name().unwrap());
+            if path.is_dir() {
+                copy_tree(&path, &target);
+            } else {
+                std::fs::copy(&path, &target).unwrap();
+            }
+        }
+    }
+    let demo = repo().join("demo");
+    for entry in std::fs::read_dir(&demo).unwrap() {
+        let path = entry.unwrap().path();
+        let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        if path.is_file()
+            && !file.contains(".cerrojo")
+            && (file.starts_with("cadena-completa.") || file == "biblioteca.json")
+        {
+            std::fs::copy(&path, dir.join(&file)).unwrap();
+        }
+    }
+    copy_tree(&demo.join("biblioteca"), &dir.join("biblioteca"));
+}
+
 /// The drawing notes of the card, in order.
 fn drawing_notes_shown(rt: &Runtime<State>) -> Vec<String> {
     let mut notes: Vec<(usize, String)> = rt

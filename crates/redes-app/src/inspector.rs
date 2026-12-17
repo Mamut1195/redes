@@ -7,7 +7,6 @@
 //! reviews; it never edits the design (D12).
 
 use super::*;
-use redes_core::api::Comando;
 use redes_core::api::escena::NetworkLayer;
 use redes_core::api::inspector::SheetRow;
 use redes_core::api::validar::{Hallazgo, Severidad};
@@ -17,8 +16,6 @@ use crate::view_room::{CARD_INSET, CARD_W};
 
 const CARD_PADDING: f32 = 14.0;
 const CARD_RADIUS: f32 = 16.0;
-/// How many review changes of the object the history lists, newest first.
-const HISTORY_ROWS: usize = 6;
 /// The geometry's heading: right under «Aprobar» and «Observar» (F18-17b).
 pub(crate) const GEOMETRY_KEY: &str = "inspector-geometria";
 /// «Acercar», the key a `--script` presses (contract of `--script` and `--tree`).
@@ -27,6 +24,22 @@ pub(crate) const ZOOM_KEY: &str = "btn-acercar";
 pub(crate) const CARD_SCROLL_KEY: &str = "inspector-cuerpo";
 /// The height of a row of the geometry.
 const VALUE_ROW_H: f32 = 24.0;
+/// Prefix of the keys of the node's measures: `inspector-medida-<row key>` (`node_measures`).
+pub(crate) const MEASURE: &str = "inspector-medida";
+/// The heading «Atributos (N de M declarados)».
+pub(crate) const ATTRIBUTES_SUMMARY: &str = "inspector-atributos";
+/// Prefix of the keys of the history's entries: `historial-<revision>`, one per journal entry.
+pub(crate) const HISTORY_ENTRY: &str = "historial";
+/// The history's line when the object has no review change.
+pub(crate) const HISTORY_NONE: &str = "historial-ninguno";
+/// Prefix of the keys of the project's provenance rows, in their order.
+pub(crate) const PROJECT_PROVENANCE: &str = "proyecto-procedencia";
+/// Prefixes of the keys of the baked piece's lines, in their order: its catalogue values
+/// (`piece_lines`) and its measures adaptable to the site (`adaptable_lines`).
+pub(crate) const PIECE_VALUE: &str = "pieza-valor";
+pub(crate) const PIECE_SHAPE: &str = "pieza-forma";
+/// The keys of the terrain's counts, in the order of `TerrainCounts::rows`.
+const TERRAIN_COUNT_KEYS: [&str; 2] = ["terreno-puntos", "terreno-nodos-malla"];
 
 /// The card, pinned to the right of the view over the 3D pass.
 pub(crate) fn card(s: &State) -> El {
@@ -119,47 +132,33 @@ fn element_rows(s: &State, n: &api::Node) -> Vec<El> {
 }
 
 fn pinned_element_rows(p: &Project, n: &api::Node) -> Vec<El> {
-    let Some(asked) = n.elemento.as_ref() else {
+    let Some(element) = api::inspector::CardElement::of(p, n) else {
         return vec![
-            text("sin elemento de la biblioteca")
+            text(api::inspector::NO_ELEMENT)
                 .key("elemento-ninguno")
                 .font(type_::LABEL)
                 .color(pal::muted()),
         ];
     };
-    let mut rows = Vec::new();
-    let (line, key, color) = match redes_core::api::biblioteca::pinned_element_of(p, n) {
-        Some((reference, pinned)) => (
-            format!("{reference} · {} · {}", pinned.name, pinned.licence),
-            "elemento-referencia",
-            pal::ink(),
-        ),
-        None => (
-            format!("elemento no encontrado: {}", asked.asked),
-            "elemento-no-encontrado",
-            pal::pending(),
-        ),
+    let color = match element {
+        api::inspector::CardElement::Found { .. } => pal::ink(),
+        api::inspector::CardElement::NotFound { .. } => pal::pending(),
     };
-    rows.push(text(line).key(key).font(type_::LABEL).color(color).wrap());
-    rows.push(
-        text(element_source_line(&asked.source))
+    vec![
+        text(element.line())
+            .key(element.key())
+            .font(type_::LABEL)
+            .color(color)
+            .wrap(),
+        text(element_source_line(element.source()))
             .key("elemento-fuente")
             .font(type_::LABEL)
             .color(pal::muted())
             .wrap(),
-    );
-    rows
+    ]
 }
 
-/// Where the plan took the element from, or «—» when it does not say (revisar, observación 2).
-pub(crate) fn element_source_line(source: &str) -> String {
-    let source = source.trim();
-    if source.is_empty() {
-        format!("fuente: {}", api::SIN_DATO)
-    } else {
-        format!("fuente: {source}")
-    }
-}
+pub(crate) use redes_core::api::inspector::element_source_line;
 
 /// Family · network over the code and its state, the subtype under them.
 fn title_block(code: &str, family_key: &str, ty: &str, estado: EstadoObjeto) -> El {
@@ -472,18 +471,21 @@ fn finding_card(h: &Hallazgo) -> El {
 
 fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
     let mut geometry = vec![
-        value_row("Este (E)", format!("{:.3} m", n.pos.x)),
-        value_row("Norte (N)", format!("{:.3} m", n.pos.y)),
+        value_row("Este (E)", format!("{:.3} m", n.pos.x)).key("inspector-este"),
+        value_row("Norte (N)", format!("{:.3} m", n.pos.y)).key("inspector-norte"),
     ];
     geometry.extend(latitude_longitude_rows(&s.project, n.pos));
-    geometry.push(value_row("Cota terreno", elevation(n.cota_terreno())));
+    geometry
+        .push(value_row("Cota terreno", elevation(n.cota_terreno())).key("inspector-cota-terreno"));
     geometry.extend(survey_density_row(s, n.pos));
     geometry.extend([
-        value_row("Cota tapa", elevation(n.cota_tapa())),
-        value_row("Cota solera", elevation(n.cota_solera())),
+        value_row("Cota tapa", elevation(n.cota_tapa())).key("inspector-cota-tapa"),
+        value_row("Cota solera", elevation(n.cota_solera())).key("inspector-cota-solera"),
     ]);
     geometry.extend(measure_rows(s, n));
-    geometry.push(value_row("Diámetro interior", inner_diameter_text(n)));
+    geometry.push(
+        value_row("Diámetro interior", inner_diameter_text(n)).key("inspector-diametro-interior"),
+    );
     // The prototype's order (F18-17b): the geometry right under «Aprobar» and «Observar», the
     // observations, sheets and the rest after it; at 1280 × 800 the geometry fell under the fold.
     right = right
@@ -496,7 +498,7 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
         .child(observaciones::panel(s, &n.code, &n.observaciones))
         .children(sheet_link::rows(&n.family, &n.ty))
         .children(sheet_link::topic_rows(&n.family, n.attrs.keys()));
-    if let Some(function) = flume_function_text(n) {
+    if let Some(function) = api::inspector::flume_function(n) {
         right = right.child(kv("función", function).key("aforador-funcion"));
     }
     right = right
@@ -513,7 +515,7 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
     right = right.children(piece_source_rows(s, n.modelo.as_deref()));
     if !n.datos.is_empty() {
         right = imported_data_rows(&n.datos, right);
-        if let Some(weight) = weight_row(n) {
+        if let Some(weight) = api::inspector::node_weight_text(n) {
             right = right.child(kv("peso", weight).key("inspector-peso"));
         }
     }
@@ -544,7 +546,7 @@ fn measure_rows(s: &State, n: &api::Node) -> Vec<El> {
     });
     api::inspector::node_measures(n, piece)
         .iter()
-        .map(|row| value_row(&row.label, row.value_text()))
+        .map(|row| value_row(&row.label, row.value_text()).key(format!("{MEASURE}-{}", row.key)))
         .collect()
 }
 
@@ -575,10 +577,13 @@ fn attribute_rows(rows: Vec<SheetRow>, mut right: El) -> El {
     let declared = rows.iter().filter(|r| r.value.is_some()).count();
     let (with_value, without_value) = rows.split_at(declared);
     right = right
-        .child(heading(&format!(
-            "Atributos ({declared} de {} declarados)",
-            rows.len()
-        )))
+        .child(
+            heading(&format!(
+                "Atributos ({declared} de {} declarados)",
+                rows.len()
+            ))
+            .key(ATTRIBUTES_SUMMARY),
+        )
         .children(sheet_rows(with_value, ATTRIBUTE));
     if !without_value.is_empty() {
         right = right
@@ -646,11 +651,11 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
         .child(review_buttons(&l.code, l.estado))
         .child(heading("Geometría").key(GEOMETRY_KEY))
         .child(ruled(vec![
-            value_row("Desde", end_code(&s.project, l.from)),
-            value_row("Hasta", end_code(&s.project, l.to)),
-            value_row("Diámetro nominal", dn),
-            value_row("Cota inicial", elevation(cotas.map(|c| c.0))),
-            value_row("Cota final", elevation(cotas.map(|c| c.1))),
+            value_row("Desde", end_code(&s.project, l.from)).key("inspector-desde"),
+            value_row("Hasta", end_code(&s.project, l.to)).key("inspector-hasta"),
+            value_row("Diámetro nominal", dn).key("inspector-dn"),
+            value_row("Cota inicial", elevation(cotas.map(|c| c.0))).key("inspector-cota-inicial"),
+            value_row("Cota final", elevation(cotas.map(|c| c.1))).key("inspector-cota-final"),
         ]))
         .children(sheet_rows(
             &api::inspector::link_lengths(&s.project, l),
@@ -663,7 +668,10 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
                 .color(pal::muted())
                 .wrap(),
         )
-        .children(sheet_rows(&[height_reference_row(l)], LINK_FIELD))
+        .children(sheet_rows(
+            &[api::inspector::height_reference_row(l)],
+            LINK_FIELD,
+        ))
         .children(sheet_rows(
             &api::inspector::link_fields(&s.project, l),
             LINK_FIELD,
@@ -672,7 +680,7 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
         .children(sheet_link::rows(&l.family, &l.ty))
         .children(sheet_link::topic_rows(&l.family, l.attrs.keys()));
     if let Some(reason) = l.line_reason() {
-        right = right.child(kv("dibujo", reason.to_string()));
+        right = right.child(kv("dibujo", reason.to_string()).key("inspector-dibujo"));
     }
     let assigned = redes_core::api::catalogo::catalogue_of_link(&s.project, l);
     right = right
@@ -684,20 +692,6 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
     }
     right = attribute_rows(api::inspector::link_attributes(&s.project, l), right);
     object_provenance(s, &l.code, &l.sin_dato, right)
-}
-
-/// What the heights of the path are (D27), with its source on a line of its own like the other
-/// rows: a long source no longer cuts the value (F18-03c).
-fn height_reference_row(l: &api::Link) -> SheetRow {
-    SheetRow {
-        key: "referencia_z".into(),
-        label: "referencia de Z".into(),
-        value: l
-            .height_reference
-            .as_ref()
-            .map(|r| r.value.key().to_string()),
-        source: l.height_reference.as_ref().map(|r| r.source.clone()),
-    }
 }
 
 /// The files the project was read from, each under its app, format and date.
@@ -718,7 +712,7 @@ fn delivery_rows(p: &Project) -> Vec<El> {
                         .truncate(),
                 )
                 .child(
-                    text(format!("{} · {} · {}", f.app, f.formato, f.importado_en))
+                    text(api::inspector::delivery_line(f))
                         .font(look::sans(11.0, 450.0))
                         .color(lk.faint),
                 )
@@ -726,56 +720,24 @@ fn delivery_rows(p: &Project) -> Vec<El> {
         .collect()
 }
 
-/// What a review change did, as the history says it.
-fn history_label(c: &Comando) -> &'static str {
-    match c {
-        Comando::AprobarObjeto { .. } => "Aprobado",
-        Comando::Observar { .. } => "Observado",
-        Comando::CerrarObservacion { .. } => "Observación cerrada",
-        Comando::ReabrirObjeto { .. } => "Reabierto",
-        Comando::AsignarElemento { .. } => "Elemento fijado",
-        other => other.op(),
-    }
-}
-
 /// The object's review changes in the journal, newest first: who and when (D2), or that there
 /// are none.
 fn history_rows(p: &Project, code: &str) -> Vec<El> {
     let lk = look::now();
-    let about = |c: &Comando| match c {
-        Comando::AprobarObjeto { codigo, .. }
-        | Comando::Observar { codigo, .. }
-        | Comando::CerrarObservacion { codigo, .. }
-        | Comando::ReabrirObjeto { codigo } => codigo == code,
-        Comando::AsignarElemento { codigos, .. } => codigos.iter().any(|c| c == code),
-        _ => false,
-    };
-    let entries: Vec<El> = p
-        .journal
-        .iter()
-        .rev()
-        .filter(|e| about(&e.command))
-        .take(HISTORY_ROWS)
+    let entries: Vec<El> = api::inspector::object_history(p, code, api::inspector::HISTORY_ROWS)
+        .into_iter()
         .map(|e| {
-            let who = [e.cuando.as_deref(), e.usuario.as_deref()]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" · ");
-            let what = history_label(&e.command);
-            text(if who.is_empty() {
-                what.to_string()
-            } else {
-                format!("{what} · {who}")
-            })
-            .font(look::sans(11.0, 450.0))
-            .color(lk.muted)
-            .wrap()
+            text(api::inspector::history_line(e))
+                .key(format!("{HISTORY_ENTRY}-{}", e.revision))
+                .font(look::sans(11.0, 450.0))
+                .color(lk.muted)
+                .wrap()
         })
         .collect();
     if entries.is_empty() {
         return vec![
-            text("Sin cambios de revisión")
+            text(api::inspector::NO_HISTORY)
+                .key(HISTORY_NONE)
                 .font(look::sans(11.0, 450.0))
                 .color(lk.faint),
         ];
@@ -830,30 +792,40 @@ fn project_rows(s: &State, mut right: El) -> El {
                 .wrap(),
         )
         .child(heading("Proyecto"))
-        .child(kv("nombre", s.project.name.clone()))
-        .child(kv("CRS", crs_label(&s.project).to_string()))
-        .child(kv(
-            "datum de la red",
-            s.project.vertical_datum.label().to_string(),
-        ));
+        .child(kv("nombre", s.project.name.clone()).key("proyecto-nombre"))
+        .child(kv("CRS", crs_label(&s.project).to_string()).key("proyecto-crs"))
+        .child(
+            kv(
+                "datum de la red",
+                s.project.vertical_datum.label().to_string(),
+            )
+            .key("proyecto-datum-red"),
+        );
     if let Some(t) = &s.project.terrain {
-        right = right.child(kv(
-            "datum del terreno",
-            t.vertical_datum.label().to_string(),
-        ));
-        for (label, count) in terrain_counts(t) {
-            right = right.child(kv(label, count.to_string()));
+        right = right.child(
+            kv("datum del terreno", t.vertical_datum.label().to_string())
+                .key("proyecto-datum-terreno"),
+        );
+        // `rows()` gives the points, then the grid's nodes among them when there is a grid.
+        let counts = api::inspector::terrain_counts(t).rows();
+        for ((label, count), key) in counts.into_iter().zip(TERRAIN_COUNT_KEYS) {
+            right = right.child(kv(label, count.to_string()).key(key));
         }
     }
     right = right
-        .child(kv("estado", s.project.estado.key().to_string()))
-        .child(kv("objetos", s.project.count().to_string()))
+        .child(kv("estado", s.project.estado.key().to_string()).key("proyecto-estado"))
+        .child(kv("objetos", s.project.count().to_string()).key("proyecto-objetos"))
         .child(heading("Procedencia"));
-    for r in redes_core::api::inspector::provenance_rows(&s.project) {
-        right = right.child(kv(&r.label, r.value_text()));
+    let provenance = redes_core::api::inspector::provenance_rows(&s.project);
+    for (i, r) in provenance.iter().enumerate() {
+        right = right.child(kv(&r.label, r.value_text()).key(format!("{PROJECT_PROVENANCE}-{i}")));
     }
     right
 }
 
 #[cfg(test)]
+mod card_parity_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod value_keys_tests;

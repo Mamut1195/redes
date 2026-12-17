@@ -40,6 +40,7 @@ Archivos: `cli/` = `crates/redes-cli/tests/`, `app/` = `crates/redes-app/src/`, 
 | `deshacer` | §3 | app | `app/observaciones.rs::undo_and_redo_buttons_restore_each_review_step`, `app/cli_equals_app.rs::assigning_a_model_and_undoing_gives_the_project_back_exactly` | activo |
 | `rescate` (cerrar sin perder, atajos) | §3 | app + CLI | `app/versioned_scripts.rs::the_rescue_walkthrough_recovers_undoes_redoes_and_saves`, `app/rescue_window.rs::ca01_closing_with_changes_leaves_the_rescue_beside_the_redes`, `cli/rescate.rs::ca08_a_cli_save_keeps_the_terrain_a_rescue_cites` | activo; demo `demos/rescate.app.json` |
 | `vista-de-cerca` (bocas al eje, clic por lo dibujado, Acercar, cadena horneada, halo) | §3, §4, §6, §14 | app + CLI | `app/versioned_scripts.rs::feature_vista_de_cerca_the_pinned_valve_sits_on_its_pipes_and_a_click_picks_what_is_drawn`, `cli/vista_de_cerca.rs` (CA-03, CA-05, CA-13 a CA-15), `core/escena.rs` (CA-07 a CA-10, CA-12) | activo; demo `demos/vista-de-cerca.app.json` (VR-01, VR-02, VR-03, VR-08) |
+| `paridad-cli-app` (ficha del objeto, historial, aspecto del terreno, rescate visible, red y colector, guardia PARIDAD) | §4, §12.1, §12.2 | CLI + app | `cli/paridad_cli_app.rs::feature_paridad_cli_app_the_cli_reads_what_the_window_shows`, `cli/objeto_ver.rs`, `cli/historial.rs`, `cli/terreno_aspecto.rs`, `cli/lista_info_perfil.rs`, `cli/rescate.rs`, `cli/lectura_hostil.rs`, `app/paridad/tests.rs` (guardia PARIDAD, CA-22…CA-24), `app/inspector/card_parity_tests.rs` | activo; demo `demos/paridad-cli-app.tape` (ROADMAP 15) |
 | `guardar` (segundo plano, atómico) | §3 | app | `app/saving.rs::the_default_writer_is_the_atomic_project_save`, `app/main.rs::a_failed_save_keeps_the_project_dirty` | activo |
 | `solo-lectura` | §3 | app | `app/main.rs::el_inspector_no_edita_parametros_del_diseno`, `app/cli_equals_app.rs::the_window_changes_the_project_only_through_the_session` | activo |
 | `abrir-proyecto` | §3 | app | `app/main.rs::abrir_un_archivo_inexistente_no_cae_al_demo`, `app/main.rs::sin_candidatos_carga_el_demo` | activo |
@@ -117,6 +118,9 @@ proyecto dañado, contrato roto), no por el tamaño de la feature.
   VL-111 fijada (el campo `preparar` del manifiesto corre `redes biblioteca fijar` sobre una copia en
   la carpeta de trabajo, con la capa oficial del repo); su prueba de feature, en `versioned_scripts.rs`,
   reproduce el guion y comprueba cada paso.
+- `demos/paridad-cli-app.tape`: sobre una copia de la cadena con VL-111 fijada, la CLI lee lo que
+  muestra la ventana (válvulas de agua, fichas de TB-112 y VL-111, aspecto del terreno y curvas,
+  historial, colector por PZ-304) y el rescate que deja una ventana cerrada sin guardar, sin tocarlo.
 
 `versioned_scripts.rs` recorre también `demos/`: todo `--script` necesita su fila en `WALKTHROUGHS`
 y se reproduce en `check`, teclas (`key`, con `cmd`) y texto (`type`) incluidos. El de `buscar` tiene

@@ -118,11 +118,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "terreno-sin-malla"
-        Archivo = "crates/redes-app/src/main.rs"
+        Archivo = "crates/redes-core/src/inspector_values.rs"
         Patron = 'survey\.points\.len\(\) \+ grid\.nodes_used'
         Reemplazo = 'survey.points.len()'
         Prueba = "the_inspector_counts_the_grid_nodes_of_the_terrain"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "contar solo los puntos levantados y no los nodos de la malla (F17-14)"
     },
     @{
@@ -1033,11 +1033,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-en-ingles"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'match label_of\(param\) \{'
         Reemplazo = 'match None::<(&str, Gender, Shown)> {'
         Prueba = "no_english_parameter_name_leaks_into_the_inspector"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar en el inspector los nombres internos en ingles de la receta (F20-00e)"
     },
     @{
@@ -1119,11 +1119,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "no-publicado-con-guion"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'if shows_nothing \{'
         Reemplazo = 'if false {'
         Prueba = "a_value_the_manufacturer_does_not_publish_says_so_once"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar el valor no publicado como guion con el rotulo generico (F20-00f)"
     },
     @{
@@ -1443,25 +1443,25 @@ $mutaciones = @(
     },
     @{
         Nombre = "despiece-inspector-decimales"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'quantity_text\(Some\(q\)\),'
         Reemplazo = 'q,'
         Prueba = "a_breakdown_line_reads_quantity_material_dn_class_and_source"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar en el inspector 17.0 u en vez de 17 u (F20-11)"
     },
     @{
         Nombre = "inspector-peso-despiece-oculto"
         Archivo = "crates/redes-app/src/main.rs"
-        Patron = 'if let Some\(weight\) = piece_labels::breakdown_weight_line\(&row\) \{'
-        Reemplazo = 'if let Some(weight) = None::<piece_labels::WeightLine> {'
+        Patron = 'if let Some\(weight\) = api::inspector::breakdown_weight_line\(&row\) \{'
+        Reemplazo = 'if let Some(weight) = None::<api::inspector::WeightLine> {'
         Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
         Paquete = "redes-app"
         Que = "no mostrar en el inspector el peso de los componentes del despiece (F15-11d)"
     },
     @{
         Nombre = "inspector-peso-despiece-decimales"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'trimmed\(w\.tonnes, WEIGHT_DECIMALS\)'
         Reemplazo = 'trimmed(w.tonnes, 2)'
         Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
@@ -1470,7 +1470,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-peso-despiece-sin-ambar"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'missing: true,'
         Reemplazo = 'missing: false,'
         Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
@@ -1587,11 +1587,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-forma-sin-ambar"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'generic: !origin_is_sourced\(&origin\),'
         Reemplazo = 'generic: false,'
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar la forma de la receta como si fuera dato del diseno (F20-02)"
     },
     @{
@@ -1605,11 +1605,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-forma-sin-metros"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '\} else if param\.ends_with\("_m"\) \{'
         Reemplazo = '} else if false {'
         Prueba = "an_unsourced_shape_reads_amber_in_metres"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar una forma sin fuente en metros como numero suelto (consejo 30/11, F20-02)"
     },
     @{
@@ -1623,11 +1623,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-junta-pozo-sin-nombre"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '\("connection_seal", "junta tubo[^"]*pozo"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar la junta tubo-pozo con su nombre interno en el inspector (F20-03)"
     },
     @{
@@ -1688,11 +1688,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-boca-bomba-sin-nombre"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '\("pumper_outlet_dn_mm", "[^"]*"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar la boca de bomba del hidrante con su nombre interno (F20-04)"
     },
     @{
@@ -1724,11 +1724,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-cita-en-ambar"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'generic: !origin_is_sourced\(&origin\),'
         Reemplazo = 'generic: true,'
         Prueba = "the_valve_box_depth_and_its_cited_shapes_are_not_amber"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar en ambar la profundidad tapa - solera y las formas con fuente (consejo 01/12, F20-04)"
     },
     @{
@@ -1761,11 +1761,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-tolva-sin-nombre"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '\("hopper_length_m", "[^"]*"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar el largo de la tolva con su nombre interno (F20-06)"
     },
     @{
@@ -1898,11 +1898,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-ventilacion-sin-nombre"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '\("vent_dn_mm", "[^"]*"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar el DN de la ventilacion del tanque con su nombre interno (F20-08)"
     },
     @{
@@ -1925,21 +1925,47 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-redondea"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'Shown::Metres => format!\("\{\} m", trimmed\(v, 6\)\),'
         Reemplazo = 'Shown::Metres => format!("{} m", trimmed(v, 2)),'
         Prueba = "small_recipe_values_are_not_rounded_into_others"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "leer 0,005 m como 0.01 m en el inspector (consejo 01/12, F20-05)"
     },
     @{
         Nombre = "despiece-sin-material-callado"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'None => format!\("material \{SIN_DATO\}"\),'
         Reemplazo = 'None => String::new(),'
         Prueba = "a_breakdown_line_without_material_says_it_has_none"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "callar el material que falta en una fila del despiece (consejo 01/12, F20-05)"
+    },
+    @{
+        Nombre = "pieza-sin-catalogo-callada"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
+        Patron = 'Some\(rest\) if value == SIN_DATO => rest\.to_string\(\),'
+        Reemplazo = 'Some(_) if value == SIN_DATO => String::new(),'
+        Prueba = "ca06_a_piece_without_catalogue_reads_like_the_inspector"
+        Destino = "lineas_de_pieza"
+        Que = "dejar de decir sin especificacion de fabricante en un valor de una pieza sin catalogo (Paridad CLI-app, CA-06)"
+    },
+    @{
+        Nombre = "medida-adaptable-mm-sin-metros"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
+        Patron = '\|mm\| number\(mm / 1000\.0, shown\)'
+        Reemplazo = '|mm| number(mm, shown)'
+        Prueba = "adaptable_measures_say_whether_the_design_gave_them"
+        Que = "mostrar una medida adaptable en mm sin pasarla a metros: 600 mm se leeria 600000 mm (Paridad CLI-app, CA-06)"
+    },
+    @{
+        Nombre = "despiece-peso-perdido"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
+        Patron = '    Some\(match row\.weight\(\)\? \{'
+        Reemplazo = '    None::<()>?; Some(match row.weight()? {'
+        Prueba = "ca06_a_breakdown_with_its_weight_reads_like_the_inspector"
+        Destino = "lineas_de_pieza"
+        Que = "perder el peso del componente en la linea del despiece del nucleo (Paridad CLI-app, CA-06)"
     },
     @{
         Nombre = "camara-escalones-siempre"
@@ -2018,7 +2044,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-ficha-callada"
-        Archivo = "crates/redes-app/src/sheet_link.rs"
+        Archivo = "crates/redes-core/src/family_sheet.rs"
         Patron = 'Ok\(None\) => SheetLine::Missing\(NO_SHEET\.to_string\(\)\),'
         Reemplazo = 'Ok(None) => SheetLine::Missing(String::new()),'
         Prueba = "the_inspector_says_sin_ficha_when_no_sheet_covers_the_object"
@@ -2045,9 +2071,9 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-tema-callado"
-        Archivo = "crates/redes-app/src/sheet_link.rs"
-        Patron = 'api::familias::find_topic_sheets\(dir, family, declared\)\.ok\(\)'
-        Reemplazo = 'api::familias::find_topic_sheets(dir, family, declared).ok().filter(|_| false)'
+        Archivo = "crates/redes-core/src/family_sheet.rs"
+        Patron = 'find_topic_sheets_in\(storage, dir, family, declared\)\.ok\(\)'
+        Reemplazo = 'find_topic_sheets_in(storage, dir, family, declared).ok().filter(|_| false)'
         Prueba = "a_manhole_shows_the_joint_sheet_only_when_it_declares_its_joint"
         Paquete = "redes-app"
         Que = "no mostrar en el inspector la ficha de tema del componente que el objeto declara (F20-09c)"
@@ -2231,11 +2257,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "imhoff-etiqueta-ranura"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '    \("slot_m", "abertura de la ranura del sedimentador"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar en el inspector el nombre interno slot_m del Imhoff (F20-07b)"
     },
     @{
@@ -2260,11 +2286,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "aforador-funcion-deducida"
-        Archivo = "crates/redes-app/src/main.rs"
-        Patron = '_ => redes_core::api::SIN_DATO\.to_string\(\),'
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = '_ => SIN_DATO\.to_string\(\),'
         Reemplazo = '_ => "mezcla".to_string(),'
         Prueba = "a_flume_shows_the_function_the_design_declares_or_a_dash"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "dar a la Parshall una funcion que el diseno no declara (consejo 01/12, F20-08, Q3)"
     },
     @{
@@ -5490,7 +5516,7 @@ $mutaciones = @(
     }
     @{
         Nombre = "inspector-referencia-sin-fuente"
-        Archivo = "crates/redes-app/src/inspector.rs"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
         Patron = 'source: l\.height_reference\.as_ref\(\)\.map\(\|r\| r\.source\.clone\(\)\),'
         Reemplazo = 'source: None,'
         Prueba = "the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli"
@@ -5515,11 +5541,11 @@ $mutaciones = @(
     }
     @{
         Nombre = "inspector-peso-sin-fuente"
-        Archivo = "crates/redes-app/src/main.rs"
+        Archivo = "crates/redes-core/src/cantidades.rs"
         Patron = 'w\.tonnes, w\.density_t_m3, w\.density_source'
         Reemplazo = 'w.tonnes, w.density_t_m3, ""'
         Prueba = "the_inspector_weighs_only_with_a_declared_density"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "dar el peso en el inspector sin la fuente de la densidad (F15-11b)"
     }
     @{
@@ -6601,7 +6627,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "cli-lista-longitud-siempre-en-planta"
-        Archivo = "crates/redes-cli/src/main.rs"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
         Patron = '"longitud_m": round\(longitud, 2\)'
         Reemplazo = '"longitud_m": round(l.length_2d(), 2)'
         Prueba = "the_object_list_says_what_each_length_measures"
@@ -7145,8 +7171,8 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-sin-historial"
-        Archivo = "crates/redes-app/src/inspector.rs"
-        Patron = '\.filter\(\|e\| about\(&e\.command\)\)'
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = '\.filter\(\|e\| is_about\(&e\.command, \|c\| c == code\)\)'
         Reemplazo = '.filter(|_| false)'
         Paquete = "redes-app"
         Prueba = "the_card_s_actions_go_to_the_journal_and_its_history"
@@ -8845,7 +8871,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "app-fuente-vacia"
-        Archivo = "crates/redes-app/src/inspector.rs"
+        Archivo = "crates/redes-core/src/object_card.rs"
         Patron = 'if source\.is_empty\(\) \{'
         Reemplazo = 'if false {'
         Prueba = "obs2_an_element_without_source"
@@ -9911,8 +9937,8 @@ $mutaciones = @(
     }
     @{
         Nombre = "rescate-abrir"
-        Archivo = "crates/redes-app/src/rescue_window.rs"
-        Patron = 'rescue\.revision_base == on_disk'
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'self\.revision_base == on_disk'
         Reemplazo = 'true'
         Prueba = "ca07_an_old_rescue_is_kept_or_discarded_never_loaded"
         Paquete = "redes-app"
@@ -9920,8 +9946,8 @@ $mutaciones = @(
     }
     @{
         Nombre = "rescate-abrir"
-        Archivo = "crates/redes-app/src/rescue_window.rs"
-        Patron = 'rescue\.revision_base == on_disk'
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'self\.revision_base == on_disk'
         Reemplazo = 'false'
         Prueba = "ca04_a_current_rescue_is_offered_and_the_review_waits"
         Paquete = "redes-app"
@@ -10700,6 +10726,989 @@ $mutaciones = @(
         Reemplazo = 'if false {'
         Prueba = "obs4_a_negative_zero_threshold_is_refused"
         Que = "el umbral de apoyo -0.0 se acepta y sale umbral -0.0 (revision de vista de cerca, observacion 4)"
+    },
+    @{
+        Nombre = "historial-sin-invertir"
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = '\.rev\(\)\r?\n\s+\.filter\(\|e\| is_about'
+        Reemplazo = '.filter(|e| is_about'
+        Prueba = "the_history_of_an_object_is_its_review_changes_newest_first"
+        Que = "el historial del objeto sale de la mas vieja a la mas nueva (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "historial-sin-asignar-elemento"
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = 'Comando::AsignarElemento \{ codigos, \.\. \} => codigos\.iter\(\)\.any\(\|c\| matches\(c\)\),'
+        Reemplazo = 'Comando::AsignarElemento { .. } => false,'
+        Prueba = "the_history_of_an_object_is_its_review_changes_newest_first"
+        Que = "fijar el elemento de un objeto no cuenta en su historial (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "colector-por-ultimo-tramo"
+        Archivo = "crates/redes-core/src/perfil.rs"
+        Patron = '(\.tramos_de\(n\.id\)\s+)\.next\(\)(\s+\.ok_or_else)'
+        Reemplazo = '$1.last()$2'
+        Prueba = "the_collector_through_a_node_is_that_of_its_first_link"
+        Que = "el colector de un nodo sale de su ultimo tramo y no del primero, como la tira de perfil (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "red-comun-es-agua"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'NetworkLayer::Shared => Category::Comun,'
+        Reemplazo = 'NetworkLayer::Shared => Category::Agua,'
+        Prueba = "a_network_layer_is_named_like_the_cli_names_the_networks"
+        Que = "un objeto comun.* se nombra de la red de agua (Paridad CLI-app 02, D-1)"
+    },
+    @{
+        Nombre = "red-del-objeto-distinta-del-arbol"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'NetworkLayer::Sewer => Category::Saneamiento,'
+        Reemplazo = 'NetworkLayer::Sewer => Category::Comun,'
+        Paquete = "redes-app"
+        Prueba = "the_network_the_core_names_is_the_layer_of_the_tree"
+        Que = "la red que nombra el nucleo no es la capa del arbol de la app (Paridad CLI-app 02, D-1)"
+    },
+    @{
+        Nombre = "peso-texto-densidad-sin-fuente"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'if d\.fuente\.trim\(\)\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_inspector_weighs_only_with_a_declared_density"
+        Que = "el inspector da como dato el peso con una densidad sin fuente (Paridad CLI-app 02, D26)"
+    },
+    @{
+        Nombre = "densidad-punto-sin-contar"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'return \(Some\(density\.per_hectare\(count as u32\)\), 0\);'
+        Reemplazo = 'return (Some(density.per_hectare(0)), 0);'
+        Prueba = "the_density_"
+        Que = "la densidad en un punto no cuenta los puntos de su hectarea (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "densidad-punto-sin-umbral"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'longest_side\(t, tri\) > max_edge_m && grid\.marks'
+        Reemplazo = 'grid.marks'
+        Prueba = "the_density_at_a_spot_is_the_masks"
+        Que = "la densidad en un punto toma como largo cualquier triangulo (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "densidad-punto-sin-centroide"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'span\.centroid == \(k, r\)\r?\n\s+\|\| '
+        Reemplazo = 'false || '
+        Prueba = "a_spot_is_marked_by_the_same_cells_as_the_mask"
+        Que = "la densidad en un punto olvida la celda del centroide que marca la mascara (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "densidad-punto-recorre-todo"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'let near = t\.triangles_near\(lo, hi\);'
+        Reemplazo = 'let near: Vec<u32> = (0..t.tris.len() as u32).collect();'
+        Prueba = "the_density_at_a_spot_looks_only_at_the_triangles_near_it"
+        Que = "la densidad en un punto recorre todos los triangulos de la superficie (Paridad CLI-app 02, REN)"
+    },
+    @{
+        Nombre = "inspector-desde-sin-clave"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.key\("inspector-desde"\)'
+        Reemplazo = ''
+        Paquete = "redes-app"
+        Prueba = "ca24_every_value_of_the_pipe_has_a_key_and_its_text"
+        Que = "la fila Desde del inspector pierde su clave y el --tree no la encuentra (Paridad CLI-app 03)"
+    },
+    @{
+        Nombre = "inspector-historial-clave-compartida"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.key\(format!\("\{HISTORY_ENTRY\}-\{\}", e\.revision\)\)'
+        Reemplazo = '.key(format!("{HISTORY_ENTRY}-0"))'
+        Paquete = "redes-app"
+        Prueba = "ca24_every_value_of_the_valve_has_a_key_and_its_text"
+        Que = "dos entradas del historial comparten clave (Paridad CLI-app 03)"
+    },
+    @{
+        Nombre = "inspector-pieza-clave-compartida"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = '\.key\(format!\("\{prefix\}-\{i\}"\)\)'
+        Reemplazo = '.key(format!("{prefix}-0"))'
+        Paquete = "redes-app"
+        Prueba = "ca24_every_value_of_the_pipe_has_a_key_and_its_text"
+        Que = "las lineas de la pieza horneada comparten clave (Paridad CLI-app 03)"
+    },
+    @{
+        Nombre = "inspector-terreno-sin-clave"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = 'right = right\.child\(kv\(label, count\.to_string\(\)\)\.key\(key\)\);'
+        Reemplazo = 'right = right.child(kv(label, count.to_string()));'
+        Paquete = "redes-app"
+        Prueba = "ca24_every_value_of_the_project_has_a_key_and_its_text"
+        Que = "los conteos del terreno del inspector pierden su clave (Paridad CLI-app 03)"
+    },
+    @{
+        Nombre = "ficha-desde-hasta-cruzados"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'from: end_code\(p, l\.from\),\r?\n(\s+)to: end_code\(p, l\.to\),'
+        Reemplazo = 'from: end_code(p, l.to),
+$1to: end_code(p, l.from),'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca01_the_card_of_a_pipe_names_its_ends"
+        Que = "la ficha de objeto ver da Desde y Hasta cruzados (Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-desde-perdido"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'text_row\("inspector-desde", "Desde", end_code\(p, l\.from\)\)'
+        Reemplazo = 'text_row("inspector-desde", "Desde", None)'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca01_the_card_of_a_pipe_names_its_ends"
+        Que = "la fila Desde de la ficha pierde su código (Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-guion-con-cero"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'value: x\.map\(\|v\| figure\(v, decimals, unit\)\.0\),'
+        Reemplazo = 'value: Some(figure(x.unwrap_or(0.0), decimals, unit).0),'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "una cota que falta sale en la ficha como 0 en vez de null y «—» (D4, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-dn-con-cero"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'value: dn\.map\(\|d\| CardValue::Number\(f64::from\(d\)\)\),'
+        Reemplazo = 'value: Some(CardValue::Number(f64::from(dn.unwrap_or(0)))),'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca02_the_pipe_geometry_with_its_figures_and_sources"
+        Que = "un tramo sin DN declarado sale en la ficha con DN 0 (D4, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-latitud-sin-crs"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'latitude_longitude\(&p\.crs, n\.pos\.x, n\.pos\.y\) else'
+        Reemplazo = 'latitude_longitude(&p.crs, n.pos.x, n.pos.y).or(Some((0.0, 0.0, String::from("WGS 84")))) else'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca03_the_manhole_geometry_and_no_latitude_without_a_crs"
+        Que = "la ficha da latitud y longitud supuestas sin un CRS que las dé (D25, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-atributos-al-reves"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = '\.map\(\|r\| sheet_row\(ATTRIBUTE_KEY, r, &figure_of\)\)'
+        Reemplazo = '.rev().map(|r| sheet_row(ATTRIBUTE_KEY, r, &figure_of))'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "la ficha lista los atributos no declarados antes que los declarados (Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-sin-dato-con-valor"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'None => \(None, None\),'
+        Reemplazo = 'None => (Some(CardValue::Text(SIN_DATO.to_string())), None),'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "un atributo no declarado sale en la ficha con valor en vez de null (D4, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-peso-sin-fuente"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'source: weight\.map\(\|w\| w\.density_source\),'
+        Reemplazo = 'source: None,'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "el peso de la ficha sale sin la fuente de su densidad (D26, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-funcion-guion-con-valor"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'let declared = Some\(function\)\.filter\(\|f\| f != SIN_DATO\);'
+        Reemplazo = 'let declared = Some(function);'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "un aforador sin funcion declarada da en la ficha el texto «—» como valor (Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-discrepancia-omitida"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'let discrepancy = support_discrepancy\(p, n, &rules\);'
+        Reemplazo = 'let discrepancy: Option<f64> = None;'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca04_the_drawing_notes_of_a_pinned_valve_and_of_its_fallback"
+        Que = "la ficha de VL-111 pierde la cifra de la discrepancia del apoyo (D149, Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-discrepancia-signo"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'let \(value, unit\) = figure\(offset, 3, "m"\);'
+        Reemplazo = 'let (value, unit) = figure(-offset, 3, "m");'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca04_the_drawing_notes_of_a_pinned_valve_and_of_its_fallback"
+        Que = "la discrepancia del apoyo sale con el signo cambiado (D149, Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-elemento-no-encontrado-como-encontrado"
+        Archivo = "crates/redes-cli/src/objeto_ver.rs"
+        Patron = '"encontrado": false,'
+        Reemplazo = '"encontrado": true,'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca05_the_element_found_not_found_or_none"
+        Que = "un elemento que no está en el proyecto sale encontrado:true (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-elemento-no-encontrado-con-otra-clave"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'CardElement::NotFound \{ \.\. \} => "elemento-no-encontrado",'
+        Reemplazo = 'CardElement::NotFound { .. } => "elemento-referencia",'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca05_the_element_found_not_found_or_none"
+        Que = "la línea del elemento no encontrado lleva la clave del encontrado (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-catalogo-sin-catalogos"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'if p\.catalogos\.is_empty\(\) \{\r?\n\s+return None;\r?\n\s+\}'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca07_the_catalogue_of_a_fitting_or_why_none"
+        Que = "la sección de catálogo sale en un proyecto sin catálogos (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-densidad-lado-por-omision"
+        Archivo = "crates/redes-cli/src/objeto_ver.rs"
+        Patron = '\.map\(\|_\| p\.effective_terrain_look\(\)\.density\.max_edge_m\)'
+        Reemplazo = '.map(|_| 50.0)'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca10_the_density_with_the_side_in_force_and_off_the_surface"
+        Que = "objeto ver mide la densidad con el lado por omisión y no con el del aspecto vigente (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-densidad-otro-lado"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'survey_density_at\(terrain, p\.origin, max_edge_m, at\)'
+        Reemplazo = 'survey_density_at(terrain, p.origin, 50.0, at)'
+        Paquete = "redes-core"
+        Prueba = "the_density_uses_the_longest_side_in_force"
+        Que = "la densidad de la ficha usa el lado por omisión aunque la fuente nombre el vigente (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-fichas-sin-carpeta"
+        Archivo = "crates/redes-cli/src/objeto_ver.rs"
+        Patron = 'sheets_dir: sheets_dir\(fichas\),'
+        Reemplazo = 'sheets_dir: None,'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca09_sheets_provenance_and_history"
+        Que = "objeto ver no busca la carpeta de fichas de redes ficha (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-fichas-de-tema-perdidas"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'topic_sheets_in\(read\.storage, dir, family, &declared\)'
+        Reemplazo = 'topic_sheets_in(read.storage, None, family, &declared)'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca09_sheets_provenance_and_history"
+        Que = "la ficha pierde las fichas de tema que abre el objeto (F20-09c, Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-despiece-otro-redondeo"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'const BREAKDOWN_DECIMALS: usize = 6;'
+        Reemplazo = 'const BREAKDOWN_DECIMALS: usize = 2;'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca06_the_piece_its_library_and_its_breakdown"
+        Que = "el despiece de la ficha no da las cifras de cantidades --grupo despiece (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-peso-despiece-sin-fuente"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = '\(Some\(value\), unit, Some\(w\.density_source\)\)'
+        Reemplazo = '(Some(value), unit, None)'
+        Paquete = "redes-core"
+        Prueba = "a_breakdown_row_carries_its_quantity_and_weight"
+        Que = "el peso de un componente sale sin la fuente de su densidad (D26, Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-sin-dato-perdido"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'rows\.extend\(missing_row\(missing\)\);'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "la ficha calla lo que el origen no trajo (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-historial-otro-objeto"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'sections\.push\(history_section\(p, &n\.code\)\);'
+        Reemplazo = 'sections.push(history_section(p, "VL-111"));'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca09_sheets_provenance_and_history"
+        Que = "el historial de la ficha de un nodo es el de otro objeto (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "objeto-ver-otro-command"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'ObjetoCmd::Ver \{ \.\. \} => "objeto\.ver",'
+        Reemplazo = 'ObjetoCmd::Ver { .. } => "objeto.lista",'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca01_the_card_of_a_pipe_names_its_ends"
+        Que = "objeto ver responde con el command de objeto lista (contrato, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "historial-orden-viejo-primero"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'None => \(None, p\.journal\.iter\(\)\.rev\(\)\.collect\(\)\),'
+        Reemplazo = 'None => (None, p.journal.iter().collect()),'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "proyecto historial lista la entrada más vieja primero (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-nunca-truncado"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"truncado": total > listed\.len\(\),'
+        Reemplazo = '"truncado": false,'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "truncado es siempre false (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-limite-cero"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '\.filter\(\|&n\| n > 0\)'
+        Reemplazo = '.filter(|&n| n >= 0)'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "--limite 0 se acepta (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-escribe"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\| ProyectoCmd::Historial \{ \.\. \}\r?\n'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca27_the_history_reads_without_the_lock_and_writes_nothing"
+        Que = "proyecto historial cuenta como orden que escribe y no corre sin cerrojo (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-otro-command"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'pub const COMMAND: &str = "proyecto\.historial";'
+        Reemplazo = 'pub const COMMAND: &str = "proyecto.info";'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "proyecto historial responde con el command de proyecto info (contrato, Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-usuario-inventado"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"usuario": e\.usuario,'
+        Reemplazo = '"usuario": e.usuario.as_deref().unwrap_or("redes"),'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "el historial pone un usuario que el journal no anotó (D2, Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-total-de-la-pagina"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"total": total,'
+        Reemplazo = '"total": listed.len(),'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "total cuenta solo las entradas listadas (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-codigo-ignorado"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'let \(code, entries\) = typed_code_history\(p, typed\);'
+        Reemplazo = 'let (code, entries): (String, Vec<&JournalEntry>) = (typed.to_string(), p.journal.iter().rev().collect());'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca13_by_object_the_entries_of_the_inspector"
+        Que = "--codigo no filtra el journal por objeto (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-sin-tope-de-cien"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'pub const DEFAULT_LIMIT: i64 = 100;'
+        Reemplazo = 'pub const DEFAULT_LIMIT: i64 = 1000;'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_without_a_limit_lists_the_newest_hundred"
+        Que = "sin --limite salen más de 100 entradas (puerta 2, Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-comando-recortado"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"comando": e\.command,'
+        Reemplazo = '"comando": e.command.op(),'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "la entrada no trae el comando completo del journal (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-codigo-con-mayusculas"
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = '\|c\| c\.eq_ignore_ascii_case\(typed\)'
+        Reemplazo = '|c| c == typed'
+        Prueba = "a_typed_code_is_found_without_regard_to_case"
+        Que = "el historial de un codigo que ya no esta en el proyecto distingue mayusculas (D11, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "historial-vivo-sin-su-codigo"
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = 'Some\(code\) => \(code\.to_string\(\), object_history\(p, code, usize::MAX\)\),'
+        Reemplazo = 'Some(code) => (code.to_string(), p.journal.iter().rev().filter(|e| is_about(&e.command, |c| c.eq_ignore_ascii_case(code))).collect()),'
+        Prueba = "a_typed_code_is_found_without_regard_to_case"
+        Que = "un objeto vivo lista tambien los cambios de otro codigo que solo difiere en mayusculas (el inspector no, D11, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "historial-cli-codigo-tal-cual"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '\(Some\(code\), entries\)'
+        Reemplazo = '(Some(typed.to_string()), entries)'
+        Paquete = "redes-cli"
+        Destino = "lectura_hostil"
+        Prueba = "ca28_hostile_codes_are_not_found_and_case_does_not_matter"
+        Que = "proyecto historial --codigo vl-111 no dice el codigo del objeto (D11, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "ficha-texto-recortado"
+        Archivo = "crates/redes-cli/src/objeto_ver.rs"
+        Patron = 'Some\(CardValue::Text\(t\)\) => json!\(t\),'
+        Reemplazo = 'Some(CardValue::Text(t)) => json!(t.chars().take(4096).collect::<String>()),'
+        Paquete = "redes-cli"
+        Destino = "lectura_hostil"
+        Prueba = "ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened"
+        Que = "la ficha corta una nota larga a un largo fijo (CA-28, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "ficha-control-eliminado"
+        Archivo = "crates/redes-cli/src/objeto_ver.rs"
+        Patron = '"texto": r\.text,'
+        Reemplazo = '"texto": r.text.replace("\u{1b}", ""),'
+        Paquete = "redes-cli"
+        Destino = "lectura_hostil"
+        Prueba = "ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened"
+        Que = "la ficha quita el escape de terminal en vez de escaparlo (CA-28, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "historial-nota-recortada"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"comando": e\.command,'
+        Reemplazo = '"comando": serde_json::from_str::<Json>(&serde_json::to_string(&e.command).unwrap().chars().take(4096).collect::<String>()).unwrap_or(Json::Null),'
+        Paquete = "redes-cli"
+        Destino = "lectura_hostil"
+        Prueba = "ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened"
+        Que = "el historial corta el comando de una nota larga a un largo fijo (CA-28, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "historial-control-eliminado"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"usuario": e\.usuario,'
+        Reemplazo = '"usuario": e.usuario.as_deref().map(|u| u.replace("\u{7}", "")),'
+        Paquete = "redes-cli"
+        Destino = "lectura_hostil"
+        Prueba = "ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened"
+        Que = "el historial quita un caracter de control del usuario en vez de escaparlo (CA-28, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "aspecto-dos-ajustes"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'set\(&mut l\.contours\.shown, a\.curvas\);'
+        Reemplazo = 'set(&mut l.contours.shown, a.curvas); set(&mut l.contours.labels, a.curvas.map(|_| SiNo::No));'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca16_curvas_si_applies_one_look_differing_only_in_the_contours"
+        Que = "terreno aspecto --curvas si cambia dos ajustes en vez de uno (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-guarda-sin-cambio"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'let changed = asked != in_force;'
+        Reemplazo = 'let changed = true;'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca17_the_same_values_a_dry_run_and_a_refusal_write_nothing"
+        Que = "terreno aspecto aplica y guarda aunque nada cambie (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-opacidad-recortada"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'number\(&mut l\.ramp_opacity, a\.rampa_opacidad\);'
+        Reemplazo = 'number(&mut l.ramp_opacity, a.rampa_opacidad.map(|v| v.clamp(0.0, 1.0)));'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca17_the_same_values_a_dry_run_and_a_refusal_write_nothing"
+        Que = "terreno aspecto recorta la opacidad fuera de rango en vez de rechazarla (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-auto-como-cero"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'v\.map_or\(json!\("auto"\), \|v\| json!\(v\)\)'
+        Reemplazo = 'json!(v.unwrap_or(0.0))'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca15_without_options_the_whole_look_and_the_density_legend_come_out"
+        Que = "terreno aspecto emite como 0 la cota de la rampa que sigue al terreno (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-leyenda-otro-umbral"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'long_triangle_count\(t, max_edge\)'
+        Reemplazo = 'long_triangle_count(t, 50.0)'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca15_without_options_the_whole_look_and_the_density_legend_come_out"
+        Que = "terreno aspecto cuenta los triangulos largos con otro umbral que el vigente (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-escritora"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\r?\n\s+\| Cmd::Terreno \{ \.\. \} => false,'
+        Reemplazo = ' => false,
+        Cmd::Terreno { .. } => true,'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca27_the_look_reads_without_the_lock_and_a_change_there_writes_nothing"
+        Que = "terreno aspecto se trata como orden que escribe archivos y no lee sin cerrojo (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-otro-command"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'pub const ASPECT_COMMAND: &str = "terreno\.aspecto";'
+        Reemplazo = 'pub const ASPECT_COMMAND: &str = "terreno.ver";'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca15_without_options_the_whole_look_and_the_density_legend_come_out"
+        Que = "el sobre de terreno aspecto nombra otro command (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-dry-run-guardado"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = '"guardado": changed && !dry,'
+        Reemplazo = '"guardado": changed,'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca17_the_same_values_a_dry_run_and_a_refusal_write_nothing"
+        Que = "terreno aspecto --dry-run dice guardado aunque no guarda (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-rango-sin-opacidad"
+        Archivo = "crates/redes-core/src/base/terrain_look.rs"
+        Patron = 'Some\(\(RAMP_OPACITY_RANGE, self\.ramp_opacity\)\),'
+        Reemplazo = 'None,'
+        Prueba = "ca_17_out_of_range_is_refused_naming_the_field_and_its_range"
+        Que = "la validacion estricta del aspecto no mira la opacidad de la rampa (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-rampa-invertida"
+        Archivo = "crates/redes-core/src/base/terrain_look.rs"
+        Patron = '&& min > max'
+        Reemplazo = '&& min > max + 1e9'
+        Prueba = "ca_17_a_ramp_whose_lowest_end_is_above_its_highest_is_refused"
+        Que = "la validacion estricta admite una rampa con la cota minima sobre la maxima (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-saneo-otro-rango"
+        Archivo = "crates/redes-core/src/base/terrain_look.rs"
+        Patron = '\.clamp\(altitude\.min, altitude\.max\)'
+        Reemplazo = '.clamp(altitude.min, 80.0)'
+        Prueba = "the_saneo_brings_a_read_look_into_the_ranges_an_order_is_held_to"
+        Que = "el saneo de la altura de la luz usa otro rango que la validacion estricta (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-triangulos-todos"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = '\.filter\(\|tri\| is_long\(t, tri, max_edge_m\)\)'
+        Reemplazo = '.filter(|_| true)'
+        Prueba = "ca_15_the_long_triangles_are_the_legend_s"
+        Que = "terreno aspecto cuenta todos los triangulos, no los que marca la leyenda de Densidad (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "lista-prefijo-distingue-mayusculas"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
+        Patron = '\.is_none_or\(\|q\| code\.to_lowercase\(\)\.starts_with\(q\)\)'
+        Reemplazo = '.is_none_or(|q| code.starts_with(q))'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca18_each_item_names_its_network_and_the_list_filters_by_it_and_by_the_code"
+        Que = "objeto lista --codigo-prefijo distingue mayusculas, no como la busqueda de la app (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "lista-total-sin-filtrar"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
+        Patron = 'json!\(\{ "total": items\.len\(\), "items": items \}\)'
+        Reemplazo = 'json!({ "total": p.count(), "items": items })'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca18_each_item_names_its_network_and_the_list_filters_by_it_and_by_the_code"
+        Que = "objeto lista cuenta en total todos los objetos y no los filtrados (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "lista-red-reemplaza-nota"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
+        Patron = '"cota_solera": n\.cota_solera\(\)\.map\(\|z\| round\(z, 3\)\), "nota": n\.nota_vigente\(\),'
+        Reemplazo = '"cota_solera": n.cota_solera().map(|z| round(z, 3)),'
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Prueba = "ca26_objeto_lista_y_proyecto_info_keep_their_fields"
+        Que = "objeto lista pierde un campo de antes al ganar red (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "lista-red-otra-posicion"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
+        Patron = '"red": NetworkLayer::of\(&l\.family\)\.key\(\),'
+        Reemplazo = '"zz_red": NetworkLayer::of(&l.family).key(),'
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Prueba = "ca26_objeto_lista_y_proyecto_info_keep_their_fields"
+        Que = "objeto lista pone la red del tramo en otra posicion y con otro nombre (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "lista-red-sin-filtro"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
+        Patron = '&& self\.network\.is_none_or\(\|n\| n == NetworkLayer::of\(family\)\)'
+        Reemplazo = '&& self.network.is_none_or(|_| true)'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca18_each_item_names_its_network_and_the_list_filters_by_it_and_by_the_code"
+        Que = "objeto lista --red no filtra (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "info-nodos-malla-cero"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '"nodos_malla": api::inspector::terrain_counts\(t\)\.grid_nodes,'
+        Reemplazo = '"nodos_malla": api::inspector::terrain_counts(t).grid_nodes.or(Some(0)),'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca19_the_info_counts_the_layers_and_the_grid_nodes"
+        Que = "proyecto info da 0 nodos de malla en vez de null sin malla (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "info-capas-cruzadas"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\.map\(\|n\| \(n\.key\(\)\.to_string\(\), json!\(counts\[\*n as usize\]\)\)\)'
+        Reemplazo = '.map(|n| (n.key().to_string(), json!(counts[0])))'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca19_the_info_counts_the_layers_and_the_grid_nodes"
+        Que = "proyecto info pone en cada capa la cuenta de otra (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "capas-cuentan-borrados"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let links = p\.links\.iter\(\)\.filter\(\|l\| !l\.deleted\)\.map\(\|l\| &l\.family\);'
+        Reemplazo = 'let links = p.links.iter().map(|l| &l.family);'
+        Prueba = "the_layers_count_only_the_live_objects"
+        Que = "las capas cuentan los tramos borrados (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "perfil-colector-con-tramos"
+        Archivo = "crates/redes-cli/src/perfil.rs"
+        Patron = '\(Some\(_\), \.\.\) if by_ends \|\| !a\.tramos\.is_empty\(\) =>'
+        Reemplazo = '(Some(_), ..) if by_ends =>'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca20_the_profile_of_the_collector_through_a_link_or_a_manhole"
+        Que = "perfil --colector admite --tramos a la vez (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "perfil-colector-con-desde"
+        Archivo = "crates/redes-cli/src/perfil.rs"
+        Patron = 'let by_ends = a\.desde\.is_some\(\) \|\| a\.hasta\.is_some\(\);'
+        Reemplazo = 'let by_ends = false;'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca20_the_profile_of_the_collector_through_a_link_or_a_manhole"
+        Que = "perfil --colector admite --desde/--hasta a la vez (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "perfil-colector-sin-pozo"
+        Archivo = "crates/redes-cli/src/perfil.rs"
+        Patron = '\(Some\(code\), \.\.\) => api::perfil::collector_through\(p, code\)'
+        Reemplazo = '(Some(code), ..) => api::perfil::colector_de(p, code)'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca20_the_profile_of_the_collector_through_a_link_or_a_manhole"
+        Que = "perfil --colector no resuelve un pozo por su primer tramo, como la tira de perfil (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "rescate-recuperable-sin-base"
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'self\.revision_base == on_disk'
+        Reemplazo = 'on_disk == on_disk'
+        Prueba = "ca21_a_rescue_is_recoverable_only_from_the_revision_on_disk"
+        Que = "un rescate es recuperable aunque partiera de otra revisión (Paridad CLI-app 09, D148)"
+    },
+    @{
+        Nombre = "rescate-cli-recuperable-sin-base"
+        Archivo = "crates/redes-cli/src/rescate.rs"
+        Patron = '"recuperable": rescue\.recoverable\(p\.revision\),'
+        Reemplazo = '"recuperable": true,'
+        Paquete = "redes-cli"
+        Destino = "rescate"
+        Prueba = "ca21_a_rescue_from_another_revision_is_not_recoverable"
+        Que = "proyecto rescate dice recuperable sin mirar la revisión base (Paridad CLI-app 09)"
+    },
+    @{
+        Nombre = "rescate-ilegible-como-ausente"
+        Archivo = "crates/redes-cli/src/rescate.rs"
+        Patron = '(Ok\(found\) => found,\s+)Err\(e\) => return failed\(&e\),'
+        Reemplazo = '${1}Err(_) => None,'
+        Paquete = "redes-cli"
+        Destino = "rescate"
+        Prueba = "ca21_an_unreadable_rescue_fails_with_its_code_and_stays"
+        Que = "un rescate ilegible da ok:true con existe:false (Paridad CLI-app 09)"
+    },
+    @{
+        Nombre = "rescate-diff-consigo-mismo"
+        Archivo = "crates/redes-cli/src/rescate.rs"
+        Patron = 'Side::new\(path, p\),'
+        Reemplazo = 'Side::new(path, &rescue.project),'
+        Paquete = "redes-cli"
+        Destino = "rescate"
+        Prueba = "ca21_a_rescue_from_the_revision_on_disk_is_recoverable_with_its_changes"
+        Que = "proyecto rescate compara el rescate consigo mismo (Paridad CLI-app 09)"
+    },
+    @{
+        Nombre = "rescate-escritora"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\| ProyectoCmd::Rescate\r?\n'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Destino = "rescate"
+        Prueba = "ca27_the_rescue_reads_without_the_lock_and_writes_nothing"
+        Que = "proyecto rescate se trata como orden que escribe y no corre sin cerrojo (Paridad CLI-app 09)"
+    },
+    @{
+        Nombre = "paridad-salta-hijo"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'for c in node\[\"children\"\]\.as_array\(\)\.map_or\(&\[\]\[\.\.\], Vec::as_slice\) \{'
+        Reemplazo = 'for c in node["children"].as_array().map_or(&[][..], Vec::as_slice).iter().skip(1) {'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "la guardia salta la primera rama de cada elemento del --tree (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-salta-una-clave"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'Some\(key\) => out\.push\(\(key\.to_string\(\), node\)\),'
+        Reemplazo = 'Some("inspector-densidad") => {}
+        Some(key) => out.push((key.to_string(), node)),'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "la guardia salta una clave del --tree, la densidad del inspector (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-presentacion-sin-motivo"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'if why\.trim\(\)\.is_empty\(\) \{'
+        Reemplazo = 'if why.is_empty() {'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "una presentacion con motivo en blanco pasa (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-texto-sin-mayusculas"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'Ok\(text\) if text == shown => \{\}'
+        Reemplazo = 'Ok(text) if text.to_lowercase() == shown.to_lowercase() => {}'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "la comparacion de textos ignora las mayusculas (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-texto-sin-espacios"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'Ok\(text\) if text == shown => \{\}'
+        Reemplazo = 'Ok(text) if text.split_whitespace().eq(shown.split_whitespace()) => {}'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "la comparacion de textos ignora los espacios (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-op-solo-lote"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'None => out\.push\(format!\(\"\{\}: solo lote \(sin orden propia\)\", spec\.op\)\),'
+        Reemplazo = 'None => {}'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "un op sin orden propia (solo lote) pasa (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-decision-inventada"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = '\r?\n\s*&& decisions\r?\n\s*\.lines\(\)\r?\n\s*\.any\(\|l\| l\.starts_with\(&format!\(\"\| \{cite\} \|\"\)\)\)'
+        Reemplazo = ''
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "una decision que docs/22 no tiene pasa (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-pendiente-pasa"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'text\.to_lowercase\(\)\.contains\(\"pendiente\"\)'
+        Reemplazo = 'false'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "una fila pendiente pasa (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-fila-sin-clave-pasa"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'if row_of\(key, codes\)\.is_none\(\) && !out\.iter\(\)\.any\(\|k\| k == key\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "una clave sin fila pasa (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-prefijo-gana-a-exacta"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'let exact_row = PARIDAD\r?\n\s*\.iter\(\)\r?\n\s*\.find\(\|r\| matches!\(r\.keys, Keys::Exact\(k\) if k == key\)\);'
+        Reemplazo = 'let exact_row: Option<&Row> = None;'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "la fila exacta no gana al prefijo (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "azimut-vuelta-entera"
+        Archivo = "crates/redes-core/src/base/terrain_look.rs"
+        Patron = 'light_azimuth_deg: if azimuth < turn \{ azimuth \} else \{ 0\.0 \},'
+        Reemplazo = 'light_azimuth_deg: azimuth,'
+        Prueba = "an_azimuth_a_hair_under_zero"
+        Que = "un azimut leido casi en 0 queda en 360, fuera de rango (Paridad CLI-app, revisar r1 B1)"
+    },
+    @{
+        Nombre = "aspecto-sin-opciones-olvida-una"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = '\s*&& a\.curvas_maestra_cada\.is_none\(\)'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Prueba = "only_an_order_without_options_reads"
+        Que = "--curvas-maestra-cada sola se toma por una lectura (Paridad CLI-app, revisar r1 B1)"
+    },
+    @{
+        Nombre = "aspecto-cambio-valida-lo-leido"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'let mut l = in_force\.sanitised\(\);'
+        Reemplazo = 'let mut l = in_force;'
+        Paquete = "redes-cli"
+        Prueba = "a_change_is_not_refused_for_what_was_read"
+        Que = "un cambio se rechaza por lo leido fuera de rango (Paridad CLI-app, revisar r1 B1)"
+    },
+    @{
+        Nombre = "aspecto-rechazo-sin-pista"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'Envelope::from_error\(ASPECT_COMMAND, e, APPLY_HINT\)'
+        Reemplazo = 'Envelope::from_error(ASPECT_COMMAND, e, "")'
+        Paquete = "redes-cli"
+        Prueba = "a_change_the_channel_refuses_names_what_to_do"
+        Que = "el rechazo del canal sale sin pista (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "perfil-colector-desconocido-como-tramo"
+        Archivo = "crates/redes-core/src/perfil.rs"
+        Patron = 'None if p\.link_by_code\(code\)\.is_some\(\) => code\.to_string\(\),'
+        Reemplazo = 'None => code.to_string(), #[allow(unreachable_patterns)]'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "an_unknown_collector_code_is_not_called_a_link"
+        Que = "un codigo que no es tramo ni nodo se llama tramo (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "historial-desconocido-sin-aviso"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'env\.warnings\.push\(unknown_code_warning\(code\)\);'
+        Reemplazo = 'let _ = unknown_code_warning(code);'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "a_code_neither_live_nor_journalled"
+        Que = "un codigo que no existe da la lista vacia sin aviso (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "historial-aviso-con-codigo-vivo"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'total == 0 && p\.node_by_code\(code\)\.is_none\(\) && p\.link_by_code\(code\)\.is_none\(\)'
+        Reemplazo = 'total == 0'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "a_code_neither_live_nor_journalled"
+        Que = "un objeto vivo sin entradas da el aviso de codigo desconocido (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "historial-aviso-con-entradas"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'total == 0 && p\.node_by_code'
+        Reemplazo = 'p.node_by_code'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "a_code_neither_live_nor_journalled"
+        Que = "un codigo que solo guarda el journal da el aviso de codigo desconocido (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "historial-aviso-sin-pista"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '\s*\.hint\(UNKNOWN_CODE_HINT\)'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "a_code_neither_live_nor_journalled"
+        Que = "el aviso de codigo desconocido no nombra objeto lista (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "sin-cerrojo-pista-sin-objeto-ver"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'objeto lista, objeto ver, superficie listar'
+        Reemplazo = 'objeto lista, superficie listar'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca27_the_card_reads_without_the_lock"
+        Que = "la pista de W_SIN_CERROJO no nombra objeto ver (Paridad CLI-app, revisar r1 obs. 1)"
+    },
+    @{
+        Nombre = "ficha-fichas-del-disco"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'SheetLine::of_in\(read\.storage, dir, family, subtype\)'
+        Reemplazo = 'SheetLine::of(dir, family, subtype)'
+        Prueba = "the_card_reads_its_sheets_from_the_storage"
+        Que = "la ficha lee la ficha de familia del disco y no del puerto (Paridad CLI-app, revisar r1 obs. 2)"
+    },
+    @{
+        Nombre = "ficha-temas-del-disco"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'topic_sheets_in\(read\.storage, dir, family, &declared\)'
+        Reemplazo = 'crate::family_sheet::topic_sheets(dir, family, &declared)'
+        Prueba = "the_card_reads_its_sheets_from_the_storage"
+        Que = "la ficha lee las fichas de tema del disco y no del puerto (Paridad CLI-app, revisar r1 obs. 2)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

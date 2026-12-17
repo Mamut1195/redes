@@ -1,10 +1,12 @@
-//! `redes proyecto diff`: compara dos entregas de un proyecto (REV-08, F13-05).
+//! `redes proyecto diff`: compara dos entregas de un proyecto (REV-08, F13-05). The comparison of
+//! two projects in memory ([`comparison`]) is apart from reading the two files, so
+//! `proyecto rescate` shows a rescue against its `.redes` with this same shape.
 
 use std::path::Path;
 
-use redes_core::api::diferencias::{Clase, Opciones, a_csv, comparar};
-use redes_core::api::{Envelope, RedesError, redes_err};
-use serde_json::json;
+use redes_core::api::diferencias::{Clase, Diff, Opciones, a_csv, comparar};
+use redes_core::api::{Envelope, Project, RedesError, redes_err};
+use serde_json::{Value as Json, json};
 
 const CMD: &str = "proyecto.diff";
 
@@ -54,38 +56,13 @@ pub fn ejecutar(
         solo,
         ..Opciones::default()
     };
-    let d = match comparar(&pa, &pb, &op) {
-        Ok(d) => d,
+    let (d, data) = match comparison(Side::new(a, &pa), Side::new(b, &pb), &op) {
+        Ok(compared) => compared,
         Err(e) => return falla(e),
     };
-    let por_familia: serde_json::Map<String, serde_json::Value> = d
-        .por_familia()
-        .into_iter()
-        .map(|(k, v)| (k, json!(v)))
-        .collect();
     let mut env = Envelope::ok(CMD)
         .with_project(&pb, &b.display().to_string())
-        .with_data(json!({
-            "a": { "archivo": a.display().to_string(), "nombre": pa.name, "revision": pa.revision },
-            "b": { "archivo": b.display().to_string(), "nombre": pb.name, "revision": pb.revision },
-            "tolerancias": {
-                "posicion_m": op.tolerancia_pos,
-                "cota_m": op.tolerancia_cota,
-            },
-            "solo": solo.map(Clase::key),
-            "resumen": {
-                "altas": d.altas.len(),
-                "bajas": d.bajas.len(),
-                "modificados": d.modificados.len(),
-                "cambios_diseno": d.cambios_de_diseno(),
-                "cambios_revision": d.cambios_de_revision(),
-                "sin_cambios": d.vacio(),
-                "por_familia": por_familia,
-            },
-            "altas": d.altas,
-            "bajas": d.bajas,
-            "modificados": d.modificados,
-        }));
+        .with_data(data);
     if let Some(destino) = salida {
         if !dry && let Err(e) = std::fs::write(destino, a_csv(&d)) {
             return falla(RedesError::io_at(destino, &e));
@@ -93,4 +70,56 @@ pub fn ejecutar(
         env = env.with_artifact("csv", &destino.display().to_string());
     }
     env
+}
+
+/// One side of a comparison: the file it was read from and the project.
+pub struct Side<'a> {
+    file: &'a Path,
+    project: &'a Project,
+}
+
+impl<'a> Side<'a> {
+    pub fn new(file: &'a Path, project: &'a Project) -> Side<'a> {
+        Side { file, project }
+    }
+
+    fn json(&self) -> Json {
+        json!({
+            "archivo": self.file.display().to_string(),
+            "nombre": self.project.name,
+            "revision": self.project.revision,
+        })
+    }
+}
+
+/// The changes per object from `a` to `b` and the `data` of `proyecto diff` that tells them.
+pub fn comparison(a: Side<'_>, b: Side<'_>, op: &Opciones) -> Result<(Diff, Json), RedesError> {
+    let d = comparar(a.project, b.project, op)?;
+    let por_familia: serde_json::Map<String, Json> = d
+        .por_familia()
+        .into_iter()
+        .map(|(k, v)| (k, json!(v)))
+        .collect();
+    let data = json!({
+        "a": a.json(),
+        "b": b.json(),
+        "tolerancias": {
+            "posicion_m": op.tolerancia_pos,
+            "cota_m": op.tolerancia_cota,
+        },
+        "solo": op.solo.map(Clase::key),
+        "resumen": {
+            "altas": d.altas.len(),
+            "bajas": d.bajas.len(),
+            "modificados": d.modificados.len(),
+            "cambios_diseno": d.cambios_de_diseno(),
+            "cambios_revision": d.cambios_de_revision(),
+            "sin_cambios": d.vacio(),
+            "por_familia": por_familia,
+        },
+        "altas": d.altas,
+        "bajas": d.bajas,
+        "modificados": d.modificados,
+    });
+    Ok((d, data))
 }

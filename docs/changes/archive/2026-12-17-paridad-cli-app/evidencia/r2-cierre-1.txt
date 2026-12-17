@@ -1,0 +1,14 @@
+# Ronda de cierre, B1 con el binario release (target/release/redes.exe, escrito 17/12 11:55, posterior al commit de código 01b7badb de 11:15)
+# Copia de demo/ en una carpeta temporal; se inyecta vista_terreno = TerrainLook por defecto con luz_azimut_grados cambiado.
+## luz_azimut_grados = -1e-14
+terreno aspecto -> exit=0 ok=True cambiado=False luz_azimut_grados=0 error= | .redes igual byte a byte: True
+terreno aspecto --curvas si -> exit=0 ok=True cambiado=True curvas.visibles=True luz_azimut_grados=0 error= | guardado: visibles=True azimut=0
+control (pedido fuera de rango): --luz-azimut 360 -> ok=False error=E_ARG_INVALID hint=--luz-azimut (luz_azimut_grados) admite de 0 a menos de 360; nada se cambió.
+## luz_azimut_grados = -1e-300
+terreno aspecto -> exit=0 ok=True cambiado=False luz_azimut_grados=0 error= | .redes igual byte a byte: True
+terreno aspecto --curvas si -> exit=0 ok=True cambiado=True curvas.visibles=True luz_azimut_grados=0 error= | guardado: visibles=True azimut=0
+control (pedido fuera de rango): --luz-azimut 360 -> ok=False error=E_ARG_INVALID hint=--luz-azimut (luz_azimut_grados) admite de 0 a menos de 360; nada se cambió.
+## luz_azimut_grados = 360
+terreno aspecto -> exit=0 ok=True cambiado=False luz_azimut_grados=0 error= | .redes igual byte a byte: True
+terreno aspecto --curvas si -> exit=0 ok=True cambiado=True curvas.visibles=True luz_azimut_grados=0 error= | guardado: visibles=True azimut=0
+control (pedido fuera de rango): --luz-azimut 360 -> ok=False error=E_ARG_INVALID hint=--luz-azimut (luz_azimut_grados) admite de 0 a menos de 360; nada se cambió.

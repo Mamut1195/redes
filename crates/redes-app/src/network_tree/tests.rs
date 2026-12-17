@@ -82,6 +82,31 @@ fn the_tree_holds_every_object_under_its_network_and_family() {
     assert!(!model.is_expanded("familia-saneamiento.pozo"));
 }
 
+/// Paridad CLI–app (ticket 02, D-1 (a)): the network the core names for each object of the chain,
+/// `agua`, `saneamiento` or `comun`, is the layer the tree puts it under.
+#[test]
+fn the_network_the_core_names_is_the_layer_of_the_tree() {
+    let st = chain();
+    let model = &st.tree.model;
+    let nodes = st.project.nodes.iter().filter(|n| !n.deleted);
+    let links = st.project.links.iter().filter(|l| !l.deleted);
+    let objects = nodes
+        .map(|n| (&n.code, &n.family))
+        .chain(links.map(|l| (&l.code, &l.family)));
+    let mut by_name: BTreeMap<&str, usize> = BTreeMap::new();
+    for (code, family) in objects {
+        let name = NetworkLayer::of(family).key();
+        let named = NetworkLayer::from_key(name).expect("a layer of the tree");
+        let in_tree = model.parent(code).and_then(|f| model.parent(f));
+        assert_eq!(in_tree, Some(network_id(named).as_str()), "{code} ({name})");
+        *by_name.entry(name).or_default() += 1;
+    }
+    assert_eq!(
+        by_name.keys().copied().collect::<Vec<_>>(),
+        ["agua", "comun", "saneamiento"]
+    );
+}
+
 /// F18-15: an object's row wears its review state, and a triangle once a validation finds it
 /// failing; approving it changes its colour without closing what was open.
 #[test]

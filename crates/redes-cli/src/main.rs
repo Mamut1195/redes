@@ -27,15 +27,20 @@ mod exportar_blender;
 mod exportar_ifc;
 mod ficha;
 mod fijar;
+mod historial;
 mod hornear;
 mod layers;
 mod limpiar;
 mod loose_element;
+mod objeto_lista;
+mod objeto_ver;
 mod observaciones;
 mod perfil;
 mod reimportar;
+mod rescate;
 mod superficie;
 mod svg;
+mod terreno;
 mod validar;
 mod vista;
 
@@ -43,6 +48,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
+use redes_core::api::escena::NetworkLayer;
 use redes_core::api::familias::caps;
 use redes_core::api::{
     self, Comando, Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, ErrorCode, Project,
@@ -147,6 +153,12 @@ enum Cmd {
         #[command(subcommand)]
         cmd: superficie::SuperficieCmd,
     },
+    /// Terreno de referencia: su aspecto en las vistas (`vista_terreno`), como la pestaña Terreno
+    /// de la app. Solo presentación: no cambia ninguna cota (D21).
+    Terreno {
+        #[command(subcommand)]
+        cmd: terreno::TerrenoCmd,
+    },
 }
 
 #[derive(Subcommand)]
@@ -204,6 +216,22 @@ enum ProyectoCmd {
     },
     /// Resumen del proyecto.
     Info,
+    /// El journal, la entrada más nueva primero: revisión, fecha UTC, usuario (solo si el journal
+    /// lo anotó, D2), `op` y el comando completo, que se pega tal cual en un lote
+    /// `redes.comandos/1`. Solo lee.
+    Historial {
+        /// Solo las entradas de este objeto, las del «Historial» de su ficha en la app; también de
+        /// un código que ya no está en el proyecto.
+        #[arg(long)]
+        codigo: Option<String>,
+        /// Cuántas entradas, las más nuevas; mayor que 0.
+        #[arg(long, default_value_t = historial::DEFAULT_LIMIT, allow_negative_numbers = true)]
+        limite: i64,
+    },
+    /// El rescate que dejó la app junto al `.redes` al cerrar con cambios sin guardar: si existe,
+    /// de qué revisión partió, la del `.redes`, si la app lo ofrecería para Recuperar y qué cambia
+    /// por objeto, como `proyecto diff`. Solo lee: no lo carga, no lo borra ni lo cambia.
+    Rescate,
     /// Compara dos entregas: altas, bajas y cambios por objeto (emparejados por código).
     Diff {
         /// Entrega anterior.
@@ -436,11 +464,18 @@ enum ImportarCmd {
 #[derive(Subcommand)]
 enum ObjetoCmd {
     /// Lista objetos con su estado de revisión.
-    Lista {
+    Lista(objeto_lista::ListaArgs),
+    /// Ficha de un objeto: lo que el inspector de la app muestra de él, por secciones, cada fila
+    /// con su clave, su etiqueta, el texto del inspector («—» si falta) y, si es un número, su
+    /// valor, unidad y fuente. Solo lee: no cambia el proyecto.
+    Ver {
+        /// Código del nodo o tramo (`redes objeto lista`); sin distinguir mayúsculas.
         #[arg(long)]
-        familia: Option<String>,
+        codigo: String,
+        /// Carpeta de las fichas de familia y de tema, como en `redes ficha`; por defecto
+        /// docs/familias/fichas junto al ejecutable o en la carpeta actual y sus padres.
         #[arg(long)]
-        estado: Option<String>,
+        fichas: Option<PathBuf>,
     },
     /// Revisión: aprobar, observar, cerrar observaciones, historial, reabrir (F13-03).
     #[command(flatten)]
@@ -758,7 +793,7 @@ fn refused_without_lock(command: &str, why: &RedesError) -> Envelope {
     Envelope::from_error(command, why, WITHOUT_LOCK_HINT)
 }
 
-const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, objeto lista, superficie listar; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
+const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, proyecto historial, proyecto rescate, objeto lista, objeto ver, superficie listar, terreno aspecto sin cambios; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
 
 /// Whether `cmd` writes a file of its own while it runs, besides the `.redes` that `run` saves:
 /// a bake's pieces and manifest, an export, a view, a CSV. Without the `.redes`'s lock such a
@@ -771,14 +806,21 @@ fn writes_files_while_running(cmd: &Cmd) -> bool {
         Cmd::Vista(_) | Cmd::Exportar { .. } => true,
         // `fijar` writes its copies in the save of `run`, under the lock (D147).
         Cmd::Biblioteca { cmd } => !matches!(cmd, BibliotecaCmd::Fijar { .. }),
-        Cmd::Proyecto { cmd } => !matches!(cmd, ProyectoCmd::Info | ProyectoCmd::Aprobar),
+        Cmd::Proyecto { cmd } => !matches!(
+            cmd,
+            ProyectoCmd::Info
+                | ProyectoCmd::Historial { .. }
+                | ProyectoCmd::Rescate
+                | ProyectoCmd::Aprobar
+        ),
         // They change the project only through the channel, and `run` alone saves it; an
         // import's terrain or orthophoto files are written by that save (D50).
         Cmd::Validar(_)
         | Cmd::Aplicar(_)
         | Cmd::Objeto { .. }
         | Cmd::Importar { .. }
-        | Cmd::Superficie { .. } => false,
+        | Cmd::Superficie { .. }
+        | Cmd::Terreno { .. } => false,
         Cmd::Esquema { .. } | Cmd::Capacidades | Cmd::Ficha { .. } => false,
     }
 }
@@ -900,9 +942,15 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         Cmd::Proyecto {
             cmd: ProyectoCmd::Aprobar,
         } => approve_project(p, dry),
+        Cmd::Proyecto {
+            cmd: ProyectoCmd::Historial { codigo, limite },
+        } => historial::ejecutar(p, codigo.as_deref(), limite),
+        Cmd::Proyecto {
+            cmd: ProyectoCmd::Rescate,
+        } => rescate::ejecutar(p, path),
         Cmd::Importar { cmd } => importar(p, path, cmd, dry),
         Cmd::Aplicar(a) => aplicar::ejecutar(p, &a, dry),
-        Cmd::Objeto { cmd } => objeto(p, cmd, dry),
+        Cmd::Objeto { cmd } => objeto(p, path, cmd, dry),
         Cmd::Exportar {
             cmd: exportar::ExportarCmd::Blender(args),
         } => exportar_blender::run(p, path, &args, dry),
@@ -915,6 +963,7 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         Cmd::Acta(a) => acta::ejecutar(p, &a, dry),
         Cmd::Validar(args) => validar::ejecutar(p, &args, dry),
         Cmd::Superficie { cmd } => superficie::ejecutar(p, &cmd, dry),
+        Cmd::Terreno { cmd } => terreno::ejecutar(p, &cmd, dry),
         // Commands without a project returned in `run_without_project`; reaching here is a
         // dispatch bug (F15-10b).
         other => {
@@ -1592,6 +1641,8 @@ fn command_id(c: &Cmd) -> &'static str {
             ProyectoCmd::CatalogoTotal { .. } => "proyecto.catalogo_total",
             ProyectoCmd::Catalogo { .. } => "proyecto.catalogo",
             ProyectoCmd::Info => "proyecto.info",
+            ProyectoCmd::Historial { .. } => historial::COMMAND,
+            ProyectoCmd::Rescate => rescate::COMMAND,
             ProyectoCmd::Diff { .. } => "proyecto.diff",
             ProyectoCmd::Aprobar => "proyecto.aprobar",
         },
@@ -1604,7 +1655,8 @@ fn command_id(c: &Cmd) -> &'static str {
             ImportarCmd::Reimportar(_) => reimportar::CMD,
         },
         Cmd::Objeto { cmd } => match cmd {
-            ObjetoCmd::Lista { .. } => "objeto.lista",
+            ObjetoCmd::Lista(_) => objeto_lista::CMD,
+            ObjetoCmd::Ver { .. } => "objeto.ver",
             ObjetoCmd::Revision(c) => c.id(),
         },
         Cmd::Exportar { cmd } => cmd.id(),
@@ -1614,6 +1666,7 @@ fn command_id(c: &Cmd) -> &'static str {
         Cmd::Vista(_) => "vista",
         Cmd::Validar(_) => "validar",
         Cmd::Superficie { cmd } => superficie::id(cmd),
+        Cmd::Terreno { cmd } => terreno::id(cmd),
         Cmd::Biblioteca { cmd } => match cmd {
             BibliotecaCmd::Revisar { .. } => "biblioteca.revisar",
             BibliotecaCmd::Validar { .. } => element_check::CMD,
@@ -1873,6 +1926,7 @@ fn error_catalogue() -> Vec<(&'static str, &'static str, i32)> {
                 .iter()
                 .chain(hornear::WARNING_CODES)
                 .chain(limpiar::WARNING_CODES)
+                .chain(historial::WARNING_CODES)
                 .chain(superficie::WARNING_CODES)
                 .chain(api::terreno::calidad::WARNING_CODES)
                 .chain(redes_core::api::importar::WARNING_CODES)
@@ -1952,6 +2006,16 @@ fn approval_hint(code: ErrorCode) -> &'static str {
     }
 }
 
+/// How many objects each network layer holds, by its CLI name (`agua`, `saneamiento`, `comun`): the
+/// counts of the app's «Capas» list.
+fn layer_counts(p: &Project) -> serde_json::Map<String, serde_json::Value> {
+    let counts = NetworkLayer::counts(p);
+    NetworkLayer::ALL
+        .iter()
+        .map(|n| (n.key().to_string(), json!(counts[*n as usize])))
+        .collect()
+}
+
 fn project_info(p: &Project, path: &Path) -> Envelope {
     let (pnd, ok, obs) = p.revision_counts();
     let bbox = p.bbox();
@@ -1966,10 +2030,12 @@ fn project_info(p: &Project, path: &Path) -> Envelope {
         "nodos": p.nodes.iter().filter(|n| !n.deleted).count(),
         "arcos": p.links.iter().filter(|l| !l.deleted).count(),
         "revision_objetos": { "pendientes": pnd, "aprobados": ok, "observados": obs },
+        "capas": layer_counts(p),
         "terreno": p.terrain.as_ref().map(|t| json!({
             "nombre": t.name, "puntos": t.points.len(), "triangulos": t.tris.len(),
             "datum_vertical": t.vertical_datum.key(),
             "puntos_levantamiento": t.survey.as_ref().map(|s| s.points.len()),
+            "nodos_malla": api::inspector::terrain_counts(t).grid_nodes,
             "quiebres": t.survey.as_ref().map(|s| s.breaklines.len()),
             "contorno": t.boundary.is_some(),
             "huecos": t.holes.len(),
@@ -2425,50 +2491,11 @@ fn import_catalogue(p: &mut Project, comando: api::Comando, red: &str, dry: bool
     }
 }
 
-fn objeto(p: &mut Project, cmd: ObjetoCmd, dry: bool) -> Envelope {
+fn objeto(p: &mut Project, path: &Path, cmd: ObjetoCmd, dry: bool) -> Envelope {
     match cmd {
-        ObjetoCmd::Lista { familia, estado } => {
-            let filtro_estado = estado.as_deref().map(|e| e.to_ascii_lowercase());
-            let mut items = Vec::new();
-            for n in p.nodes.iter().filter(|n| !n.deleted) {
-                if let Some(f) = &familia
-                    && !n.family.contains(f.as_str())
-                {
-                    continue;
-                }
-                if let Some(e) = &filtro_estado
-                    && n.estado.key() != e
-                {
-                    continue;
-                }
-                items.push(json!({
-                    "codigo": n.code, "familia": n.family, "subtipo": n.ty,
-                    "estado": n.estado.key(), "e": round(n.pos.x, 3), "n": round(n.pos.y, 3),
-                    "cota_solera": n.cota_solera().map(|z| round(z, 3)), "nota": n.nota_vigente()
-                }));
-            }
-            for l in p.links.iter().filter(|l| !l.deleted) {
-                if let Some(f) = &familia
-                    && !l.family.contains(f.as_str())
-                {
-                    continue;
-                }
-                if let Some(e) = &filtro_estado
-                    && l.estado.key() != e
-                {
-                    continue;
-                }
-                let (medida, longitud) = api::cantidades::LengthMeasure::of(l);
-                items.push(json!({
-                    "codigo": l.code, "familia": l.family, "subtipo": l.ty,
-                    "estado": l.estado.key(), "diametro_mm": l.dn(), "nota": l.nota_vigente(),
-                    "longitud_m": round(longitud, 2), "longitud_medida": medida.label(),
-                    "longitud_planta_m": round(l.length_2d(), 2),
-                    "referencia_z": l.height_reference().map(|r| r.key()),
-                    "dibujo_como_linea": l.line_reason()
-                }));
-            }
-            Envelope::ok("objeto.lista").with_data(json!({ "total": items.len(), "items": items }))
+        ObjetoCmd::Lista(args) => objeto_lista::ejecutar(p, &args),
+        ObjetoCmd::Ver { codigo, fichas } => {
+            objeto_ver::ejecutar(p, path, &codigo, fichas.as_deref())
         }
         ObjetoCmd::Revision(c) => observaciones::ejecutar(p, c, dry),
     }
@@ -2488,7 +2515,7 @@ fn slug(s: &str) -> String {
         .to_string()
 }
 
-fn round(v: f64, d: i32) -> f64 {
+pub(crate) fn round(v: f64, d: i32) -> f64 {
     let f = 10f64.powi(d);
     (v * f).round() / f
 }

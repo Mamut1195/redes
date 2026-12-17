@@ -112,6 +112,157 @@ fn banco_20k_tramos_dentro_del_umbral() {
     );
 }
 
+/// Paridad CLI–app, CA-29: what `objeto ver` and `proyecto historial --codigo` do after opening, in
+/// ms, release and debug.
+const FICHA_RELEASE: f64 = 100.0;
+const FICHA_DEPURACION: f64 = 2_000.0;
+/// The object the bench reads: a manhole mid-comb, and a link of its row.
+const NODO_FICHA: &str = "PZ-50-100";
+const TRAMO_FICHA: &str = "CL-50-100";
+/// One journal entry in this many is a change of `NODO_FICHA`.
+const CADA_CUANTAS_DEL_NODO: usize = 100;
+
+/// The 20k comb saved with a journal of `entradas` observations, spread over its manholes, and
+/// opened from the disk as the CLI opens it (with its code index).
+fn comb_with_journal(entradas: usize) -> redes_core::api::Project {
+    use redes_core::api::{self, Comando, JournalEntry};
+    let mut p = comun::proyecto(20_000);
+    let manholes: Vec<String> = p
+        .nodes
+        .iter()
+        .filter(|n| n.code != NODO_FICHA)
+        .map(|n| n.code.clone())
+        .collect();
+    p.journal = (0..entradas)
+        .map(|i| JournalEntry {
+            revision: i as u64 + 1,
+            command: Comando::Observar {
+                codigo: if i % CADA_CUANTAS_DEL_NODO == 0 {
+                    NODO_FICHA.to_string()
+                } else {
+                    manholes[i % manholes.len()].clone()
+                },
+                texto: format!("observación {i}"),
+                ubicacion: None,
+            },
+            usuario: None,
+            cuando: Some("2026-12-17T10:00:00Z".into()),
+        })
+        .collect();
+    p.revision = entradas as u64;
+    let ruta = comun::temporal("ficha-20k.redes");
+    api::guardar(&p, &ruta).expect("guarda");
+    let abierto = api::abrir(&ruta).expect("abre");
+    let _ = std::fs::remove_file(&ruta);
+    abierto
+}
+
+fn mediana_ms(veces: usize, mut f: impl FnMut()) -> f64 {
+    let mut t: Vec<f64> = (0..veces)
+        .map(|_| {
+            let t0 = std::time::Instant::now();
+            f();
+            t0.elapsed().as_secs_f64() * 1000.0
+        })
+        .collect();
+    t.sort_by(f64::total_cmp);
+    t[t.len() / 2]
+}
+
+/// CA-29 (Paridad CLI–app): on the 20k comb with a journal of 20 000 entries, the card of a node
+/// and of a link and the whole history of a code, as the CLI builds them after opening, each in
+/// 100 ms (release). Median of 9. The whole command, open included, is timed on the binary by
+/// `redes-cli`'s `tests/banco_lectura.rs`.
+#[test]
+fn banco_ficha_e_historial_20k() {
+    use redes_core::api::inspector::{CardContext, object_card, typed_code_history};
+    let p = comb_with_journal(20_000);
+    let ctx = CardContext {
+        sheets_dir: None,
+        density_max_edge_m: None,
+    };
+    let card = |code: &str| {
+        let card = object_card(&p, None, code, &ctx).expect("the object");
+        std::hint::black_box(card);
+    };
+    let mut t = BTreeMap::new();
+    t.insert("ficha nodo", mediana_ms(9, || card(NODO_FICHA)));
+    t.insert("ficha tramo", mediana_ms(9, || card(TRAMO_FICHA)));
+    t.insert(
+        "historial",
+        mediana_ms(9, || {
+            let (_, entries) = typed_code_history(&p, &NODO_FICHA.to_lowercase());
+            assert_eq!(entries.len(), 20_000 / CADA_CUANTAS_DEL_NODO);
+        }),
+    );
+    let (perfil, umbral) = if cfg!(debug_assertions) {
+        ("depuración", FICHA_DEPURACION)
+    } else {
+        ("release", FICHA_RELEASE)
+    };
+    println!("20k tramos, journal de 20 000 ({perfil}), después de abrir: {t:.2?}");
+    let fallos: Vec<String> = t
+        .iter()
+        .filter(|(_, ms)| **ms > umbral)
+        .map(|(fase, ms)| format!("{fase} {ms:.1} ms"))
+        .collect();
+    assert!(
+        fallos.is_empty(),
+        "CA-29 ({perfil}): pasan de {umbral:.0} ms: {}",
+        fallos.join("; ")
+    );
+}
+
+/// Paridad CLI–app (ticket 02 left it to the 11): the survey's density at a manhole of the 20k
+/// comb lying on a terrain of `REDES_BANCO_PUNTOS` points (5 M by default), alone and inside the
+/// card. Run by hand in release:
+/// `cargo test --release -p redes-core --test banco banco_densidad_en_un_punto -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn banco_densidad_en_un_punto() {
+    use redes_core::api::demos::{BENCH_SEED, bench_network_plan, bench_survey};
+    use redes_core::api::inspector::{CardContext, object_card};
+    use redes_core::api::terreno::{Terrain, VerticalDatum};
+    let puntos: usize = std::env::var("REDES_BANCO_PUNTOS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5_000_000);
+    let ruta = comun::temporal("plan-densidad.json");
+    std::fs::write(&ruta, bench_network_plan(20_000)).unwrap();
+    let mut p = redes_core::api::Project::new("Sintetica", "EPSG:32717");
+    redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect("importa");
+    let _ = std::fs::remove_file(&ruta);
+    let t0 = std::time::Instant::now();
+    let survey = bench_survey(puntos, BENCH_SEED);
+    let terrain = Terrain::triangulate("banco", VerticalDatum::Egm2008, survey.tin_input())
+        .expect("triangulates");
+    let tin_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "terreno: {} puntos, {} triángulos (TIN en {tin_ms:.0} ms)",
+        terrain.points.len(),
+        terrain.tris.len()
+    );
+    p.terrain = Some(terrain);
+    let edge = p.effective_terrain_look().density.max_edge_m;
+    let at = p.node_by_code(NODO_FICHA).expect("the manhole").pos;
+    let terrain = p.terrain.as_ref().unwrap();
+    let mut densidad = None;
+    let punto = mediana_ms(9, || {
+        densidad = redes_core::terrain_quality::survey_density_at(terrain, p.origin, edge, at);
+    });
+    let ctx = CardContext {
+        sheets_dir: None,
+        density_max_edge_m: Some(edge),
+    };
+    let ficha = mediana_ms(9, || {
+        std::hint::black_box(object_card(&p, None, NODO_FICHA, &ctx).expect("the manhole"));
+    });
+    println!(
+        "densidad en {NODO_FICHA} ({densidad:?} pts/ha, lado {edge} m): {punto:.2} ms; ficha del nodo con densidad: {ficha:.2} ms (mediana de 9)"
+    );
+}
+
 /// What a command through the session costs with a terrain of a million points beside the 20k
 /// network (F15-14a, docs/25 §3.2): the copy of the project per `aplicar`. Run by hand in release.
 #[test]

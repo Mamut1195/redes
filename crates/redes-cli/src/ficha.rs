@@ -90,7 +90,7 @@ fn look_up(
 
 /// `--fichas`, else the folder of the package next to the executable or of the repository the
 /// command runs in.
-fn sheets_dir(given: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn sheets_dir(given: Option<&Path>) -> Option<PathBuf> {
     if let Some(dir) = given {
         return Some(dir.to_path_buf());
     }

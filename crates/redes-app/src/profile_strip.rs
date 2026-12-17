@@ -89,11 +89,7 @@ fn holds(pf: &Perfil, code: &str) -> bool {
 /// The run of the collector or main through `code` (a link, or a node and the first of its
 /// links), from its head to its end, as `redes perfil` takes it.
 pub(crate) fn profile_through(p: &Project, code: &str) -> Option<Perfil> {
-    let link = match p.node_by_code(code) {
-        Some(n) => p.tramos_de(n.id).next()?.code.clone(),
-        None => p.link_by_code(code)?.code.clone(),
-    };
-    let run = api::perfil::colector_de(p, &link).ok()?;
+    let run = api::perfil::collector_through(p, code).ok()?;
     api::perfil::desde_tramos(p, &run, GROUND_STEP_M).ok()
 }
 

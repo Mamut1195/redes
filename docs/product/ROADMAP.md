@@ -21,7 +21,7 @@ con su carpeta en `docs/changes/`.
 | 12 | F16 Release v1, con la prueba final F16-14 | Métrica de éxito de la v1 | pendiente | — |
 | 13 | Auditoría de adopción, P1: C1–C6 (datos, seguridad, ingesta, contrato del `dato`, un solo escritor, cerrar sin perder) | Bloqueantes de la [auditoría](../audits/2026-12-15-adopcion/auditoria.md) | entregada el 15/12 (D146–D148 ratificadas) | `docs/changes/archive/2026-12-15-contrato-del-dato`, `…-un-solo-escritor`, `…-cerrar-sin-perder` |
 | 14 | Auditoría de adopción, P2 y P3: C7–C15 | Observaciones de la auditoría | pendiente. Criterio: A47 (salir de un rechazo `E_PROJ_CAMBIO_EN_DISCO` sin cerrar la ventana) entra como cambio pequeño; observaciones abiertas del registro (SEG-09, UX-12, DAT-13, ING-09, C4-R1, C5-R1, C6-R2) | — |
-| 15 | Paridad CLI–app | Los agentes usan la CLI (D23) | pendiente, siguiente tras los VR-01…08: [inventario](../audits/2026-12-15-paridad-cli-app/auditoria.md) (ficha de objeto, journal, aspecto del terreno, guardia PARIDAD) | — |
+| 15 | Paridad CLI–app | Los agentes usan la CLI (D23) | entregada el 17/12 (D154; guardia PARIDAD en `check`); pendientes PC-07…PC-12 (docs/18 §PC) | `docs/changes/archive/2026-12-17-paridad-cli-app` |
 | 16 | VR — Vista y revisión (pedidos del 16/12) | Revisar en contexto, ver lo que se revisa | en curso: VR-01, 02, 03, 08 y 14 entregados el 17/12 («Vista de cerca»); siguen VR-04…07 y VR-11…18 (docs/18 §VR); VR-09 y VR-10 por entrevista y spec | `docs/changes/archive/2026-12-16-vista-de-cerca` |
 
 Orden: un frente cerrado antes de abrir el siguiente. Desde el 16/12 también F23, F24 y F25 van de a una

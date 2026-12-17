@@ -20,6 +20,8 @@
 mod banco_terreno;
 #[cfg(test)]
 mod cli_equals_app;
+#[cfg(test)]
+mod cli_reads_as_app;
 mod contour_gpu;
 mod detail;
 mod element_picker;
@@ -33,7 +35,8 @@ mod modelos;
 mod network_tree;
 mod observaciones;
 mod ortho_gpu;
-mod piece_labels;
+#[cfg(test)]
+mod paridad;
 mod preferences;
 mod profile_strip;
 mod profile_table;
@@ -243,8 +246,6 @@ impl WorksKey {
 /// The works window's grid has at most this many cells a side: a texture every adapter Rune opens
 /// can hold.
 const WORKS_MASK_SIDE: u32 = 4096;
-/// The «Densidad» layer's grid, likewise.
-const SPARSE_MASK_SIDE: u32 = 4096;
 
 /// Lo que define la malla del pase 3D. La cámara, la selección y los modos de detalle no entran:
 /// la malla se dibuja con su color de material y la exageración vertical va en la matriz.
@@ -765,7 +766,7 @@ impl State {
                     t,
                     origin,
                     settings.max_edge_m,
-                    SPARSE_MASK_SIDE,
+                    api::terreno::calidad::SPARSE_MASK_SIDE,
                 )))
             }
             None => None,
@@ -1425,40 +1426,13 @@ fn drawing_note_rows(p: &Project, n: &redes_core::api::Node) -> Vec<El> {
         .into_iter()
         .enumerate()
         .map(|(i, note)| {
-            text(format!("dibujo: {note}"))
+            text(api::inspector::drawing_note_line(&note))
                 .key(format!("dibujo-nota-{i}"))
                 .font(type_::LABEL)
                 .color(pal::pending())
                 .wrap()
         })
         .collect()
-}
-
-/// Whether a flume measures or mixes, as the design declares it, or `—` (council of 01/12 on
-/// F20-08, Q3): never inferred from where the unit sits. `None` for any other family.
-fn flume_function_text(n: &redes_core::api::Node) -> Option<String> {
-    Family::FlowGauge
-        .is(&n.family)
-        .then(|| match n.get("funcion") {
-            Some(api::familias::Value::Text(f)) if !f.trim().is_empty() => f.clone(),
-            _ => redes_core::api::SIN_DATO.to_string(),
-        })
-}
-
-/// What the project inspector counts of the terrain: every point that entered the TIN, surveyed
-/// or taken from an elevation grid, and how many of them came from the grid. Counting only the
-/// surveyed points said «0» for a TIN built from a grid alone (F17-14).
-fn terrain_counts(t: &redes_core::api::terreno::Terrain) -> Vec<(&'static str, usize)> {
-    let Some(survey) = &t.survey else {
-        return vec![("puntos de terreno", t.points.len())];
-    };
-    match &survey.grid {
-        Some(grid) => vec![
-            ("puntos de terreno", survey.points.len() + grid.nodes_used),
-            ("de ellos, nodos de malla", grid.nodes_used),
-        ],
-        None => vec![("puntos de terreno", survey.points.len())],
-    }
 }
 
 fn kv(k: &str, v: String) -> El {
@@ -1478,23 +1452,9 @@ fn figure(v: String) -> El {
     text(v).font(style).color(pal::ink()).pr(pad)
 }
 
-/// The weight of a node with a volume (D26): from its declared density, naming its source, or
-/// `—` and why. `None` when there is no volume to weigh.
-fn weight_row(n: &redes_core::api::Node) -> Option<String> {
-    Some(match redes_core::api::cantidades::node_weight(n)? {
-        Ok(w) => format!(
-            "{:.2} t · {:.2} t/m³ · {}",
-            w.tonnes, w.density_t_m3, w.density_source
-        ),
-        Err(why) => format!("{} ({why})", redes_core::api::SIN_DATO),
-    })
-}
-
-/// What the measured lengths are: grid lengths, without a scale factor. Why a link has no 3D
-/// length goes on that row's source line.
+/// What the measured lengths are, as the core writes it for the inspector and `objeto ver`.
 fn length_note() -> String {
-    let grid = redes_core::api::cantidades::GRID_OF_PROJECT_CRS;
-    format!("longitudes medidas {grid}, sin factor de escala")
+    redes_core::api::inspector::length_note()
 }
 
 fn section(t: &str) -> El {
@@ -1518,7 +1478,7 @@ fn catalogue_rows(
     match assigned {
         Ok(c) => {
             rows.push(
-                text(format!("catálogo: {}", c.title()))
+                text(api::inspector::catalogue_title_line(c))
                     .key("catalogo-titulo")
                     .font(type_::LABEL)
                     .color(pal::ink())
@@ -1527,7 +1487,7 @@ fn catalogue_rows(
             rows.push(kv("asignado por", c.asignacion.label()).key("catalogo-nivel"));
         }
         Err(why) => rows.push(
-            text(format!("sin catálogo: {why}"))
+            text(api::inspector::no_catalogue_line(&why))
                 .key("catalogo-nivel")
                 .font(type_::LABEL)
                 .color(pal::pending())
@@ -1545,27 +1505,19 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
         let (_, bib) = s.bib.as_ref()?;
         bib.piezas.iter().find(|x| x.id == id)
     });
-    let adaptable = piece.map(piece_labels::adaptable_lines).unwrap_or_default();
-    let Some((line, values)) = piece.and_then(piece_labels::piece_lines) else {
+    let adaptable = piece
+        .map(api::inspector::adaptable_lines)
+        .unwrap_or_default();
+    let Some((line, values)) = piece.and_then(api::inspector::piece_lines) else {
         return adaptable_rows(adaptable);
     };
     let generic = |label: &str| label.contains(redes_core::api::catalogo::NO_MANUFACTURER_SPEC);
     // The values go first: the catalogue's source line is long and would push them out of view.
     let mut rows = vec![el().h(6.0), section("Pieza horneada")];
-    for value in values.into_iter().chain(adaptable) {
-        rows.push(
-            text(value.text)
-                .font(type_::LABEL)
-                .color(if value.generic {
-                    pal::pending()
-                } else {
-                    pal::muted()
-                })
-                .wrap(),
-        );
-    }
+    rows.extend(piece_line_rows(values, inspector::PIECE_VALUE));
+    rows.extend(piece_line_rows(adaptable, inspector::PIECE_SHAPE));
     rows.push(
-        text(format!("fuente: {line}"))
+        text(api::inspector::piece_source_line(&line))
             .key("pieza-fuente")
             .font(type_::LABEL)
             .color(if generic(&line) {
@@ -1580,24 +1532,32 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
 
 /// The measures adaptable to the site of a piece that reads no catalogue (D20, F20-02): what the
 /// design gave and, in amber, what the recipe drew with its own shape.
-fn adaptable_rows(lines: Vec<piece_labels::PieceLine>) -> Vec<El> {
+fn adaptable_rows(lines: Vec<api::inspector::PieceLine>) -> Vec<El> {
     if lines.is_empty() {
         return Vec::new();
     }
     let mut rows = vec![el().h(6.0), section("Pieza horneada")];
-    for line in lines {
-        rows.push(
+    rows.extend(piece_line_rows(lines, inspector::PIECE_SHAPE));
+    rows
+}
+
+/// The lines of the baked piece keyed `<prefix>-<i>` in their order; a generic one in amber.
+fn piece_line_rows(lines: Vec<api::inspector::PieceLine>, prefix: &str) -> Vec<El> {
+    lines
+        .into_iter()
+        .enumerate()
+        .map(|(i, line)| {
             text(line.text)
+                .key(format!("{prefix}-{i}"))
                 .font(type_::LABEL)
                 .color(if line.generic {
                     pal::pending()
                 } else {
                     pal::muted()
                 })
-                .wrap(),
-        );
-    }
-    rows
+                .wrap()
+        })
+        .collect()
 }
 
 /// The placeholder shown when a project could not be opened has no CRS: it is never assumed (D25).
@@ -1609,9 +1569,7 @@ fn crs_label(p: &Project) -> &str {
 /// hectare on its one-hectare grid, or «—» where there is no surface.
 fn survey_density_row(s: &State, at: redes_core::api::P2) -> Option<El> {
     let mask = s.sparse_mask.as_ref()?;
-    let value = mask
-        .points_per_ha(at)
-        .map_or_else(|| "—".to_string(), |d| format!("{d:.0} pts/ha"));
+    let value = api::inspector::survey_density_text(mask.points_per_ha(at));
     Some(kv("densidad levantamiento", value).key("inspector-densidad"))
 }
 
@@ -1647,7 +1605,8 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
     let rows = match redes_core::api::cantidades::object_breakdown(&s.project, bib, code) {
         Some(Ok(rows)) => rows,
         Some(Err(reason)) => {
-            let Some(line) = piece_labels::missing_breakdown_line(&s.project, code, &reason) else {
+            let Some(line) = api::inspector::missing_breakdown_line(&s.project, code, &reason)
+            else {
                 return Vec::new();
             };
             out.push(
@@ -1664,7 +1623,7 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
     for row in rows {
         let missing = row.quantity.is_none();
         out.push(
-            text(piece_labels::breakdown_line(&row))
+            text(api::inspector::breakdown_line(&row))
                 .key(format!("despiece-{}", row.name))
                 .font(type_::LABEL)
                 .color(if missing {
@@ -1674,7 +1633,7 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
                 })
                 .wrap(),
         );
-        if let Some(weight) = piece_labels::breakdown_weight_line(&row) {
+        if let Some(weight) = api::inspector::breakdown_weight_line(&row) {
             out.push(
                 text(weight.text)
                     .key(format!("despiece-peso-{}", row.name))
@@ -3122,22 +3081,7 @@ fn performance_section(s: &State) -> El {
 /// Cuenta objetos por red (para la leyenda).
 /// How many objects each network layer holds, indexed by `NetworkLayer as usize`.
 fn network_counts(p: &Project) -> [usize; 3] {
-    let mut counts = [0; 3];
-    let families = p
-        .nodes
-        .iter()
-        .filter(|n| !n.deleted)
-        .map(|n| n.family.as_str())
-        .chain(
-            p.links
-                .iter()
-                .filter(|l| !l.deleted)
-                .map(|l| l.family.as_str()),
-        );
-    for family in families {
-        counts[NetworkLayer::of(family) as usize] += 1;
-    }
-    counts
+    NetworkLayer::counts(p)
 }
 
 fn saving_notice(path: &std::path::Path) -> String {
@@ -3705,30 +3649,6 @@ mod tests {
         assert!(super::length_note().contains("de cuadrícula (CRS del proyecto)"));
     }
 
-    /// D26: no weight without a declared density, and the declared one names its source.
-    #[test]
-    fn the_inspector_weighs_only_with_a_declared_density() {
-        let p = redes_core::api::demos::catalogo().unwrap();
-        let mut n = p.nodes[0].clone();
-        n.datos.clear();
-        assert_eq!(super::weight_row(&n), None);
-        let datum = |valor: f64, unidad: &str, fuente: &str| redes_core::api::Dato {
-            valor,
-            unidad: unidad.into(),
-            fuente: fuente.into(),
-        };
-        n.datos
-            .insert("volumen_m3".into(), datum(2.0, "m3", "modelo:pozo"));
-        let missing = super::weight_row(&n).unwrap();
-        assert!(missing.starts_with("— (sin densidad"), "{missing}");
-        n.datos
-            .insert("densidad".into(), datum(2.4, "t/m3", "planos EPMAPS"));
-        assert_eq!(
-            super::weight_row(&n).unwrap(),
-            "4.80 t · 2.40 t/m³ · planos EPMAPS"
-        );
-    }
-
     #[test]
     fn the_terrain_starts_off_only_when_asked_on_the_command_line() {
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
@@ -4080,22 +4000,6 @@ mod tests {
     }
 
     #[test]
-    fn the_inspector_counts_the_grid_nodes_of_the_terrain() {
-        let p = redes_core::api::demos::cadena().unwrap();
-        let terrain = p.terrain.as_ref().expect("the chain lies on its crop");
-        let grid = terrain.survey.as_ref().and_then(|s| s.grid.as_ref());
-        let nodes = grid.expect("the crop is a grid").nodes_used;
-        assert!(nodes > 0);
-        let counts = super::terrain_counts(terrain);
-        assert_eq!(counts[0].0, "puntos de terreno");
-        assert!(
-            counts[0].1 >= nodes,
-            "{counts:?} with {nodes} grid nodes in the TIN"
-        );
-        assert!(counts.contains(&("de ellos, nodos de malla", nodes)));
-    }
-
-    #[test]
     fn the_scenes_show_the_object_named_on_the_command_line() {
         let p = redes_core::api::demos::cadena().unwrap();
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
@@ -4129,31 +4033,6 @@ mod tests {
             n.drawing_diameter_m() > 0.0,
             "the fallback piece still has a size"
         );
-    }
-
-    #[test]
-    fn a_flume_shows_the_function_the_design_declares_or_a_dash() {
-        let mut p = redes_core::api::demos::cadena().unwrap();
-        let flume = p.node_by_code_mut("AF-001").unwrap();
-        flume.attrs.remove("funcion");
-        assert_eq!(
-            super::flume_function_text(flume).as_deref(),
-            Some(redes_core::api::SIN_DATO)
-        );
-        flume.attrs.insert(
-            "funcion".into(),
-            redes_core::api::familias::Value::Text("mezcla".into()),
-        );
-        assert_eq!(super::flume_function_text(flume).as_deref(), Some("mezcla"));
-        let tank = p.node_by_code("TQ-002").unwrap();
-        assert_eq!(super::flume_function_text(tank), None);
-
-        let declared = family("comun.aforador").unwrap().attr("funcion").unwrap();
-        assert!(!declared.required);
-        assert!(matches!(
-            declared.ty,
-            api::familias::AttrType::Enum(options) if options == ["aforo", "mezcla"]
-        ));
     }
 
     use super::*;

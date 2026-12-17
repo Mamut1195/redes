@@ -446,21 +446,9 @@ impl DensityGrid {
     /// The grid without asking `z_at`, whose index takes 1.5 s to build at 5 M points: a cell is on
     /// the surface when it holds a vertex (the view's layer adds the cells it marks).
     fn counted(t: &Terrain, cell_m: f64) -> DensityGrid {
-        let (w, h) = (t.bbox.width().max(0.0), t.bbox.height().max(0.0));
-        let mut cell = cell_m.max(1e-3);
-        if (w / cell).ceil() * (h / cell).ceil() > DENSITY_CELLS_MAX {
-            cell = ((w * h) / DENSITY_CELLS_MAX).sqrt();
-        }
-        let width = ((w / cell).ceil() as usize).max(1);
-        let height = ((h / cell).ceil() as usize).max(1);
-        let mut grid = DensityGrid {
-            min: [t.bbox.xmin, t.bbox.ymin],
-            cell_m: cell,
-            width,
-            height,
-            counts: vec![0; width * height],
-            on_surface: vec![false; width * height],
-        };
+        let mut grid = DensityGrid::layout(t, cell_m);
+        grid.counts = vec![0; grid.width * grid.height];
+        grid.on_surface = vec![false; grid.width * grid.height];
         if t.is_empty() {
             return grid;
         }
@@ -471,6 +459,23 @@ impl DensityGrid {
             }
         }
         grid
+    }
+
+    /// Where the cells over `t` lie, without storing any: enough to find the cell of a point.
+    fn layout(t: &Terrain, cell_m: f64) -> DensityGrid {
+        let (w, h) = (t.bbox.width().max(0.0), t.bbox.height().max(0.0));
+        let mut cell = cell_m.max(1e-3);
+        if (w / cell).ceil() * (h / cell).ceil() > DENSITY_CELLS_MAX {
+            cell = ((w * h) / DENSITY_CELLS_MAX).sqrt();
+        }
+        DensityGrid {
+            min: [t.bbox.xmin, t.bbox.ymin],
+            cell_m: cell,
+            width: ((w / cell).ceil() as usize).max(1),
+            height: ((h / cell).ceil() as usize).max(1),
+            counts: Vec::new(),
+            on_surface: Vec::new(),
+        }
     }
 
     fn cell_of(&self, p: P2) -> Option<usize> {
@@ -727,34 +732,35 @@ impl SparseMask {
     /// The mask of `t` for triangles longer than `max_edge_m`, with no side over `max_side` cells.
     /// `origin` is the project's: the mask is in project-local metres.
     pub fn build(t: &Terrain, origin: P2, max_edge_m: f64, max_side: u32) -> SparseMask {
-        let max_side = f64::from(max_side.max(1));
-        let span = t.bbox.width().max(t.bbox.height()).max(1e-3);
-        let cell_m = span / max_side;
-        let side = |s: f64| ((s / cell_m).ceil() as u32).clamp(1, max_side as u32);
-        let (width, height) = (side(t.bbox.width()), side(t.bbox.height()));
+        let grid = MaskGrid::over(t, origin, max_side);
         let mut mask = SparseMask {
             max_edge_m,
-            min: [t.bbox.xmin - origin.x, t.bbox.ymin - origin.y],
-            cell_m,
-            width,
-            height,
-            cells: vec![0; width as usize * height as usize],
+            min: grid.min,
+            cell_m: grid.cell_m,
+            width: grid.width,
+            height: grid.height,
+            cells: vec![0; grid.width as usize * grid.height as usize],
             long_triangles: 0,
             density: DensityGrid::counted(t, DEFAULT_DENSITY_CELL_M),
             terrain_key: terrain_key(t),
         };
         for tri in &t.tris {
-            if longest_side(t, tri) > max_edge_m {
+            if is_long(t, tri, max_edge_m) {
                 mask.long_triangles += 1;
-                let corners = tri.map(|i| {
-                    let p = t.points[i as usize];
-                    [p.e - origin.x, p.n - origin.y]
-                });
-                mask.mark_triangle(corners);
+                mask.mark_triangle(local_corners(t, tri, origin));
             }
         }
         mask.add_marked_cells_to_the_surface(origin);
         mask
+    }
+
+    fn grid(&self) -> MaskGrid {
+        MaskGrid {
+            min: self.min,
+            cell_m: self.cell_m,
+            width: self.width,
+            height: self.height,
+        }
     }
 
     /// A density cell with no vertex is on the surface when a long triangle covers its centre.
@@ -772,52 +778,23 @@ impl SparseMask {
     /// Marks the cells whose centre the triangle holds, and the one under its centroid so a
     /// triangle narrower than a cell still shows.
     fn mark_triangle(&mut self, c: [[f64; 2]; 3]) {
-        let col = |x: f64| ((x - self.min[0]) / self.cell_m).floor();
-        let row = |y: f64| ((y - self.min[1]) / self.cell_m).floor();
-        let clamp_col = |v: f64| v.clamp(0.0, f64::from(self.width) - 1.0) as u32;
-        let clamp_row = |v: f64| v.clamp(0.0, f64::from(self.height) - 1.0) as u32;
-        let (x0, x1) = (
-            c[0][0].min(c[1][0]).min(c[2][0]),
-            c[0][0].max(c[1][0]).max(c[2][0]),
-        );
-        let (y0, y1) = (
-            c[0][1].min(c[1][1]).min(c[2][1]),
-            c[0][1].max(c[1][1]).max(c[2][1]),
-        );
-        let (a, b, d) = (
-            P2::new(c[0][0], c[0][1]),
-            P2::new(c[1][0], c[1][1]),
-            P2::new(c[2][0], c[2][1]),
-        );
-        for r in clamp_row(row(y0))..=clamp_row(row(y1)) {
-            for k in clamp_col(col(x0))..=clamp_col(col(x1)) {
-                let centre = P2::new(
-                    self.min[0] + (f64::from(k) + 0.5) * self.cell_m,
-                    self.min[1] + (f64::from(r) + 0.5) * self.cell_m,
-                );
-                if crate::terrain::barycentric(centre, a, b, d)
-                    .is_some_and(|(u, v, w)| u >= 0.0 && v >= 0.0 && w >= 0.0)
-                {
-                    self.cells[r as usize * self.width as usize + k as usize] = MARKED;
+        let grid = self.grid();
+        let span = grid.span(c);
+        for r in span.rows.clone() {
+            for k in span.cols.clone() {
+                if grid.holds_centre(&span, k, r) {
+                    self.cells[grid.index(k, r)] = MARKED;
                 }
             }
         }
-        let centroid = [
-            (c[0][0] + c[1][0] + c[2][0]) / 3.0,
-            (c[0][1] + c[1][1] + c[2][1]) / 3.0,
-        ];
-        let (k, r) = (clamp_col(col(centroid[0])), clamp_row(row(centroid[1])));
-        self.cells[r as usize * self.width as usize + k as usize] = MARKED;
+        self.cells[grid.index(span.centroid.0, span.centroid.1)] = MARKED;
     }
 
     /// `p` (project-local) lies in a marked cell.
     pub fn is_sparse(&self, p: [f64; 2]) -> bool {
-        let u = (p[0] - self.min[0]) / self.cell_m;
-        let v = (p[1] - self.min[1]) / self.cell_m;
-        if !(u >= 0.0 && v >= 0.0 && u < f64::from(self.width) && v < f64::from(self.height)) {
-            return false;
-        }
-        self.cells[v as usize * self.width as usize + u as usize] == MARKED
+        let grid = self.grid();
+        grid.cell_at(p)
+            .is_some_and(|(k, r)| self.cells[grid.index(k, r)] == MARKED)
     }
 
     /// Points per hectare around `p` (project CRS), on a one-hectare grid; `None` off the surface.
@@ -835,8 +812,201 @@ impl SparseMask {
     }
 }
 
+/// A triangle the «Densidad» layer marks: a side longer than the user's threshold.
+fn is_long(t: &Terrain, tri: &[u32; 3], max_edge_m: f64) -> bool {
+    longest_side(t, tri) > max_edge_m
+}
+
+/// How many triangles of `t` the «Densidad» layer marks with the threshold `max_edge_m`: the
+/// number its legend shows ([`SparseMask::long_triangles`]), without building the mask.
+pub fn long_triangle_count(t: &Terrain, max_edge_m: f64) -> usize {
+    t.tris
+        .iter()
+        .filter(|tri| is_long(t, tri, max_edge_m))
+        .count()
+}
+
 fn terrain_key(t: &Terrain) -> (u32, usize, usize) {
     (t.version, t.points.len(), t.tris.len())
+}
+
+/// Cells along the longer side of the «Densidad» layer's mask: the most a texture can hold.
+pub const SPARSE_MASK_SIDE: u32 = 4096;
+
+/// Where the cells of a [`SparseMask`] lie, project-local: the build and a single-point query
+/// mark the same cells by the same arithmetic.
+#[derive(Clone, Copy, Debug)]
+struct MaskGrid {
+    min: [f64; 2],
+    cell_m: f64,
+    width: u32,
+    height: u32,
+}
+
+/// The cells a triangle may mark: the range of its bounding box, its corners and the cell under
+/// its centroid.
+struct TriangleSpan {
+    rows: std::ops::RangeInclusive<u32>,
+    cols: std::ops::RangeInclusive<u32>,
+    corners: [P2; 3],
+    centroid: (u32, u32),
+}
+
+impl MaskGrid {
+    fn over(t: &Terrain, origin: P2, max_side: u32) -> MaskGrid {
+        let max_side = f64::from(max_side.max(1));
+        let span = t.bbox.width().max(t.bbox.height()).max(1e-3);
+        let cell_m = span / max_side;
+        let side = |s: f64| ((s / cell_m).ceil() as u32).clamp(1, max_side as u32);
+        MaskGrid {
+            min: [t.bbox.xmin - origin.x, t.bbox.ymin - origin.y],
+            cell_m,
+            width: side(t.bbox.width()),
+            height: side(t.bbox.height()),
+        }
+    }
+
+    fn index(&self, k: u32, r: u32) -> usize {
+        r as usize * self.width as usize + k as usize
+    }
+
+    fn column(&self, x: f64) -> u32 {
+        ((x - self.min[0]) / self.cell_m)
+            .floor()
+            .clamp(0.0, f64::from(self.width) - 1.0) as u32
+    }
+
+    fn row(&self, y: f64) -> u32 {
+        ((y - self.min[1]) / self.cell_m)
+            .floor()
+            .clamp(0.0, f64::from(self.height) - 1.0) as u32
+    }
+
+    fn centre(&self, k: u32, r: u32) -> P2 {
+        P2::new(
+            self.min[0] + (f64::from(k) + 0.5) * self.cell_m,
+            self.min[1] + (f64::from(r) + 0.5) * self.cell_m,
+        )
+    }
+
+    /// The cell holding `p` (project-local), `None` off the grid.
+    fn cell_at(&self, p: [f64; 2]) -> Option<(u32, u32)> {
+        let u = (p[0] - self.min[0]) / self.cell_m;
+        let v = (p[1] - self.min[1]) / self.cell_m;
+        (u >= 0.0 && v >= 0.0 && u < f64::from(self.width) && v < f64::from(self.height))
+            .then_some((u as u32, v as u32))
+    }
+
+    fn span(&self, c: [[f64; 2]; 3]) -> TriangleSpan {
+        let (x0, x1) = (
+            c[0][0].min(c[1][0]).min(c[2][0]),
+            c[0][0].max(c[1][0]).max(c[2][0]),
+        );
+        let (y0, y1) = (
+            c[0][1].min(c[1][1]).min(c[2][1]),
+            c[0][1].max(c[1][1]).max(c[2][1]),
+        );
+        let centroid = [
+            (c[0][0] + c[1][0] + c[2][0]) / 3.0,
+            (c[0][1] + c[1][1] + c[2][1]) / 3.0,
+        ];
+        TriangleSpan {
+            rows: self.row(y0)..=self.row(y1),
+            cols: self.column(x0)..=self.column(x1),
+            corners: c.map(|p| P2::new(p[0], p[1])),
+            centroid: (self.column(centroid[0]), self.row(centroid[1])),
+        }
+    }
+
+    fn holds_centre(&self, span: &TriangleSpan, k: u32, r: u32) -> bool {
+        let [a, b, d] = span.corners;
+        crate::terrain::barycentric(self.centre(k, r), a, b, d)
+            .is_some_and(|(u, v, w)| u >= 0.0 && v >= 0.0 && w >= 0.0)
+    }
+
+    /// Whether [`SparseMask::mark_triangle`] marks cell `(k, r)` for this triangle.
+    fn marks(&self, c: [[f64; 2]; 3], k: u32, r: u32) -> bool {
+        let span = self.span(c);
+        span.centroid == (k, r)
+            || (span.rows.contains(&r) && span.cols.contains(&k) && self.holds_centre(&span, k, r))
+    }
+
+    /// The cell `(k, r)` in the project CRS, grown by a cell on each side and to infinity at the
+    /// grid's edge (a centroid beyond it is clamped into the edge cell).
+    fn search_box(&self, k: u32, r: u32, origin: P2) -> (P2, P2) {
+        let lo = |i: u32, min: f64| {
+            if i == 0 {
+                f64::NEG_INFINITY
+            } else {
+                min + (f64::from(i) - 1.0) * self.cell_m
+            }
+        };
+        let hi = |i: u32, last: u32, min: f64| {
+            if i == last {
+                f64::INFINITY
+            } else {
+                min + (f64::from(i) + 2.0) * self.cell_m
+            }
+        };
+        (
+            P2::new(lo(k, self.min[0]) + origin.x, lo(r, self.min[1]) + origin.y),
+            P2::new(
+                hi(k, self.width - 1, self.min[0]) + origin.x,
+                hi(r, self.height - 1, self.min[1]) + origin.y,
+            ),
+        )
+    }
+}
+
+fn local_corners(t: &Terrain, tri: &[u32; 3], origin: P2) -> [[f64; 2]; 3] {
+    tri.map(|i| {
+        let p = t.points[i as usize];
+        [p.e - origin.x, p.n - origin.y]
+    })
+}
+
+/// The survey's density at `at` (project CRS), points per hectare, exactly as the «Densidad»
+/// layer's mask of `max_edge_m` built with [`SPARSE_MASK_SIDE`] gives it, without building it:
+/// one pass over the points and only the triangles near the spot. `None` off the surface.
+pub fn survey_density_at(t: &Terrain, origin: P2, max_edge_m: f64, at: P2) -> Option<f64> {
+    density_probe(t, origin, max_edge_m, SPARSE_MASK_SIDE, at).0
+}
+
+/// The density at `at` and how many triangles it looked at.
+fn density_probe(
+    t: &Terrain,
+    origin: P2,
+    max_edge_m: f64,
+    max_side: u32,
+    at: P2,
+) -> (Option<f64>, usize) {
+    if t.is_empty() {
+        return (None, 0);
+    }
+    let density = DensityGrid::layout(t, DEFAULT_DENSITY_CELL_M);
+    let Some(cell) = density.cell_of(at) else {
+        return (None, 0);
+    };
+    let count = t
+        .points
+        .iter()
+        .filter(|p| density.cell_of(P2::new(p.e, p.n)) == Some(cell))
+        .count();
+    if count > 0 {
+        return (Some(density.per_hectare(count as u32)), 0);
+    }
+    let centre = density.centre(cell);
+    let grid = MaskGrid::over(t, origin, max_side);
+    let Some((k, r)) = grid.cell_at([centre.x - origin.x, centre.y - origin.y]) else {
+        return (None, 0);
+    };
+    let (lo, hi) = grid.search_box(k, r, origin);
+    let near = t.triangles_near(lo, hi);
+    let marked = near.iter().any(|&i| {
+        let tri = &t.tris[i as usize];
+        longest_side(t, tri) > max_edge_m && grid.marks(local_corners(t, tri, origin), k, r)
+    });
+    (marked.then(|| density.per_hectare(0)), near.len())
 }
 
 /// The thresholds the layer's stepper goes through, metres.
@@ -855,5 +1025,9 @@ pub fn tint_sparse(colour: [f32; 3]) -> [f32; 3] {
     [0, 1, 2].map(|k| colour[k] + (SPARSE_COLOUR[k] - colour[k]) * SPARSE_OPACITY)
 }
 
+/// Paridad CLI–app (ticket 02): the density at a spot against the mask.
+#[cfg(test)]
+#[path = "terrain_quality/point_density/tests.rs"]
+mod point_density_tests;
 #[cfg(test)]
 mod tests;

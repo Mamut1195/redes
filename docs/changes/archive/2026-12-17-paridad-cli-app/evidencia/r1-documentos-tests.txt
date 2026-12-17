@@ -1,0 +1,4 @@
+# r1 - python tools/fabrica/documentos.py tests docs/changes/2026-12-17-paridad-cli-app/spec.md --base main
+# HEAD d305ad85
+documentos en orden
+exit 0

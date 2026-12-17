@@ -94,6 +94,35 @@ impl NetworkLayer {
         }
     }
 
+    /// The layer's name in the CLI (`objeto lista --red`, D-1 of Paridad CLI–app): the key of the
+    /// family category it stands for, `agua`, `saneamiento` or `comun`.
+    pub fn key(self) -> &'static str {
+        use crate::family_schema::Category;
+        match self {
+            NetworkLayer::Water => Category::Agua,
+            NetworkLayer::Sewer => Category::Saneamiento,
+            NetworkLayer::Shared => Category::Comun,
+        }
+        .key()
+    }
+
+    /// The layer whose [`NetworkLayer::key`] is `key`.
+    pub fn from_key(key: &str) -> Option<NetworkLayer> {
+        NetworkLayer::ALL.into_iter().find(|n| n.key() == key)
+    }
+
+    /// How many live objects of `p` each layer holds, indexed by `NetworkLayer as usize`: what the
+    /// app's «Capas» list and `proyecto info` (`capas`) say.
+    pub fn counts(p: &Project) -> [usize; 3] {
+        let nodes = p.nodes.iter().filter(|n| !n.deleted).map(|n| &n.family);
+        let links = p.links.iter().filter(|l| !l.deleted).map(|l| &l.family);
+        let mut counts = [0; 3];
+        for family in nodes.chain(links) {
+            counts[NetworkLayer::of(family) as usize] += 1;
+        }
+        counts
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             NetworkLayer::Water => "Agua potable",
@@ -2897,6 +2926,20 @@ fn water_tank_piece(n: &crate::model::Node, lod: u8) -> Option<crate::parts::Mes
 mod tests {
     use super::*;
 
+    /// Paridad CLI–app (ticket 02, D-1 (a)): the app's three layers with the CLI's names.
+    #[test]
+    fn a_network_layer_is_named_like_the_cli_names_the_networks() {
+        let names: Vec<&str> = NetworkLayer::ALL.iter().map(|n| n.key()).collect();
+        assert_eq!(names, ["agua", "saneamiento", "comun"]);
+        for n in NetworkLayer::ALL {
+            assert_eq!(NetworkLayer::from_key(n.key()), Some(n));
+        }
+        assert_eq!(NetworkLayer::from_key("alcantarillado"), None);
+        let p = crate::demo_cadena::cadena().unwrap();
+        let flume = p.node_by_code("AF-001").unwrap();
+        assert_eq!(NetworkLayer::of(&flume.family).key(), "comun");
+    }
+
     /// F18-13: the structures both networks share have their own layer; turning it off leaves
     /// water and sewer drawn, and turning sewer off no longer hides them.
     #[test]
@@ -4720,5 +4763,36 @@ mod tests {
             }
         }
         assert!(probados >= 6);
+    }
+
+    /// Paridad CLI–app (ticket 08): the layers count the live objects of the chain, each under
+    /// its family's category, and a deleted object leaves its layer.
+    #[test]
+    fn the_layers_count_only_the_live_objects() {
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        let counts = NetworkLayer::counts(&p);
+        assert_eq!(counts.iter().sum::<usize>(), p.count());
+        assert!(counts.iter().all(|c| *c > 0), "{counts:?}");
+        let pipe = p
+            .links
+            .iter()
+            .position(|l| l.family == "agua.tuberia")
+            .unwrap();
+        p.links[pipe].deleted = true;
+        let manhole = p
+            .nodes
+            .iter()
+            .position(|n| n.family == "saneamiento.pozo")
+            .unwrap();
+        p.nodes[manhole].deleted = true;
+        let water = NetworkLayer::Water as usize;
+        let sewer = NetworkLayer::Sewer as usize;
+        let after = NetworkLayer::counts(&p);
+        assert_eq!(after[water], counts[water] - 1);
+        assert_eq!(after[sewer], counts[sewer] - 1);
+        assert_eq!(
+            after[NetworkLayer::Shared as usize],
+            counts[NetworkLayer::Shared as usize]
+        );
     }
 }

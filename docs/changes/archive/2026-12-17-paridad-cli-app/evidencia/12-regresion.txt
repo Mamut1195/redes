@@ -1,0 +1,4 @@
+la sección 'Tests existentes que cambian' de docs/changes/2026-12-17-paridad-cli-app/spec.md cambió después de aprobarse: un cambio a esa lista vuelve a la puerta 1
+test modificado sin estar en la spec: crates/redes-cli/tests/rescate.rs
+marcador que apaga tests (Rust #[ignore]) en crates/redes-core/tests/banco.rs: #[ignore]
+REGRESIÓN: 3 problema(s). Arréglalo o lístalo con motivo en la spec, sección 'Tests existentes que cambian'.

@@ -239,6 +239,25 @@ impl TriGrid {
         &self.tris[self.starts[c] as usize..self.starts[c + 1] as usize]
     }
 
+    /// Every triangle filed in a cell the box `lo`..`hi` overlaps, once each, in ascending order.
+    fn candidates_in(&self, lo: P2, hi: P2) -> Vec<u32> {
+        if self.nx == 0 {
+            return Vec::new();
+        }
+        let mut found = Vec::new();
+        for cy in self.row(lo.y)..=self.row(hi.y) {
+            for cx in self.column(lo.x)..=self.column(hi.x) {
+                let c = cy * self.nx + cx;
+                found.extend_from_slice(
+                    &self.tris[self.starts[c] as usize..self.starts[c + 1] as usize],
+                );
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        found
+    }
+
     /// Every triangle filed in a cell the run from `a` to `b` passes through, once each. A
     /// triangle the run crosses is filed in the cell of the crossing point, so none is missed.
     fn candidates_along(&self, a: P2, b: P2) -> Vec<u32> {
@@ -441,6 +460,12 @@ impl Terrain {
         self.index
             .0
             .get_or_init(|| TriGrid::build(&self.points, &self.tris, self.bbox))
+    }
+
+    /// The TIN triangles whose bounding box may meet the box `lo`..`hi` (plan, project CRS), from
+    /// the `z_at` index: a few around a spot, never the whole surface.
+    pub(crate) fn triangles_near(&self, lo: P2, hi: P2) -> Vec<u32> {
+        self.height_index().candidates_in(lo, hi)
     }
 
     /// Builds the `z_at` index now (off the UI thread in the app), so no query waits for it.

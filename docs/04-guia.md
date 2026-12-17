@@ -77,7 +77,7 @@ Dentro del visor:
 | Deshacer / rehacer | Cinta → **Proyecto** → **Archivo**: **Deshacer** y **Rehacer**, 20 pasos: observar, cerrar una observación, aprobar, el modelo asignado, la superficie de referencia y cada ajuste del aspecto del terreno. Cada cambio es un comando del proyecto, el mismo que escribe la CLI, y queda en el journal; deshacer devuelve también el journal (D46 P7, F15-14c) |
 | Guardar la revisión | Cinta → **Proyecto** → **Archivo** → **Guardar** (aparece `Guardar *` si hay cambios). Se guarda en segundo plano: mientras escribe, el botón dice «Guardando…» y la barra «guardando…», y la ventana sigue respondiendo. Lo que se edite mientras tanto queda como «cambios sin guardar»; cerrar la ventana espera a que termine. La app retiene el `.redes` solo mientras escribe: si otro proceso (una orden de la CLI, otro agente) lo guardó después de que la ventana lo abriera o lo guardara, el guardado se rechaza sin escribir nada y la barra dice «El .redes cambió en disco (revisión R; esta ventana abrió la B): no se guardó nada; sus cambios siguen en la ventana»; la ventana sigue con «cambios sin guardar» (D147) y, si se cierra, esos cambios quedan en el rescate (abajo). `Ctrl S` hace lo mismo que el botón, con sus avisos; sin archivo, el mismo aviso. Un fallo interno del guardado (`E_INTERNO`) se dice en la barra y la ventana sigue viva con sus cambios: se vuelve a guardar (D148) |
 | Deshacer y rehacer con el teclado | `Ctrl Z` deshace y `Ctrl Y` rehace, lo mismo que los botones de la cinta y con sus avisos («Nada que deshacer»). Con el foco en un campo de texto (el de la observación), las teclas son del campo y no tocan el proyecto (D148) |
-| Cerrar sin guardar: el rescate | Al cerrar o salir con «cambios sin guardar» (también si el último guardado falló), la app espera los guardados en curso y escribe junto al `.redes` el archivo de rescate `<nombre del .redes>.rescate` (de `la-esperanza.redes`, `la-esperanza.redes.rescate`; esquema `redes.rescate/1`: la revisión de la que partió la ventana y el proyecto completo). Nunca escribe el `.redes` y no se autoguarda nada mientras se revisa. Sin cambios, o en la demostración sin archivo, no escribe nada. Al abrir, si el rescate partió de la revisión que el `.redes` tiene en disco, la app pregunta antes de dejar revisar: **Recuperar** pone esos cambios en la ventana, todavía sin guardar (el rescate se borra al guardar bien); **Descartar** lo borra y abre el `.redes` como está. Si alguien guardó el `.redes` después, el rescate no se carga: **Conservar** lo deja en disco (el próximo cierre con cambios lo reemplaza) y **Descartar** lo borra. Uno que no se puede leer se dice en la barra con su ubicación y se deja. Mientras exista un rescate, guardar el `.redes` (app o CLI) no borra los archivos de terreno u ortofoto que cita; la CLI nunca lo lee ni lo borra. Límite: si escribir el rescate falla al cerrar (disco lleno, carpeta de solo lectura), Rune no deja avisar; no queda un rescate a medias y el `.redes` no se toca (D148) |
+| Cerrar sin guardar: el rescate | Al cerrar o salir con «cambios sin guardar» (también si el último guardado falló), la app espera los guardados en curso y escribe junto al `.redes` el archivo de rescate `<nombre del .redes>.rescate` (de `la-esperanza.redes`, `la-esperanza.redes.rescate`; esquema `redes.rescate/1`: la revisión de la que partió la ventana y el proyecto completo). Nunca escribe el `.redes` y no se autoguarda nada mientras se revisa. Sin cambios, o en la demostración sin archivo, no escribe nada. Al abrir, si el rescate partió de la revisión que el `.redes` tiene en disco, la app pregunta antes de dejar revisar: **Recuperar** pone esos cambios en la ventana, todavía sin guardar (el rescate se borra al guardar bien); **Descartar** lo borra y abre el `.redes` como está. Si alguien guardó el `.redes` después, el rescate no se carga: **Conservar** lo deja en disco (el próximo cierre con cambios lo reemplaza) y **Descartar** lo borra. Uno que no se puede leer se dice en la barra con su ubicación y se deja. Mientras exista un rescate, guardar el `.redes` (app o CLI) no borra los archivos de terreno u ortofoto que cita. La CLI solo lo lee para mostrarlo con `redes proyecto rescate` (§ 5.1): nunca lo carga, lo borra ni lo cambia; Recuperar, Descartar y Conservar son de la ventana. Límite: si escribir el rescate falla al cerrar (disco lleno, carpeta de solo lectura), Rune no deja avisar; no queda un rescate a medias y el `.redes` no se toca (D148) |
 
 ### Vista GPU, pintor y tarjeta gráfica (F21-11)
 
@@ -133,7 +133,8 @@ Con rampa, abajo a la izquierda de la vista aparece la **leyenda** (cota ↔ col
 entra en el proyecto como un cambio (`aspecto_terreno`, F15-14c): queda en el journal, **Deshacer**
 lo devuelve y se escribe en el `.redes` (campo `vista_terreno`) al **Guardar**. Para capturas y demos, sin tocar el
 proyecto: `--sombreado si|no`, `--luz 315,45`, `--rampa sin|hipsometrica|verde-ocre|grises`,
-`--rampa-cotas 2400,2600` y `--rampa-opacidad 0.7`.
+`--rampa-cotas 2400,2600` y `--rampa-opacidad 0.7`. Para leerlo o cambiarlo en el proyecto desde la
+CLI, como los chips: `redes terreno aspecto` (§5.2, después de «Varias superficies»).
 
 ### Obras visibles (F21-09)
 
@@ -420,8 +421,20 @@ la tapa); los laterales se diseñan aguas arriba con la clave del troncal como c
 
 ## 5. La CLI
 
-Todo lo que hace la app lo hace la CLI, y al revés. La CLI es la interfaz para agentes: cada
-respuesta es un sobre JSON.
+Lo que la app cambia en el proyecto lo cambia la CLI, y lo que la app muestra de él lo lee la CLI
+(D23, D154), con dos clases de excepciones, que la guardia PARIDAD de las pruebas
+(`redes-app/src/paridad.rs`) mantiene al día botón por botón y dato por dato:
+
+- **Decidido:** deshacer y rehacer son de la ventana (docs/25 §2.2); en la CLI se mira antes con
+  `--dry-run`. Recuperar, descartar o conservar un rescate también son de la ventana; la CLI solo lo
+  muestra (`proyecto rescate`, D148).
+- **Presentación:** lo que es estado de la ventana y no del proyecto: cámara, Foco y **Acercar**,
+  modos de inspección (corte, rayos X, explosión), capas de vista, tema, **Halo** y la preferencia de
+  la app (D152), superficie visible u oculta, obras visibles, plegar el perfil, el orden y el tope de
+  la lista de búsqueda. Cada una figura en la tabla con su motivo.
+
+Leer el `.redes` o un GeoJSON exportado a mano no cuenta como camino: el contrato es el sobre. La
+CLI es la interfaz para agentes: cada respuesta es un sobre JSON.
 
 ```json
 {
@@ -459,8 +472,8 @@ si el proceso que lo tenía muere, el siguiente lo toma al instante. Junto al `.
 abrió, se rechaza con `E_PROJ_CAMBIO_EN_DISCO` (salida 5) y no se escribe ningún archivo; la pista
 dice que se vuelva a correr la orden, que abrirá la revisión vigente.
 Si el cerrojo no se puede tomar (una carpeta de solo lectura, una ruta de red sin bloqueos), solo
-corre sin él una orden que no escribe nada: `validar`, `proyecto info`, `objeto lista`,
-`superficie listar`, y `cantidades`, `perfil` y `acta` sin archivo de salida; responde con el
+corre sin él una orden que no escribe nada: `validar`, `proyecto info`, `proyecto historial`, `proyecto rescate`, `objeto lista`,
+`objeto ver`, `superficie listar`, `terreno aspecto` sin cambios, y `cantidades`, `perfil` y `acta` sin archivo de salida; responde con el
 aviso `W_SIN_CERROJO` y el motivo. Una que guardaría el proyecto o escribiría un archivo (`vista`,
 `exportar`, `biblioteca hornear`, `cantidades --csv`, `perfil`/`acta --salida`), aunque sea en otra
 carpeta, falla con ese error antes de escribir nada (C4-R3). Un `.redes` retenido por otro no
@@ -498,11 +511,67 @@ no están en el registro: `E_ARG_INVALID` (código 2); sin la carpeta o sin su `
 redes proyecto nuevo --nombre "Alcantarillado Norte" --crs EPSG:32717 --salida norte.redes
 redes proyecto demo --salida la-esperanza.redes
 redes proyecto info --pretty
+redes proyecto historial --codigo VL-111   # el journal, la más nueva primero (--limite N, 100 por omisión)
+redes proyecto rescate          # el rescate que dejó la app junto al .redes, sin tocarlo
+# proyecto info: capas {agua, comun, saneamiento} = la lista «Capas» de la app;
+# terreno.nodos_malla = «de ellos, nodos de malla» del inspector (null si el terreno no viene de una malla)
 redes proyecto aprobar          # falla si quedan objetos pendientes (E_STATE_PENDING) u observados, con observaciones abiertas (E_STATE_OBSERVED)
 ```
 
 Resolución del proyecto: `--project` / `-p` → `$REDES_PROJECT` → el primer `*.redes` de la
 carpeta o de sus padres.
+
+**Historial del proyecto: `proyecto historial [--codigo X] [--limite N]`** (Paridad CLI–app,
+`command` `proyecto.historial`). Lista las entradas del journal, la más nueva primero, sin cambiar
+nada; corre sin cerrojo (`W_SIN_CERROJO`, D147):
+
+```json
+{ "codigo": "VL-111", "total": 1, "truncado": false,
+  "entradas": [ { "revision": 32, "cuando": "2026-12-17T09:25:15Z", "usuario": null,
+                  "op": "observar",
+                  "comando": { "op": "observar", "codigo": "VL-111", "texto": "Revisar la cota" } } ] }
+```
+
+- `comando` es el comando tal como lo guarda el journal: se pega tal cual en un lote
+  `redes.comandos/1` y `aplicar --comandos` hace lo mismo que la orden que lo anotó (§ Lotes).
+  `usuario` es `null` si el journal no lo anotó (D2); `cuando`, `null` si no trae fecha. Las rutas
+  que cita un comando salen como texto: nunca se abren.
+- `--codigo X`: solo los cambios de revisión de ese objeto (aprobar, observar, cerrar una
+  observación, reabrir, fijar su elemento), los mismos y en el mismo orden que la sección
+  «Historial» de su ficha en la app (que muestra las 6 más nuevas: `--limite 6`). Lee solo el
+  journal: un código que ya no está en el proyecto lista sus entradas; uno sin cambios da la lista
+  vacía con `ok:true`. El código no distingue mayúsculas, como el resto de la CLI (D11):
+  `--codigo vl-111` da lo mismo que `--codigo VL-111`. Si el objeto está vivo, `data.codigo` es su
+  código tal como está en el proyecto (`VL-111`, como `objeto ver`) y las entradas son las del
+  inspector; si ya no está, `data.codigo` es lo tecleado y se buscan en el journal sin distinguir
+  mayúsculas. Un código que ni está vivo ni aparece en el journal (mal tecleado) da también la lista
+  vacía con `ok:true`, y el aviso `W_HISTORIAL_CODIGO_DESCONOCIDO` con la pista de buscarlo con
+  `objeto lista`.
+- `--limite N` (100 por omisión): las N más nuevas; `total` cuenta todas las que corresponden y
+  `truncado` dice si quedaron fuera. `--limite 0` o negativo: `E_ARG_INVALID` (código 2).
+
+**Rescate de la app: `proyecto rescate`** (Paridad CLI–app, `command` `proyecto.rescate`, D148).
+Dice si hay un rescate junto al `.redes` abierto (`<nombre del .redes>.rescate`, la ruta sale del
+`.redes`: no hay opción para darla), de qué revisión partió, la del `.redes`, si la app lo
+ofrecería para **Recuperar** y qué cambia por objeto frente al `.redes`, con la forma de
+`proyecto diff` (`a` es el `.redes`, `b` el rescate; tolerancias por omisión). Solo lee: nunca lo
+carga en el proyecto, ni lo borra, ni lo cambia; corre sin cerrojo (`W_SIN_CERROJO`, D147):
+
+```json
+{ "existe": true, "archivo": "C:\\obra\\p.redes.rescate",
+  "revision_base": 0, "revision_redes": 0, "recuperable": true, "cambios": 2,
+  "diferencias": { "a": { "archivo": "C:\\obra\\p.redes", "nombre": "Redes La Esperanza", "revision": 0 },
+                   "b": { "archivo": "C:\\obra\\p.redes.rescate", "nombre": "Redes La Esperanza", "revision": 2 },
+                   "resumen": { "altas": 0, "bajas": 0, "modificados": 2, "cambios_revision": 3, … },
+                   "altas": [], "bajas": [], "modificados": [ … ] } }
+```
+
+- `recuperable` es la regla de la ventana: el rescate partió de la revisión que el `.redes` tiene
+  en disco (`revision_base` = `revision_redes`). Si alguien guardó después, `false`: la app lo
+  ofrece solo para Conservar o Descartar. `cambios` cuenta las revisiones que lleva sobre su base.
+- Sin rescate: `existe:false`, `ok:true`, `revision_base`, `cambios` y `diferencias` en `null`.
+- Uno que no se puede leer falla con el código que da leerlo, el mismo que abrir un `.redes`
+  dañado (`E_FMT_PARSE`, `E_PROJ_SCHEMA`…), salida distinta de 0; el archivo queda como estaba.
 
 ### 5.2 Importar
 
@@ -727,6 +796,53 @@ con el mismo comando que `redes superficie referencia` (`elegir_superficie_refer
 el journal y **Deshacer** devuelve la anterior (F15-14c).
 Las superficies visibles se reparten el presupuesto de la GPU de una sola. Redes no compara
 superficies: no calcula diferencias, volúmenes, corte ni relleno (D4).
+
+**Aspecto del terreno: `terreno aspecto`** (Paridad CLI–app, `command` `terreno.aspecto`). Lee y
+cambia el aspecto del terreno que se guarda en el `.redes` (`vista_terreno`), lo mismo que los chips
+de la pestaña Terreno de la app (§3, «Aspecto del terreno» y siguientes). Es solo presentación: no
+cambia ninguna cota (D21).
+
+```powershell
+redes -p obra.redes terreno aspecto                        # lo lee entero; no cambia nada
+redes -p obra.redes terreno aspecto --curvas si            # enciende las curvas, como el chip
+redes -p obra.redes terreno aspecto --rampa grises --rampa-min 2400 --rampa-max auto
+redes -p obra.redes --dry-run terreno aspecto --densidad si --densidad-lado-max 30
+```
+
+```json
+{ "aspecto": { "sombreado": true, "luz_azimut_grados": 315.0, "luz_altura_grados": 45.0,
+               "rampa": "hipsometrica", "rampa_cota_min": "auto", "rampa_cota_max": "auto",
+               "rampa_opacidad": 1.0,
+               "curvas": { "visibles": true, "intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true },
+               "densidad": { "visible": false, "lado_max_m": 50.0 },
+               "ortofoto": { "mostrar": true, "opacidad": 1.0, "sombreado": false },
+               "suavizado": false },
+  "densidad": { "lado_max_m": 50.0, "triangulos_largos": 0 },
+  "cambiado": true, "dry_run": false, "guardado": true }
+```
+
+- `data.aspecto` trae todos los ajustes con los nombres de `vista_terreno`, también los que están por
+  omisión (que el `.redes` no escribe); una cota de la rampa que sigue al terreno es `"auto"`.
+  `data.densidad` es lo que dice la leyenda de la capa Densidad: el umbral y cuántos triángulos del
+  TIN levantado de la superficie de referencia lo superan (`null` sin terreno), esté la capa
+  encendida o no.
+- Opciones, cada una con su campo: `--sombreado si|no`, `--luz-azimut` (grados, de 0 a menos de
+  360), `--luz-altura` (de 5 a 90), `--rampa sin|hipsometrica|verde-ocre|grises`, `--rampa-min` y
+  `--rampa-max` (cota en m, o `auto`), `--rampa-opacidad` (de 0 a 1), `--curvas si|no`,
+  `--curvas-intervalo` (m, 0.1 o más), `--curvas-maestra-cada` (de 1 a 100), `--curvas-rotulos
+  si|no`, `--densidad si|no`, `--densidad-lado-max` (m, mayor que 0), `--ortofoto si|no`,
+  `--ortofoto-opacidad` (de 0 a 1), `--ortofoto-sombreado si|no` y `--suavizado si|no`.
+- Con opciones parte del aspecto vigente y cambia solo lo pedido. Si el resultado difiere, aplica un
+  solo `aspecto_terreno` por el canal de cambios (una entrada del journal, la revisión sube en 1) y
+  lo guarda; si no, `cambiado:false` y no escribe nada. `--dry-run` devuelve el aspecto que quedaría,
+  sin guardar. Para cambiar un ajuste ya no hace falta un lote con el `vista_terreno` entero (§5.3.2).
+- Los rangos son los mismos con que Redes sanea un `vista_terreno` leído del `.redes`, pero aquí lo
+  que queda fuera se **rechaza**, no se recorta: NaN, `--rampa-opacidad 1.5`, `--curvas-intervalo
+  0`, una rampa que no existe o `--rampa-min` mayor que `--rampa-max` dan `E_ARG_INVALID` (código 2)
+  con el rango admitido en la pista, y nada cambia. Lo que se rechaza es solo lo pedido: un número
+  del `.redes` fuera de rango (un azimut `-1e-14` o `360` escrito a mano) se lee saneado (0) y
+  no impide leer ni cambiar otro ajuste. Un `si|no` mal escrito es un error de uso
+  (código 2, sin sobre). Sin cambios corre sin cerrojo (`W_SIN_CERROJO`); un cambio, no.
 
 **Ortofoto (F21-03).** `redes importar ortofoto foto.png --crs EPSG:32717` (o `foto.jpg`, o un
 GeoTIFF `vuelo.tif`, que trae su georreferencia y a veces su CRS). La georreferencia sale del world
@@ -1004,13 +1120,86 @@ pierde, y una pieza horneada cuyo parámetro cambió se apunta de nuevo con `bib
 redes objeto lista --estado pendiente
 # cada tramo: longitud_m (la principal de D30), longitud_medida («3D de cuadrícula (CRS del proyecto)»
 # o «en planta de cuadrícula (CRS del proyecto); sin 3D: <motivo>») y longitud_planta_m; el GeoJSON igual
+redes objeto lista --red saneamiento --codigo-prefijo pz   # filtros combinables con --familia y --estado
+# cada objeto trae red: agua | saneamiento | comun (la capa del árbol de la app, por la categoría de su
+# familia; los comun.* son su propia red); --codigo-prefijo no distingue mayúsculas, como la búsqueda;
+# total cuenta lo filtrado; --red otra → E_ARG_INVALID (código 2)
 redes objeto aprobar --codigo PZ-001
 redes objeto observar --codigo CL-014 --texto "Revisar cota de salida en campo" [--ubicacion E,N,Z]
 redes objeto observaciones --codigo CL-014            # historial: abiertas y cerradas
 redes objeto cerrar-observacion --codigo CL-014 --id 1 --texto "Corregida en Civil 3D"
 redes objeto aprobar --codigo CL-014 --cerrar-todas "Corregido en origen"
 redes objeto reabrir --codigo PZ-001                  # aprobado → pendiente
+redes objeto ver --codigo TB-112                      # la ficha: lo que muestra el inspector
 ```
+
+**Ficha del objeto: `objeto ver --codigo X`** (Paridad CLI–app). Devuelve, sin cambiar nada, lo que
+el inspector de la app muestra de un nodo o un tramo, armado por el núcleo con las mismas funciones
+(`command` `objeto.ver`). El código no distingue mayúsculas; uno que no existe da
+`E_STATE_NOT_FOUND` (código 4) con la pista `redes objeto lista`, y sin `--codigo` la orden no corre
+(código 2, el error de clap en stderr). Corre sin cerrojo (`W_SIN_CERROJO`, D147). La forma (D-0):
+
+```json
+{ "codigo": "TB-112", "tipo": "tramo", "familia": "agua.tuberia",
+  "subtipo": "distribucion_secundaria", "estado": "pendiente", "red": "agua",
+  "desde": "VL-111", "hasta": "VL-112",
+  "secciones": [ { "clave": "geometria", "titulo": "Geometría", "filas": [
+      { "clave": "inspector-desde", "etiqueta": "Desde", "texto": "VL-111",
+        "valor": "VL-111", "unidad": null, "fuente": null },
+      { "clave": "inspector-dn", "etiqueta": "Diámetro nominal", "texto": "DN 150",
+        "valor": 150.0, "unidad": "mm", "fuente": "Redes (cadena-demo.json)" },
+      { "clave": "longitud-longitud_3d", "etiqueta": "longitud 3D", "texto": "120.06 m",
+        "valor": 120.06, "unidad": "m", "fuente": "3D de los vértices declarados" } ] },
+    { "clave": "atributos", "titulo": "Atributos (N de M declarados)", "filas": [ … ] } ] }
+```
+
+- `red` es `agua|saneamiento|comun` (la capa del árbol de la app, D-1); `desde` y `hasta` solo en un
+  tramo (los códigos de sus nodos, `null` si falta uno).
+- Cada fila: `clave` es la del elemento del inspector (la del `--tree`, lista abajo en «Claves de los
+  valores del inspector»), `texto` lo que escribe el inspector («—» si falta) y, detrás, `valor`
+  (número si es una cantidad, texto si no, `null` si la entrega no lo trajo, nunca rellenado: D4),
+  `unidad` y `fuente` (de dónde sale; en una longitud 3D que falta, el porqué). Lo que falta lleva
+  `valor`, `unidad` y `fuente` en `null`.
+- Secciones en el orden del inspector (las que no aplican no salen):
+  - `geometria` (nodo: Este, Norte, latitud y longitud en el datum del proyecto solo si su CRS las
+    da, D25, cota de terreno, `inspector-densidad`, cotas de tapa y solera, medidas con su fuente,
+    diámetro interior; tramo: Desde, Hasta, DN, cotas inicial y final, longitudes con su fuente, qué
+    son, referencia de Z, campos del tramo y por qué se dibuja como línea). La densidad del
+    levantamiento sale si el proyecto tiene terreno: pts/ha en su hectárea con el lado máximo de la
+    capa Densidad del aspecto vigente (`vista_terreno.densidad.lado_max_m`, nombrado en `fuente`),
+    lo mismo que el inspector con la capa encendida; fuera de la superficie, `null` y «—».
+  - `dibujo` (nodo): `dibujo-nota-<i>`, cómo se dibuja (D149). Con elemento fijado, dónde van sus
+    bocas y, si pasa el umbral, la discrepancia del apoyo, con `valor` en m (negativo: lo pondría más
+    abajo) y la fuente de la cifra; se informa, no se corrige. Sin elemento, lo que dibuja la pieza
+    de respaldo que no es dato.
+  - `fichas`: `ficha-archivo` («archivo · estado», `valor` la ruta) y `ficha-tema-<archivo>` por cada
+    ficha de tema que abre un atributo declarado (F20-09c), buscadas como `redes ficha`: `--fichas
+    <carpeta>`, o por omisión docs/familias/fichas junto al ejecutable o en la carpeta actual y sus
+    padres. Sin carpeta o sin ficha, «sin ficha» y por qué; las fichas solo se leen, nunca se abren.
+  - `funcion` (aforador; «—» sin `funcion` declarada).
+  - `elemento` (nodo): `elemento-referencia` («referencia · nombre · licencia»),
+    `elemento-no-encontrado` o `elemento-ninguno`, y `elemento-fuente`. El mismo dato va en
+    `data.elemento` de un nodo: `{"encontrado": true, "referencia", "nombre", "licencia", "fuente"}`,
+    `{"encontrado": false, "pedido", "fuente"}` o `null` sin elemento (un tramo no lleva el campo).
+  - `despiece`: `despiece-<componente>` con la cantidad, unidad y fuente (o `null` y el motivo en
+    `fuente`) y, bajo un volumen, `despiece-peso-<componente>` en t con la fuente de la densidad, con
+    los decimales de `cantidades --grupo despiece`; `despiece-sin` si la pieza no tiene despiece.
+  - `pieza` (nodo): `pieza-biblioteca`, de qué biblioteca viene (compartida o propia) y su clave;
+    `valor` es el modelo.
+  - `catalogo` (tramos y accesorios, solo si el proyecto tiene catálogos): `catalogo-titulo` y
+    `catalogo-nivel` («asignado por»), o `catalogo-nivel` «sin catálogo: motivo».
+  - `pieza_horneada`: `pieza-valor-<i>` (cada valor con su fuente o «sin especificación de
+    fabricante»), `pieza-forma-<i>` y `pieza-fuente`, numeradas como el inspector.
+  - `datos_importados`, `peso` (toneladas con la fuente de la densidad declarada, o «— (motivo)»),
+    `atributos` (`inspector-atributos` «Atributos (N de M declarados)» y cada atributo, los
+    declarados primero).
+  - `procedencia`: `procedencia-<i>` por archivo leído (`etiqueta` el archivo, `texto` «app · formato ·
+    fecha») y `procedencia-sin-dato`, lo que el origen no trajo.
+  - `historial`: las 6 entradas más nuevas del objeto (`historial-<revisión>`, como el inspector), o
+    `historial-ninguno`.
+- Este, Norte, cotas, DN y diámetro interior citan la entrega de la red (como los atributos, D63).
+- No trae el hallazgo de la última validación (`validar`) ni las observaciones (`objeto
+  observaciones`).
 
 `--codigo` no distingue nodo de tramo: **un código vivo es de un solo objeto** (D11). Dar de alta un
 nodo o un tramo con un código que ya usa otro objeto vivo, sea nodo o tramo, falla con
@@ -1257,7 +1446,8 @@ redes -p la-esperanza.redes aplicar --comandos entrega\lote.json
 - `asignar_elemento` (F25-06) es lo que guarda `biblioteca fijar`: `{"op": "asignar_elemento",
   "elemento": "oficial/valvulas/compuerta-bridada@1.1", "codigos": ["VL-111"]}`, o `familia` (y
   `subtipo`) en vez de `codigos`. Busca el elemento en las capas que dan las variables, con la
-  oficial siempre encendida (el lote no tiene `--sin-oficial`). Una entrada copiada del journal trae
+  oficial siempre encendida (el lote no tiene `--sin-oficial`). Una entrada copiada del journal (el
+  `comando` de `redes proyecto historial`) trae
   `huella`: si los bytes de esa versión cambiaron en la capa, el lote se rechaza
   (`E_BIB_VERSION_PUBLICADA`, con las dos huellas) y nada se escribe.
 
@@ -1288,6 +1478,25 @@ cargo run -p redes-app --release -- --scene detalle `
   `redes-app: --seleccion X: el proyecto no tiene ningún nodo ni tramo con ese código` y salida 2,
   sin escribir la captura (F18-05):
   `--snap out\tramo.png --scene iso --seleccion CL-302`.
+- **Claves de los valores del inspector** (Paridad CLI–app, ticket 03): cada valor que muestra el
+  inspector tiene una clave estable en `--tree` y en `--script`. Nodo: `inspector-este`,
+  `inspector-norte`, `inspector-latitud`, `inspector-longitud`, `inspector-cota-terreno`,
+  `inspector-cota-tapa`, `inspector-cota-solera`, `inspector-medida-altura`,
+  `inspector-medida-caja_pieza`, `inspector-diametro-interior`. Tramo: `inspector-desde`,
+  `inspector-hasta`, `inspector-dn`, `inspector-cota-inicial`, `inspector-cota-final` e
+  `inspector-dibujo` (por qué se dibuja como línea). Pieza horneada: `pieza-valor-<i>` (valores del
+  catálogo) y `pieza-forma-<i>` (medidas adaptables al sitio), en su orden desde 0, y `pieza-fuente`.
+  Resumen de atributos: `inspector-atributos` (el encabezado «ATRIBUTOS (N DE M DECLARADOS)», en
+  mayúsculas como se pinta). Historial: `historial-<revisión>` por entrada (la revisión del journal)
+  o `historial-ninguno`. Sin selección: `proyecto-nombre`, `proyecto-crs`, `proyecto-datum-red`,
+  `proyecto-datum-terreno`, `terreno-puntos`, `terreno-nodos-malla`, `proyecto-estado`,
+  `proyecto-objetos` y `proyecto-procedencia-<i>`. Siguen las de antes (`attr-<clave>`,
+  `dato-<clave>`, `longitud-…`, `tramo-…`, `despiece-…`, `elemento-…`, `catalogo-…`,
+  `dibujo-nota-<i>`, `aforador-funcion`, `inspector-peso`, `inspector-densidad`…). Una fila de
+  la geometría pinta el número y la unidad aparte: en el árbol es un grupo con su clave y tres
+  etiquetas (rótulo, número, unidad); el texto que escribe el inspector es el número y la unidad
+  unidos por un espacio, o el número solo si la unidad está vacía («3029.890 m», «DN 150»). Una
+  fila rótulo–valor (`kv`) es un grupo con el rótulo y el valor.
 - `--corte-tramo <código>` corta a lo largo de ese tramo, lo selecciona y encuadra de cerca su último
   extremo cortado, con el tubo que llega, desde el lado del corte (F18-04b); `--corte-angulo <grados>` fija la traza del corte en planta
   (grados desde el E local, antihorario; sin corte activo, por el objetivo de la cámara) y
@@ -1397,7 +1606,14 @@ inspeccionarla o convertirla a PNG.
 ```powershell
 redes -p red.redes perfil --desde PZ-001 --hasta PZ-008 --salida perfil.svg
 redes -p red.redes perfil --tramos CL-001,CL-002,CL-003 --exageracion 20 --paso 5
+redes -p red.redes perfil --colector CL-003      # o un pozo: el colector de su primer tramo
 ```
+
+`--colector X` dibuja el colector que contiene el tramo X, o el del primer tramo del pozo X, de la
+cabecera a la descarga: los mismos tramos que la tira de perfil de la app al elegir X, con el sobre
+de `--tramos`. Un código que no existe (o un pozo sin tramos) da `E_STATE_NOT_FOUND` (código 4);
+con `--tramos` o `--desde/--hasta` a la vez, `E_ARG_INVALID` (código 2) con la pista de elegir una
+sola forma. Sin `--salida` no escribe nada y corre sin cerrojo.
 
 Dibuja el perfil de un colector: rasante (cota de terreno de cada pozo y muestreo del TIN entre
 pozos, cada `--paso` m, 10 por defecto; 0 = solo pozos), tubo entre solera y clave, pozos, y una
