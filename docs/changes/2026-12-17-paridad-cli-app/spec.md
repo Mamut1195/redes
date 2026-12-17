@@ -138,8 +138,9 @@ el texto del elemento con esa clave en `redes-app --snap --seleccion X --tree` s
   vigente, igual a la fila «densidad levantamiento» del inspector con la capa Densidad encendida; y
   fuera de la superficie, `valor:null` y «—».
 - CA-11 DADO la cadena CUANDO se corre `objeto ver --codigo NO-EXISTE` ENTONCES sale `ok:false`,
-  `E_STATE_NOT_FOUND`, código 4 y una pista que nombra `objeto lista`; sin `--codigo`, `ok:false`
-  con código 2; y en los dos casos el `.redes` queda idéntico byte a byte.
+  `E_STATE_NOT_FOUND`, código 4 y una pista que nombra `objeto lista`; sin `--codigo`, salida 2
+  con el error de uso de la CLI, como toda opción obligatoria (enmienda del orquestador en construir,
+  17/12: llevar los errores de uso al sobre es UX-06 de la auditoría, épica 14); y en los dos casos el `.redes` queda idéntico byte a byte.
 
 **Historial: `proyecto historial`**
 - CA-12 DADO una copia de la cadena sobre la que se aprobó, observó y cerró una observación y se fijó

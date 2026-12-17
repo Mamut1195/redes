@@ -172,3 +172,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   (`out/paridad-cli-app/check-04.log`). Ejemplo de sobre de docs/04 tomado del binario sobre una
   copia de la cadena (TB-112: VL-111 → VL-112, DN 150).
 - Siguiente: ticket 05.
+- 17/12, orquestador sobre el ticket 04: CA-11 enmendado en la spec (sin `--codigo` sale 2 con el error de uso, como toda opción obligatoria; el sobre para errores de uso es UX-06, épica 14). Notas para el 10 anotadas: cabecera en `data`, `subtipo` por clave, `attr-sin-dato` fuera de la ficha.
