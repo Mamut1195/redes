@@ -494,3 +494,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `revisar` lo verá en rojo. `mutar.ps1` completo del bloque no se corrió (cada ticket corrió
   `-Solo` sin sobrevivientes): queda para `revisar`.
 - Siguiente: ratificar la enmienda de la lista (puerta 1) y revisar.
+- 17/12, puerta 1 ratificada de nuevo por el orquestador con la regla de Jonnathan (acepta las recomendaciones): la lista ampliada de «Tests existentes que cambian» (pruebas movidas al núcleo, rutas de import, pruebas de esta misma feature, el comentario de `rescate.rs` y la fase ignorada de `banco.rs`). Los tres avisos de `regresion.py diff` son los esperados de esa enmienda (la herramienta compara con la primera spec aprobada) y `revisar` los trata así.
