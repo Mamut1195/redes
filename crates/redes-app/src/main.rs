@@ -1512,18 +1512,8 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
     let generic = |label: &str| label.contains(redes_core::api::catalogo::NO_MANUFACTURER_SPEC);
     // The values go first: the catalogue's source line is long and would push them out of view.
     let mut rows = vec![el().h(6.0), section("Pieza horneada")];
-    for value in values.into_iter().chain(adaptable) {
-        rows.push(
-            text(value.text)
-                .font(type_::LABEL)
-                .color(if value.generic {
-                    pal::pending()
-                } else {
-                    pal::muted()
-                })
-                .wrap(),
-        );
-    }
+    rows.extend(piece_line_rows(values, inspector::PIECE_VALUE));
+    rows.extend(piece_line_rows(adaptable, inspector::PIECE_SHAPE));
     rows.push(
         text(format!("fuente: {line}"))
             .key("pieza-fuente")
@@ -1545,19 +1535,27 @@ fn adaptable_rows(lines: Vec<api::inspector::PieceLine>) -> Vec<El> {
         return Vec::new();
     }
     let mut rows = vec![el().h(6.0), section("Pieza horneada")];
-    for line in lines {
-        rows.push(
+    rows.extend(piece_line_rows(lines, inspector::PIECE_SHAPE));
+    rows
+}
+
+/// The lines of the baked piece keyed `<prefix>-<i>` in their order; a generic one in amber.
+fn piece_line_rows(lines: Vec<api::inspector::PieceLine>, prefix: &str) -> Vec<El> {
+    lines
+        .into_iter()
+        .enumerate()
+        .map(|(i, line)| {
             text(line.text)
+                .key(format!("{prefix}-{i}"))
                 .font(type_::LABEL)
                 .color(if line.generic {
                     pal::pending()
                 } else {
                     pal::muted()
                 })
-                .wrap(),
-        );
-    }
-    rows
+                .wrap()
+        })
+        .collect()
 }
 
 /// The placeholder shown when a project could not be opened has no CRS: it is never assumed (D25).

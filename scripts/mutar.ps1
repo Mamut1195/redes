@@ -10807,6 +10807,42 @@ $mutaciones = @(
         Reemplazo = 'let near: Vec<u32> = (0..t.tris.len() as u32).collect();'
         Prueba = "the_density_at_a_spot_looks_only_at_the_triangles_near_it"
         Que = "la densidad en un punto recorre todos los triangulos de la superficie (Paridad CLI-app 02, REN)"
+    },
+    @{
+        Nombre = "inspector-desde-sin-clave"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.key\("inspector-desde"\)'
+        Reemplazo = ''
+        Paquete = "redes-app"
+        Prueba = "ca24_every_value_of_the_pipe_has_a_key_and_its_text"
+        Que = "la fila Desde del inspector pierde su clave y el --tree no la encuentra (Paridad CLI-app 03)"
+    },
+    @{
+        Nombre = "inspector-historial-clave-compartida"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.key\(format!\("\{HISTORY_ENTRY\}-\{\}", e\.revision\)\)'
+        Reemplazo = '.key(format!("{HISTORY_ENTRY}-0"))'
+        Paquete = "redes-app"
+        Prueba = "ca24_every_value_of_the_valve_has_a_key_and_its_text"
+        Que = "dos entradas del historial comparten clave (Paridad CLI-app 03)"
+    },
+    @{
+        Nombre = "inspector-pieza-clave-compartida"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = '\.key\(format!\("\{prefix\}-\{i\}"\)\)'
+        Reemplazo = '.key(format!("{prefix}-0"))'
+        Paquete = "redes-app"
+        Prueba = "ca24_every_value_of_the_pipe_has_a_key_and_its_text"
+        Que = "las lineas de la pieza horneada comparten clave (Paridad CLI-app 03)"
+    },
+    @{
+        Nombre = "inspector-terreno-sin-clave"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = 'right = right\.child\(kv\(label, count\.to_string\(\)\)\.key\(key\)\);'
+        Reemplazo = 'right = right.child(kv(label, count.to_string()));'
+        Paquete = "redes-app"
+        Prueba = "ca24_every_value_of_the_project_has_a_key_and_its_text"
+        Que = "los conteos del terreno del inspector pierden su clave (Paridad CLI-app 03)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

@@ -14,7 +14,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 |---|---|---|---|
 | 01 | construido | cambio/paridad-cli-app | 4a13335b |
 | 02 | construido | cambio/paridad-cli-app | (este commit) |
-| 03 | listo | — | — |
+| 03 | construido | cambio/paridad-cli-app | (este commit) |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
@@ -104,3 +104,40 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   cifra de duración de la línea «Verificado (ticket 01)»: se quitó la cifra).
 - Siguiente: ticket 03.
 - 17/12, orquestador: las tres pruebas del ticket 02 que pasan de la app al núcleo con el mismo nombre y lo mismo que afirman (`the_inspector_weighs_only_with_a_declared_density`, que además gana una afirmación; `the_inspector_counts_the_grid_nodes_of_the_terrain`; `a_flume_shows_the_function_the_design_declares_or_a_dash`) se aceptan como movidas; el ticket 12 las añade, con la línea de `cli_equals_app.rs` del 01, a «Tests existentes que cambian» de la spec. La densidad con 5 millones de puntos la mide el ticket 11.
+- Hecho (ticket 03): primer paso, el `--tree` de `inspector-latitud` es un grupo con la clave y
+  tres etiquetas (rótulo, número, unidad); sin una clave, una fila de `value_row` sale como tres
+  etiquetas sueltas. Se fija sin tocar Rune: el texto de una fila es lo que sigue al rótulo, el
+  número y la unidad unidos por un espacio (o el número solo), inverso exacto de `split_unit`
+  (prueba `a_value_parted_for_painting_reads_back_whole`). Claves nuevas en la app (inspector.rs y
+  `piece_line_rows` en main.rs), listadas en docs/04: geometría del nodo y del tramo, medidas
+  (`inspector-medida-<clave>`), `inspector-dibujo`, `pieza-valor-<i>` y `pieza-forma-<i>` (por
+  orden: `PieceLine` no trae su parámetro y añadírselo cambiaría las pruebas movidas en el 01;
+  además «tipo de junta» sale en las dos listas de TB-112), `inspector-atributos` (encabezado en
+  mayúsculas, como se pinta), `historial-<revisión>` y `historial-ninguno`, filas del proyecto y del
+  terreno y `proyecto-procedencia-<i>` (dos fuentes dan la misma clave `fuente` en
+  `provenance_rows`). Ninguna clave existente cambia.
+- Pruebas nuevas en `crates/redes-app/src/inspector/value_keys_tests.rs` (archivo nuevo;
+  `inspector/tests.rs` no cambia): CA-24 base para VL-111 (con su pieza y dos entradas de
+  historial en memoria), TB-112, TB-112 sin referencia de Z (`inspector-dibujo`) y sin selección;
+  cada una compara el texto bajo cada clave con el de la función del inspector, y exige que todo
+  texto de la tarjeta esté bajo una clave, sea el rótulo de un valor con clave o sea presentación
+  (encabezados, panel de observaciones, ayuda) y que ninguna clave se repita. Ninguna prueba ajena
+  cuenta claves del `--tree` de forma que cambie (`the_card_keeps_everything_the_panel_showed` mira
+  un subconjunto): ninguna prueba existente cambia.
+- Verificado (ticket 03): `mutar.ps1 -Comprobar` (1238 patrones); `-Solo` de las 4 nuevas
+  (`inspector-desde-sin-clave`, `inspector-historial-clave-compartida`,
+  `inspector-pieza-clave-compartida`, `inspector-terreno-sin-clave`) y de 3 existentes en las
+  funciones tocadas (`inspector-tramo-sin-atributos`, `inspector-pierde-atributos`,
+  `inspector-latitud-otra-fila`): todas detectadas (`out/paridad-cli-app/mutar-03.log`). CA-25
+  con el release de la rama (árbol de trabajo sobre df468d61): las 11 de `capturas.ps1` en
+  `despues-03/` y una más sin selección (`--scene planta`, filas del proyecto) en
+  `antes-03/` (binario de `main`) y `despues-03-planta/`. `comparar.py` da píxeles iguales en las 11
+  y árbol distinto (ganan claves); `comparar-claves.py A B` (nuevo en `out/paridad-cli-app/`) da las
+  12 iguales salvo claves nuevas: mismos elementos en el mismo orden (solo cambian `key` y el `#n`
+  del `path` que pasa a nombrarse por su clave), mismas hojas de accesibilidad (rol, nombre, caja),
+  y cada clave de antes con los mismos textos. La captura «sin-seleccion» de `capturas.ps1`
+  muestra BC-001 (la escena `iso` elige el primer nodo); la de `--scene planta` es la que muestra el
+  proyecto. `scripts/check.ps1` VERDE (`out/paridad-cli-app/check-03.log`; incluye
+  `versioned_scripts::every_script_in_the_repo_is_replayed`); documentos.py `agents` y
+  `mediciones` en orden tras escribir esta bitácora.
+- Siguiente: ticket 04.

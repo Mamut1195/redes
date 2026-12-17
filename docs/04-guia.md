@@ -1288,6 +1288,25 @@ cargo run -p redes-app --release -- --scene detalle `
   `redes-app: --seleccion X: el proyecto no tiene ningún nodo ni tramo con ese código` y salida 2,
   sin escribir la captura (F18-05):
   `--snap out\tramo.png --scene iso --seleccion CL-302`.
+- **Claves de los valores del inspector** (Paridad CLI–app, ticket 03): cada valor que muestra el
+  inspector tiene una clave estable en `--tree` y en `--script`. Nodo: `inspector-este`,
+  `inspector-norte`, `inspector-latitud`, `inspector-longitud`, `inspector-cota-terreno`,
+  `inspector-cota-tapa`, `inspector-cota-solera`, `inspector-medida-altura`,
+  `inspector-medida-caja_pieza`, `inspector-diametro-interior`. Tramo: `inspector-desde`,
+  `inspector-hasta`, `inspector-dn`, `inspector-cota-inicial`, `inspector-cota-final` e
+  `inspector-dibujo` (por qué se dibuja como línea). Pieza horneada: `pieza-valor-<i>` (valores del
+  catálogo) y `pieza-forma-<i>` (medidas adaptables al sitio), en su orden desde 0, y `pieza-fuente`.
+  Resumen de atributos: `inspector-atributos` (el encabezado «ATRIBUTOS (N DE M DECLARADOS)», en
+  mayúsculas como se pinta). Historial: `historial-<revisión>` por entrada (la revisión del journal)
+  o `historial-ninguno`. Sin selección: `proyecto-nombre`, `proyecto-crs`, `proyecto-datum-red`,
+  `proyecto-datum-terreno`, `terreno-puntos`, `terreno-nodos-malla`, `proyecto-estado`,
+  `proyecto-objetos` y `proyecto-procedencia-<i>`. Siguen las de antes (`attr-<clave>`,
+  `dato-<clave>`, `longitud-…`, `tramo-…`, `despiece-…`, `elemento-…`, `catalogo-…`,
+  `dibujo-nota-<i>`, `aforador-funcion`, `inspector-peso`, `inspector-densidad`…). Una fila de
+  la geometría pinta el número y la unidad aparte: en el árbol es un grupo con su clave y tres
+  etiquetas (rótulo, número, unidad); el texto que escribe el inspector es el número y la unidad
+  unidos por un espacio, o el número solo si la unidad está vacía («3029.890 m», «DN 150»). Una
+  fila rótulo–valor (`kv`) es un grupo con el rótulo y el valor.
 - `--corte-tramo <código>` corta a lo largo de ese tramo, lo selecciona y encuadra de cerca su último
   extremo cortado, con el tubo que llega, desde el lado del corte (F18-04b); `--corte-angulo <grados>` fija la traza del corte en planta
   (grados desde el E local, antihorario; sin corte activo, por el objetivo de la cámara) y
