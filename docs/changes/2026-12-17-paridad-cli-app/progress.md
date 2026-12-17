@@ -141,3 +141,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `versioned_scripts::every_script_in_the_repo_is_replayed`); documentos.py `agents` y
   `mediciones` en orden tras escribir esta bitácora.
 - Siguiente: ticket 04.
+- 17/12, orquestador sobre el ticket 03: las capturas con sello «df468d61+ticket03» valen como evidencia del ticket; las de aprobación se rehacen en el ticket 12 con el commit que se revisa. Para el 10: la ficha de la CLI numera las líneas de pieza igual que `pieza-valor-<i>`/`pieza-forma-<i>`, y la guardia compara `inspector-atributos` sin distinguir mayúsculas.
