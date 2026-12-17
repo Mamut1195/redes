@@ -1,0 +1,53 @@
+Arreglo de la ronda 2: los escenarios de r1-adv-1, -3, -4, -5 y -6 con el release del arreglo. Carpeta <tmp> con una copia de demo/cadena-completa.redes y lo que cita.
+
+== r1-adv-1: CA-09 a 1280 x 800 en --scene iso (clic sobre el trazo de CL-403 y a +-1,5 pt)
+clic (677.5, 365.5) -> inspector-codigo: CL-404
+clic (678.5, 365.8) -> inspector-codigo: CL-403
+clic (680.3, 366.3) -> inspector-codigo: CL-403
+clic (681.5, 366.6) -> inspector-codigo: CL-403
+clic (683, 367) -> inspector-codigo: CL-403
+clic (676, 363.595) -> inspector-codigo: CL-404
+clic (676, 366.595) -> inspector-codigo: CL-404
+clic (679, 364.405) -> inspector-codigo: CL-403
+clic (679, 367.405) -> inspector-codigo: CL-403
+clic (680, 364.675) -> inspector-codigo: CL-403
+clic (680, 367.675) -> inspector-codigo: CL-403
+clic (681, 364.945) -> inspector-codigo: CL-403
+clic (681, 367.945) -> inspector-codigo: CL-403
+
+== r1-adv-3: --preferencias sobre un archivo ajeno (botón Halo y tecla h)
+victima.redes (halo.json): exit 0; antes 149070 B sha 93A2AEA92D16D517; despues 149070 B sha 93A2AEA92D16D517
+  barra: Preferencias ilegibles (…no es un archivo de preferencias: victima.redes
+  proyecto abierto: Cadena completa · San Bartolo
+victima2.redes (haloH.json): exit 0; antes 149070 B sha 93A2AEA92D16D517; despues 149070 B sha 93A2AEA92D16D517
+  barra: Preferencias ilegibles (…o es un archivo de preferencias: victima2.redes
+  proyecto abierto: Cadena completa · San Bartolo
+grande.json (halo.json): exit 0; antes 6035 B sha DD3D6C11271B8073; despues 6035 B sha DD3D6C11271B8073
+  barra: Preferencias ilegibles (…: no es un archivo de preferencias: grande.json
+  proyecto abierto: Cadena completa · San Bartolo
+otro-schema.json (halo.json): exit 0; antes 55 B sha 7878EAA0CEC84B7A; despues 55 B sha 7878EAA0CEC84B7A
+  barra: Preferencias ilegibles (…hema": "redes.preferencias/1": otro-schema.json
+  proyecto abierto: Cadena completa · San Bartolo
+
+== r1-adv-6: --preferencias sin archivo o seguido de otra opción (cwd vacío)
+opciones --preferencias: exit 2; stderr: redes-app: --preferencias necesita el archivo de preferencias: --preferencias <archivo.json>
+  archivos creados en cwd: 
+opciones --preferencias --sin-halo: exit 2; stderr: redes-app: --preferencias necesita el archivo de preferencias: --preferencias <archivo.json>
+  archivos creados en cwd: 
+
+== r1-adv-5: aviso de preferencias ilegibles
+nojson.json : exit 0; U+202E en la barra: 0; barra: [Preferencias ilegibles (…): no es JSON (línea 1, columna 1): nojson.json]
+rlo1300.json : exit 0; U+202E en la barra: 0; barra: [Preferencias ilegibles (…arda): "halo" no es true ni false: rlo1300.json]
+
+== r1-adv-4: grupo Capas en la pestaña Vista (rect = x, y, ancho, alto)
+cinta-panel                                             296, 96, 976, 94
+cinta-panel/grupo-Capas                                 770.13, 104, 130.41, 78
+cinta-panel/grupo-Capas/#0                              780.13, 104, 110.41, 54
+cinta-panel/grupo-Capas/#0/btn-nodos                    780.13, 104, 47.45, 25
+cinta-panel/grupo-Capas/#0/btn-nodos/#0                 785.13, 109, 37.45, 15  'Nodos'
+cinta-panel/grupo-Capas/#0/btn-edificios                831.59, 104, 58.95, 25
+cinta-panel/grupo-Capas/#0/btn-edificios/#0             836.59, 109, 48.95, 15  'Edificios'
+cinta-panel/grupo-Capas/#0/cinta-halo                   780.13, 133, 36.02, 25
+cinta-panel/grupo-Capas/#0/cinta-halo/#0                785.13, 138, 26.02, 15  'Halo'
+cinta-panel/grupo-Capas/#1                              780.13, 162, 110.41, 2.88
+cinta-panel/grupo-Capas/#2                              780.13, 168.88, 110.41, 13.13  'Capas'

@@ -1446,8 +1446,23 @@ cuatro corridas):
 
 **Lectura.** La rejilla cuesta más porque calcula el eje dibujado de cada tramo vivo
 (`pipe_layout::drawn_axis`); se arma una vez por cámara al primer clic y cada clic sigue mirando solo
-su celda (CA-12). Aceptado por el orquestador el 16/12: un clic sigue por debajo de un cuadro. Sin
-verificar: una red con tramos de muchos vértices (la sintética tiene dos por tramo).
+su celda (CA-12). Aceptado por el orquestador el 16/12: un clic sigue por debajo de un cuadro. La red con tramos
+de muchos vértices se midió en la ronda 2 (abajo).
+
+**Rejilla tras la ronda 2 de revisión (B3, 16/12)**: se guarda con la cámara y el proyecto para los
+que se armó (un clic ya no la rehace) y descarta con la caja de cada tramo lo que no alcanza la vista
+antes de calcular su eje dibujado. Misma orden y máquina; fase nueva del banco con 20 vértices por
+tramo; tres corridas (`docs/changes/2026-12-16-vista-de-cerca/evidencia/r2-rejilla-seleccion.md`):
+
+| Cámara | Antes, ms | Después, ms |
+|---|---|---|
+| 20k encuadrada | 12,98–13,37 | 13,46–13,56 |
+| 20k de cerca (60 m) | 6,13–6,36 | 0,74–0,83 |
+| 20k encuadrada, 20 vértices (402 081 candidatos) | 35,76–35,94 | 39,15–39,40 |
+| 20k de cerca, 20 vértices | 8,23–8,63 | 2,57–2,75 |
+
+En la app (release, cadena demo en `--scene iso`, 30 clics en 0,87 s): p95 por cuadro de 8,9–10,3 ms
+a 6,0–6,2 ms. El armado encuadrado con 20 vértices (unos 39 ms) se paga una vez por cámara.
 
 ## 5. Pruebas
 

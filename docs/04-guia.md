@@ -57,7 +57,7 @@ Dentro del visor:
 |---|---|
 | Girar | Arrastrar con el botón izquierdo |
 | Girar con el teclado | Flechas ← y → (15° alrededor del eje vertical por pulsación), ↑ y ↓ (5° de elevación, entre 2° y 88°), sin modificadores; mientras se escribe en un campo, las flechas son del campo (F18-05). Con `F` (sin modificadores) hace lo que el botón **Foco** (F18-22) y con `H` lo que el botón **Halo** (VR-08); son las únicas teclas de la vista: el aviso de **Foco** («rueda para acercar, flechas para girar») dice solo lo que hacen |
-| Revisar un objeto | Clic para seleccionarlo (la cámara no se mueve: se leen sus datos sin perder la vista) y **Foco**, `F` o **Acercar** de la tarjeta del inspector para su **vista de revisión**. El clic elige lo que se ve: un tramo por su recorrido dibujado, segmento a segmento y con la exageración de la vista, aunque un extremo quede detrás de la cámara, hasta 14 pt más allá del borde del tubo dibujado; un nodo, solo si el clic cae sobre lo que se dibuja de él (fuera de eso gana el tramo); un clic que no toca nada deselecciona (VR-02). La vista de revisión: un nodo o unidad de planta de cerca en isométrica con los tramos que llegan y salen; un tramo entero desde detrás de su primer extremo, con los pozos de sus dos lados; si «Obras visibles» estaba en «no», pasa a «selección» y el terreno se vuelve translúcido sobre lo enterrado; la elevación sube lo justo para que el borde de la zanja no tape lo enterrado y la etiqueta del objeto, también la de un tramo, siempre se ve (F18-22, F18-22b, D69, docs/11) |
+| Revisar un objeto | Clic para seleccionarlo (la cámara no se mueve: se leen sus datos sin perder la vista) y **Foco**, `F` o **Acercar** de la tarjeta del inspector para su **vista de revisión**. El clic elige lo que se ve: un tramo por su recorrido dibujado, segmento a segmento y con la exageración de la vista, aunque un extremo quede detrás de la cámara, hasta 14 pt más allá del borde del tubo dibujado; un nodo, solo si el clic cae sobre lo que se dibuja de él (fuera de eso gana el tramo); de lejos un nodo es un rombo, un símbolo y no su pieza, y cede al tramo que pasa más cerca del clic (en la isométrica de 1280 × 800 el medio de CL-403 cae junto al rombo de TF-001 y elige CL-403); un clic que no toca nada deselecciona (VR-02). La rejilla que hace barato el clic se arma al primer clic de cada cámara y sirve para los siguientes mientras la cámara y el proyecto no cambien. La vista de revisión: un nodo o unidad de planta de cerca en isométrica con los tramos que llegan y salen; un tramo entero desde detrás de su primer extremo, con los pozos de sus dos lados; si «Obras visibles» estaba en «no», pasa a «selección» y el terreno se vuelve translúcido sobre lo enterrado; la elevación sube lo justo para que el borde de la zanja no tape lo enterrado y la etiqueta del objeto, también la de un tramo, siempre se ve (F18-22, F18-22b, D69, docs/11) |
 | Buscar un objeto | `Ctrl K` o el campo **Buscar** de la barra lateral, bajo el nombre del proyecto: lista por código (los que empiezan por lo escrito: «PZ-2» da PZ-201, PZ-202…, en orden natural), por familia («pozo») y por red («agua», «alcantarillado»), hasta 60 resultados; flechas y Enter o clic eligen, `Esc` cierra. Elegir **selecciona** el objeto y lo **encuadra con su vista de revisión**, como **Foco**; si el filtro lo ocultaba, quita el filtro y lo avisa (F18-21); tras elegir, el teclado vuelve a la vista: flechas y `F` (F18-21c) |
 | Filtrar | Cinta → **Revisión** → **Filtro** (aprobados, pendientes, observados y una familia de las que tiene el proyecto), o los tres contadores de la tarjeta **Revisión** de la barra lateral; pulsar otra vez el mismo estado lo quita. Lo que el filtro deja fuera **se oculta** en la vista (pintor y GPU, etiquetas incluidas) y no se puede seleccionar con un clic; la leyenda de la vista dice el filtro y cuántos objetos quedan a la vista. Al activarlo, la cámara encuadra lo que queda y cada objeto lleva su etiqueta aunque esté lejos (F18-21b); lo lejano se marca con un rombo de su color de revisión y la etiqueta nunca sale del lienzo: junto al borde derecho va a la izquierda del objeto (F18-21d). Es solo de la vista: no es un comando ni entra en el journal (F18-01, D74) |
 | Desplazar | Arrastrar con el botón derecho (o central) |
@@ -309,8 +309,11 @@ Es la primera preferencia de la app y no es del proyecto: nunca va al `.redes`, 
 `{"schema": "redes.preferencias/1", "halo": true|false}`, no pasa de 4 KiB y lo que no entiende
 lo ignora. Si falta o está vacío, la app arranca con halo; si está ilegible (no es JSON, otro
 `schema`, pasa de 4 KiB), también arranca con halo y la barra de estado dice «Preferencias
-ilegibles…» con el archivo y la causa, sin tocarlo; si no se puede guardar, la barra lo dice y el
-halo cambia igual. Las capturas (`--snap`, `--video`, `--script`, `--tree`) nunca leen ni escriben
+ilegibles (el halo arranca encendido y no se guarda): <causa>: <archivo>», en español, con la línea
+y la columna si no es JSON y sin copiar nada de lo que el archivo dice; el archivo no se toca nunca:
+**Halo** y `H` siguen apagando y encendiendo el halo, pero esa sesión no lo recuerda. La app solo
+escribe un archivo que falta, que está vacío o que se lee como `redes.preferencias/1`. Si no se puede
+guardar, la barra lo dice y el halo cambia igual. Las capturas (`--snap`, `--video`, `--script`, `--tree`) nunca leen ni escriben
 la preferencia guardada, para que la misma orden dé siempre lo mismo; `--preferencias <archivo>`
 les pasa un archivo a mano (lo lee al arrancar y lo escribe al pulsar **Halo**). Con
 `--cpu` el pintor recibe la misma luz encima. En `--scene validar` la etiqueta del objeto anillado se aparta del anillo, a su derecha
@@ -1323,7 +1326,10 @@ cargo run -p redes-app --release -- --scene detalle `
   su rótulo (VR-08). En un guion, `cinta-halo` (pestaña Vista) lo apaga y lo enciende.
 - `--preferencias <archivo>` usa ese archivo de preferencias de la app (el halo recordado, VR-08)
   al arrancar, también con `--snap`, `--video` o `--script`, que sin él nunca leen ni escriben la
-  preferencia guardada: con un archivo ilegible la captura muestra el aviso de la barra de estado.
+  preferencia guardada: con un archivo ilegible la captura muestra el aviso de la barra de estado y
+  no lo escribe. La opción necesita su archivo: sin él, o seguida de otra opción, la app sale con 2
+  y dice «--preferencias necesita el archivo de preferencias: --preferencias <archivo.json>». Ese
+  archivo nunca se abre como proyecto, aunque termine en `.redes`.
 - `--sin-terreno` arranca con la capa Terreno apagada, en cualquier escena: en la vista GPU el
   terreno tapa la red enterrada (tubos a 1,2–1,55 m, válvulas, fustes y cuerpos de las obras) y
   así se ve entera (recorrido de la cadena, docs/familias/F17-08-recorrido.md). En el pintor, lo
@@ -1790,7 +1796,10 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
   capa oficial por nombre (`$REDES_BIBLIOTECA_OFICIAL=biblioteca-oficial`, `--sin-blend
   --sin-compartida`, el pozo primero y el tubo al final, como el paquete) en `out\hornear-cadena\`,
   y solo si todas salen bien reemplaza la cadena, su manifiesto y las piezas que el manifiesto
-  cita. Blender solo corre para las piezas que no estén ya versionadas. Rehornear desde la caché no
+  cita. Si una pieza citada (su `.glb` o su despiece) no está en lo horneado, falla (salida 1),
+  dice cuál y deja `demo\` como estaba; y solo dice «demo/ no cambia» si además `demo\` tiene cada
+  pieza citada igual a la horneada (si le falta una, la repone). Blender solo corre para las piezas
+  que no estén ya versionadas. Rehornear desde la caché no
   cambia el `.redes`: `asignar_piezas_horneadas` no anota nada cuando ningún objeto cambia de pieza
   y la biblioteca es la misma. La prueba `crates\redes-cli\tests\vista_de_cerca.rs` (CA-13, en
   `check`) rehornea una copia sin Blender y exige los mismos bytes: **si cambia una receta, un

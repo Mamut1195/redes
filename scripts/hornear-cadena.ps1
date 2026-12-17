@@ -87,8 +87,9 @@ $sinHora = { param($archivo) (Get-Content $archivo -Raw) -replace '"cuando":\s*"
 $piezasIguales = {
     foreach ($archivo in $archivosCitados) {
         $versionada = Join-Path "demo/biblioteca/horneado" $archivo
-        if (-not (Test-Path -LiteralPath $versionada)) { return $false }
-        if ((Get-FileHash -LiteralPath $versionada).Hash -ne (Get-FileHash -LiteralPath (Join-Path $cache $archivo)).Hash) { return $false }
+        $horneada = Join-Path $cache $archivo
+        if (-not (Test-Path -LiteralPath $versionada) -or -not (Test-Path -LiteralPath $horneada)) { return $false }
+        if ((Get-FileHash -LiteralPath $versionada).Hash -ne (Get-FileHash -LiteralPath $horneada).Hash) { return $false }
     }
     $true
 }

@@ -253,9 +253,21 @@ fn la_rejilla_elige_como_el_recorrido_lineal_mirando_poco() {
 fn ca12_with_20_vertices_a_link_the_grid_picks_as_the_whole_walk_and_measures_what_it_sees() {
     let red = with_vertices(red_sintetica(2_000), 20);
     let links = red.links.iter().filter(|l| !l.deleted).count();
+    // Close over the middle of the network, looking down: most links lie in front of the camera
+    // but off the sides of the view.
+    let mut en_medio = encuadre(&red);
+    let middle = &red.nodes[5 * 200 + 100];
+    en_medio.target = [
+        middle.pos.x - red.origin.x,
+        middle.pos.y - red.origin.y,
+        middle.z_rim,
+    ];
+    en_medio.distance = 60.0;
+    en_medio.elevation = 85.0;
     for (name, cam) in [
         ("encuadrada", encuadre(&red)),
         ("de cerca", de_cerca(&red, 60.0)),
+        ("de cerca en medio", en_medio),
     ] {
         let rejilla = RejillaSeleccion::nueva(&red, &cam);
         let mut aciertos = 0;
@@ -272,6 +284,23 @@ fn ca12_with_20_vertices_a_link_the_grid_picks_as_the_whole_walk_and_measures_wh
             }
         }
         assert!(aciertos > 0, "{name}: ningún clic sobre la red");
+        let delante = red
+            .links
+            .iter()
+            .filter(|l| {
+                let q = l.path[0];
+                cam.depth(exaggerated(
+                    &cam,
+                    [q.x - red.origin.x, q.y - red.origin.y, q.z],
+                )) > 0.0
+            })
+            .count();
+        if name == "de cerca en medio" {
+            assert!(
+                delante * 3 > links,
+                "{name}: buena parte de la red delante ({delante})"
+            );
+        }
         if name == "encuadrada" {
             assert_eq!(rejilla.tramos_medidos(), links, "encuadrada, todo se ve");
         } else {

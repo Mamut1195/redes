@@ -160,3 +160,12 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `hornear-cadena.ps1` comprueba que cada pieza citada (`.glb` y despiece) esté en la caché antes de
   tocar `demo/` y que `demo/` las tenga iguales para decir «no cambia». Mutaciones reapuntadas y 19
   nuevas en `scripts/mutar.ps1` (1221 patrones aplican). `check` rápido VERDE en 19,3 min.
+- 16/12, arreglo de la ronda 2, mutaciones y medidas: `mutar.ps1 -Solo` de 57 mutaciones del código
+  tocado (`evidencia/r2-mutar.txt`): sobrevivieron `caja-visible-sin-lados` (la prueba de CA-12 gana
+  una cámara en medio de la red mirando abajo) y `hornear-cadena-sin-mirar-las-piezas` (la comparación
+  de piezas del guion ya no se cae sola si falta la horneada); repetidas, detectadas; `-Comprobar`:
+  1221 patrones aplican. Release del arreglo: los escenarios del adversario en
+  `evidencia/r2-binario.txt` (CA-09 elige CL-403 a 1280 × 800; ningún archivo ajeno cambia;
+  `--preferencias` sin archivo sale con 2; aviso sin U+202E; «Capas» dentro de la cinta). Rejilla
+  antes y después en `evidencia/r2-rejilla-seleccion.md` y docs/21 §4.43. Capturas rehechas con su
+  `.commit`: `out/vista-de-cerca/r2-09-iso-cl403`, `07-*`, `08-preferencia-ilegible`.

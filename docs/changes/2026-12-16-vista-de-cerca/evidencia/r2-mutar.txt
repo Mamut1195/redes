@@ -1,0 +1,66 @@
+Mutaciones -Solo del arreglo de la ronda 2 (una por una), 2026-12-16T21:34:25
+lineas-lejanas | salida 0 | Detectada por distant_pipes_are_lines_and_near_ones_are_not Todas las mutaciones fueron detectadas.
+etiquetas | salida 0 | Detectada por las_etiquetas_aparecen_al_acercarse Todas las mutaciones fueron detectadas.
+f18-21e | salida 0 | Detectada por labels_are_spread_with_the_box_they_are_drawn_in    Detectada por a_label_keeps_clear_of_the_other_named_objects    Detectada por a_label_by_the_right_edge_is_spread_on_the_left Todas las mutaciones fueron detectadas.
+terreno-plano | salida 0 | Detectada por el_terreno_queda_ordenado_de_lejos_a_cerca Todas las mutaciones fueron detectadas.
+rejilla-sin-reparto | salida 0 | Detectada por la_rejilla_elige_como_el_recorrido_lineal_mirando_poco Todas las mutaciones fueron detectadas.
+rejilla-pierde-vecinos | salida 0 | Detectada por la_rejilla_elige_lo_mismo_que_el_recorrido_lineal Todas las mutaciones fueron detectadas.
+caja-valvula-sin-profundidad | salida 0 | Detectada por a_valve_box_reads_the_depth_only_when_the_design_declares_it Todas las mutaciones fueron detectadas.
+caja-valvula-origen-generico | salida 0 | Detectada por a_valve_box_reads_the_depth_only_when_the_design_declares_it Todas las mutaciones fueron detectadas.
+cruce-camisa-minima | salida 0 | Detectada por a_crossing_is_its_declared_length_and_sleeve Todas las mutaciones fueron detectadas.
+filtro-lejos-sin-nombre | salida 0 | Detectada por what_a_filter_leaves_is_named_from_afar Todas las mutaciones fueron detectadas.
+planta-valvula-como-nodo | salida 0 | Detectada por symbols_are_blocks_inserted_by_family Todas las mutaciones fueron detectadas.
+clic-por-la-cuerda | salida 0 | Detectada por ca07_ Todas las mutaciones fueron detectadas.
+clic-dos-extremos-delante | salida 0 | Detectada por ca07_a_link_with_an_end_behind_the_camera_is_picked Todas las mutaciones fueron detectadas.
+clic-sin-exageracion | salida 0 | Detectada por ca10_ Todas las mutaciones fueron detectadas.
+clic-nodo-gana-siempre | salida 0 | Detectada por ca09_in_iso Todas las mutaciones fueron detectadas.
+clic-tramo-gana-a-la-marca | salida 0 | Detectada por b2_a_far_node_s_symbol_yields_to_the_run_under_the_click Todas las mutaciones fueron detectadas.
+clic-marca-sin-ancho | salida 0 | Detectada por ca09_a_click_on_the_drawn_body Todas las mutaciones fueron detectadas.
+clic-marca-solo-tapa | salida 0 | Detectada por ca09_a_click_on_the_drawn_body Todas las mutaciones fueron detectadas.
+clic-sin-radio-del-tubo | salida 0 | Detectada por ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe Todas las mutaciones fueron detectadas.
+clic-rejilla-sin-radio-del-tubo | salida 0 | Detectada por ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe Todas las mutaciones fueron detectadas.
+clic-radio-sin-recorte | salida 0 | Detectada por ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe Todas las mutaciones fueron detectadas.
+halo-apagado-sigue-dibujado | salida 0 | Detectada por ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on Todas las mutaciones fueron detectadas.
+halo-apagado-deja-la-luz | salida 0 | Detectada por ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on Todas las mutaciones fueron detectadas.
+halo-apagado-quita-el-anillo | salida 0 | Detectada por ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on Todas las mutaciones fueron detectadas.
+halo-boton-no-cambia | salida 0 | Detectada por ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on Todas las mutaciones fueron detectadas.
+halo-boton-sin-estado | salida 0 | Detectada por ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on Todas las mutaciones fueron detectadas.
+halo-tecla-h-ignorada | salida 0 | Detectada por the_halo_key_does_what_the_button_does Todas las mutaciones fueron detectadas.
+sin-halo-ignorado | salida 0 | Detectada por ca18_sin_halo_starts_without_the_halo Todas las mutaciones fueron detectadas.
+preferencias-sin-tope | salida 0 | Detectada por seg_a_file_past_the_cap_is_refused Todas las mutaciones fueron detectadas.
+preferencias-ausente-ilegible | salida 0 | Detectada por ca19_an_absent_file_gives_the_halo_on Todas las mutaciones fueron detectadas.
+preferencias-vacio-ilegible | salida 0 | Detectada por ca19_an_empty_file_gives_the_halo_on Todas las mutaciones fueron detectadas.
+preferencias-sin-esquema | salida 0 | Detectada por ca19_an_unreadable_file_is_an_error_with_its_cause Todas las mutaciones fueron detectadas.
+preferencias-guarda-de-mas | salida 0 | Detectada por ca19_what_is_written_reads_back_with_only_schema_and_halo Todas las mutaciones fueron detectadas.
+preferencia-ilegible-apaga-el-halo | salida 0 | Detectada por ca19_an_unreadable Todas las mutaciones fueron detectadas.
+snap-lee-la-preferencia | salida 0 | Detectada por ca18_captures_never_reach_the_saved_preference Todas las mutaciones fueron detectadas.
+preferencia-sin-appdata | salida 0 | Detectada por ca19_the_window_finds_the_file Todas las mutaciones fueron detectadas.
+preferencia-recordada-ignorada | salida 0 | Detectada por ca19_the_halo_at_launch_is_the_remembered_one Todas las mutaciones fueron detectadas.
+preferencia-no-se-guarda | salida 0 | Detectada por ca19_turning_the_halo_off_is_remembered Todas las mutaciones fueron detectadas.
+preferencia-escritura-muda | salida 0 | Detectada por fia_a_preference_that_cannot_be_written Todas las mutaciones fueron detectadas.
+preferencias-escribe-sobre-un-archivo-ajeno | salida 0 | Detectada por b1_nothing_is_written_over_a_file_not_read_as_preferences Todas las mutaciones fueron detectadas.
+preferencias-copia-el-valor-ajeno | salida 0 | Detectada por obs1_the_cause_is_in_spanish_and_copies_nothing_of_the_file Todas las mutaciones fueron detectadas.
+preferencias-causa-de-serde | salida 0 | Detectada por obs1_the_cause_is_in_spanish_and_copies_nothing_of_the_file Todas las mutaciones fueron detectadas.
+preferencia-ilegible-se-guarda | salida 0 | Detectada por ca19_an_unreadable_file_starts_with_the_halo_and_says_so Todas las mutaciones fueron detectadas.
+preferencias-toma-otra-opcion-por-archivo | salida 0 | Detectada por b1_preferencias_needs_a_file_that_is_not_another_option Todas las mutaciones fueron detectadas.
+preferencia-aviso-pisa-el-del-proyecto | salida 0 | Detectada por ca19_the_launch_applies_the_remembered_halo Todas las mutaciones fueron detectadas.
+rescate-pierde-el-halo | salida 0 | Detectada por recover_keeps_the_halo_and_its_file Todas las mutaciones fueron detectadas.
+rejilla-en-cada-clic | salida 0 | Detectada por b3_a_click_keeps_the_selection_grid Todas las mutaciones fueron detectadas.
+rejilla-sobrevive-a-la-camara | salida 0 | Detectada por b3_a_click_keeps_the_selection_grid Todas las mutaciones fueron detectadas.
+rejilla-no-descarta-nada | salida 0 | Detectada por ca12_with_20_vertices Todas las mutaciones fueron detectadas.
+rejilla-descarta-lo-que-se-ve | salida 0 | Detectada por ca12_with_20_vertices Todas las mutaciones fueron detectadas.
+caja-visible-sin-lados | salida 1 | SOBREVIVIO: la suite pasa con el codigo roto (ca12_with_20_vertices)
+clic-simbolo-gana-al-tramo | salida 0 | Detectada por b2_a_far_node_s_symbol_yields_to_the_run_under_the_click Todas las mutaciones fueron detectadas.
+clic-simbolo-como-pieza | salida 0 | Detectada por ca09_in_iso_the_app_picks_cl403 Todas las mutaciones fueron detectadas.
+capas-no-cabe | salida 0 | Detectada por b4_every_button_and_caption_of_every_group_lies_inside_the_panel Todas las mutaciones fueron detectadas.
+hornear-cadena-sin-mirar-las-piezas | salida 1 | SOBREVIVIO: la suite pasa con el codigo roto (b5_hornear_cadena_fails_and_leaves_demo)
+hornear-cadena-atajo-sin-piezas | salida 0 | Detectada por b5_hornear_cadena_puts_back_a_piece_demo_lacks Todas las mutaciones fueron detectadas.
+umbral-apoyo-menos-cero | salida 0 | Detectada por obs4_a_negative_zero_threshold_is_refused Todas las mutaciones fueron detectadas.
+fin 2026-12-16T22:08:57
+Repetidas tras reforzar la prueba (CA-12 con una cámara en medio, mirando abajo) y el guion (la comparación de piezas no se cae si falta la horneada):
+caja-visible-sin-lados | salida 0 | Detectada por ca12_with_20_vertices Todas las mutaciones fueron detectadas.
+hornear-cadena-sin-mirar-las-piezas | salida 0 | Detectada por b5_hornear_cadena_fails_and_leaves_demo Todas las mutaciones fueron detectadas.
+hornear-cadena-atajo-sin-piezas | salida 0 | Detectada por b5_hornear_cadena_puts_back_a_piece_demo_lacks Todas las mutaciones fueron detectadas.
+rejilla-no-descarta-nada | salida 0 | Detectada por ca12_with_20_vertices Todas las mutaciones fueron detectadas.
+rejilla-descarta-lo-que-se-ve | salida 0 | Detectada por ca12_with_20_vertices Todas las mutaciones fueron detectadas.
+-Comprobar: Los 1221 patrones aplican.
