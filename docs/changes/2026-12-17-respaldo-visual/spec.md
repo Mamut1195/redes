@@ -93,7 +93,7 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
   de `--scene validar --objeto VL-110 --distancia 2.5` ENTONCES las celdas de TB-110 y TB-111 se
   dibujan en el nivel cercano: sus tubos tienen 12 caras y la junta a la separación de su material,
   con los mismos triángulos que el pintor da a esos segmentos en su nivel completo; con la cámara a
-  200 m las mismas celdas usan el prisma de seis caras y en `--scene iso` el de tres. La histéresis
+  40 m las mismas celdas usan el prisma de seis caras y en `--scene iso` el de tres. La histéresis
   y el presupuesto de triángulos del detalle se respetan como en las demás celdas (una prueba que
   baja el presupuesto ve el nivel cercano ceder primero lejos del pivote).
 - CA-02 DADO la escena del CA-01 CUANDO se leen las normales del nivel cercano ENTONCES la normal de

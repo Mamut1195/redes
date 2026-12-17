@@ -20,7 +20,7 @@ lee. Antes de tocar código, el ticket siembra las huellas de las salidas sobre 
 **Dimensiones:** REN, DAT, PRU, ARQ, UX
 
 **Zona sensible:** escena GPU → adversario corto al terminar (sonda: banco en release, plan con
-presupuesto bajo, cámara a 2,5 m y a 200 m, huellas).
+presupuesto bajo, cámara a 2,5 m y a 40 m, huellas).
 
 **Toca:** núcleo `gltf` (malla cercana de los tubos estáticos), `scene3d` (celda con tres mallas,
 elección por nivel, conteo de celdas cercanas en el plan) y sus pruebas; la app `gpu3d` solo si el
@@ -38,7 +38,7 @@ sus conteos por nivel.
 - [ ] CA-01: con la cámara de `--scene validar --objeto VL-110 --distancia 2.5` sobre la cadena sin
       hornear, las celdas de TB-110 y TB-111 se dibujan en el nivel cercano; sus tubos tienen 12 caras
       y la junta a la separación de su material, con los mismos triángulos que el pintor da a esos
-      segmentos en su nivel completo; a 200 m las mismas celdas usan seis caras y en `--scene iso`
+      segmentos en su nivel completo; a 40 m las mismas celdas usan seis caras y en `--scene iso`
       tres. Con el presupuesto bajado, el nivel cercano cede primero lejos del pivote; la histéresis
       se respeta (una cámara que oscila en el umbral no cambia de nivel cada cuadro).
 - [ ] CA-04 (REN): después del cambio, en release, el banco sigue < 1 000 ms y < 4 000 B por objeto,
