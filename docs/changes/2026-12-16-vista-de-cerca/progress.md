@@ -1,8 +1,8 @@
 # Progreso: Vista de cerca (VR-01, VR-02, VR-03, VR-08)
 
 Rama de integración: `cambio/vista-de-cerca` (sale de `fabrica/retro-2026-12-16`; se entregan juntas)
-Estación actual: revisar, arreglo de la ronda 2 en curso (verify.md: B1–B5 y observaciones 1–4)
-Siguiente paso: arreglo de la ronda 2 (B1–B5 y observaciones 1–4) · lanza: agente · puerta pendiente: ninguna hasta la 3
+Estación actual: revisar, arreglo de la ronda 2 hecho (B1–B5 y observaciones 1–4); falta la ronda de cierre
+Siguiente paso: ronda de cierre de revisar con un revisor nuevo sobre verify.md y el diff del arreglo · lanza: agente · puerta pendiente: ninguna hasta la 3
 Ronda de revisión: —
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -159,7 +159,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   B4: «Capas» corre 120 pt antes de partir la fila (Nodos y Edificios arriba, Halo abajo). B5:
   `hornear-cadena.ps1` comprueba que cada pieza citada (`.glb` y despiece) esté en la caché antes de
   tocar `demo/` y que `demo/` las tenga iguales para decir «no cambia». Mutaciones reapuntadas y 19
-  nuevas en `scripts/mutar.ps1` (1221 patrones aplican). `check` rápido VERDE en 19,3 min.
+  nuevas en `scripts/mutar.ps1` (1221 patrones aplican). `check` rápido VERDE.
 - 16/12, arreglo de la ronda 2, mutaciones y medidas: `mutar.ps1 -Solo` de 57 mutaciones del código
   tocado (`evidencia/r2-mutar.txt`): sobrevivieron `caja-visible-sin-lados` (la prueba de CA-12 gana
   una cámara en medio de la red mirando abajo) y `hornear-cadena-sin-mirar-las-piezas` (la comparación
@@ -169,3 +169,10 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `--preferencias` sin archivo sale con 2; aviso sin U+202E; «Capas» dentro de la cinta). Rejilla
   antes y después en `evidencia/r2-rejilla-seleccion.md` y docs/21 §4.43. Capturas rehechas con su
   `.commit`: `out/vista-de-cerca/r2-09-iso-cl403`, `07-*`, `08-preferencia-ilegible`.
+- 16/12, arreglo de la ronda 2, cierre: demo regrabada con `scripts/demo.ps1 vista-de-cerca -Cambio
+  2026-12-16-vista-de-cerca` y el video de la unión de TB-111 (`--video … --scene validar --objeto TB-111
+  --sin-terreno --distancia 1.5 --duration 6`), los dos con su `.commit`, en
+  `~/.fabrica/demos/redes/2026-12-16-vista-de-cerca/`; `check -Completo` en
+  `evidencia/r2-check-completo.txt`. Queda para VR-17: a 1280 × 800 la barra corta el final del aviso de
+  preferencias ilegibles si la ruta es larga (el aviso entero va en el estado y en `--tree` sale acortado
+  a 72 caracteres, con la ruta al final).
