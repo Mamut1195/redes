@@ -14,7 +14,10 @@
 # Windows PowerShell 5.1 que en PowerShell 7: Get-Content/Set-Content sin -Encoding usan la página
 # ANSI en 5.1 y un patrón con tildes o «³» no casaba. Este archivo lleva BOM por lo mismo: sin él,
 # 5.1 lee sus propios patrones en ANSI.
-# Salida: 1 si alguna mutación **sobrevive** o su patrón ya no aplica; 2 por argumentos;
+# El patrón se busca sensible a mayúsculas y debe aparecer una sola vez; `Todas = $true` declara
+# una mutación que cambia todas sus apariciones. Un mutante que no compila no cuenta como detectado.
+# Salida: 1 si alguna mutación **sobrevive**, no compila o su patrón ya no aplica (o aparece más
+# de una vez sin `Todas`); 2 por argumentos;
 # 3 si un archivo no queda idéntico (hash) al de antes de mutarlo.
 
 param(
@@ -210,6 +213,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/view.rs"
         Patron = 'let \(trozos, arista\) = cut_or_whole\(cx\.section\.as_ref\(\), verts\);'
         Reemplazo = 'let (trozos, arista) = cut_or_whole(None, verts);'
+        Todas = $true
         Prueba = "el_corte_secciona_las_tuberias"
         Que = "dejar de seccionar las tuberias en el corte"
     },
@@ -1338,6 +1342,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/bake.rs"
         Patron = 'Err\(FALLBACK_NOT_A_DATUM\.to_string\(\)\)'
         Reemplazo = 'Ok(Json::Null)'
+        Todas = $true
         Prueba = "a_catalogue_fallback_that_is_not_a_datum_is_reported_not_a_panic"
         Paquete = "redes-core"
         Que = "dibujar sin valor un respaldo de catalogo que no es dato del objeto en un accesorio, sin decirlo (F15-10b)"
@@ -1454,7 +1459,7 @@ $mutaciones = @(
         Nombre = "inspector-peso-despiece-oculto"
         Archivo = "crates/redes-app/src/main.rs"
         Patron = 'if let Some\(weight\) = api::inspector::breakdown_weight_line\(&row\) \{'
-        Reemplazo = 'if let Some(weight) = None::<api::inspector::WeightLine> {'
+        Reemplazo = 'if let Some(weight) = api::inspector::breakdown_weight_line(&row).filter(|_| false) {'
         Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
         Paquete = "redes-app"
         Que = "no mostrar en el inspector el peso de los componentes del despiece (F15-11d)"
@@ -1644,6 +1649,7 @@ $mutaciones = @(
         Archivo = "tools/blender/build_pipe.receta.json"
         Patron = '"sin_fuente_en": \["pead", '
         Reemplazo = '"sin_fuente_en": ['
+        Todas = $true
         Prueba = "only_the_unsourced_lengths_of_the_shape_table_are_amber"
         Paquete = "redes-core"
         Que = "dar por con fuente la longitud de tubo PEAD de la receta (consejo 30/11, F20-03)"
@@ -1809,6 +1815,7 @@ $mutaciones = @(
         Archivo = "tools/blender/build_plant_drying_bed.receta.json"
         Patron = ', y RNE OS\.090 \(Per[^)]*\)'
         Reemplazo = ''
+        Todas = $true
         Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
         Paquete = "redes-core"
         Que = "citar las capas del lecho de secado sin la OS.090 (consejo 01/12, F20-06)"
@@ -1873,6 +1880,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/data/familias.json"
         Patron = '\{"clave": "diametro_interior", "etiqueta"'
         Reemplazo = '{ "clave": "diametro_interior",  "etiqueta"'
+        Todas = $true
         Prueba = "the_registry_file_is_in_its_canonical_form"
         Paquete = "redes-core"
         Que = "dejar data/familias.json fuera de su forma canonica, con otro espaciado en un atributo (F15-03b)"
@@ -2352,6 +2360,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/user_piece.rs"
         Patron = '\.max\(VOLUME_TOLERANCE_M3\)'
         Reemplazo = '.max(0.0)'
+        Todas = $true
         Prueba = "a_small_part_declared_wrong_is_caught_by_the_floor"
         Que = "quitar el piso de 1 cm3 y exigir solo el 0,5 % (consejo de F20-15, Q1)"
     },
@@ -2425,6 +2434,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/breakdown.rs"
         Patron = '\.sin_despiece\s*\.clone\(\)'
         Reemplazo = '.sin_despiece.clone().filter(|_| false)'
+        Todas = $true
         Prueba = "a_piece_without_breakdown_is_drawn_but_not_counted"
         Paquete = "redes-cli"
         Destino = "pieza_propia"
@@ -2860,6 +2870,7 @@ $mutaciones = @(
         Archivo = "crates/redes-app/src/gpu3d.rs"
         Patron = 'let b = select\(u\.t_weights\.z, lit, u\.t_light\.w > 0\.5\);'
         Reemplazo = 'let b = u.t_weights.z;'
+        Todas = $true
         Prueba = "the_gpu_pass_shades_the_terrain_by_the_light"
         Paquete = "redes-app"
         Que = "no sombrear el terreno en el pase GPU (F21-01)"
@@ -5279,6 +5290,7 @@ $mutaciones = @(
         Archivo = "crates/redes-app/src/review_view.rs"
         Patron = 'let reach = radius \+ pipe_reach\(radius\);'
         Reemplazo = 'let reach = radius + PIPE_REACH_BEYOND_PIECE_M;'
+        Todas = $true
         Prueba = "a_buried_valve_fills_its_review_view"
         Paquete = "redes-app"
         Que = "mostrar 4 m de tubo a cada lado de una válvula pequeña (F18-22b)"
@@ -5351,6 +5363,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/view.rs"
         Patron = '\|\| !layers\.filter\.admits_link\(l\)'
         Reemplazo = ''
+        Todas = $true
         Prueba = "the_review_filter_hides_what_it_leaves_out"
         Paquete = "redes-core"
         Que = "dibujar como línea lejana los tramos que el filtro deja fuera (F18-01)"
@@ -5396,6 +5409,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/data/familias.json"
         Patron = '"etiqueta": "Número entradas"'
         Reemplazo = '"etiqueta": "Numero entradas"'
+        Todas = $true
         Prueba = "no_label_of_the_registry_writes_a_known_word_without_its_accent"
         Paquete = "redes-core"
         Que = "volver a rotular el registro sin tilde (F18-03e)"
@@ -7877,6 +7891,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/library_element.rs"
         Patron = '\(length - 1\.0\)\.abs\(\) > AXIS_LENGTH_TOLERANCE'
         Reemplazo = 'false'
+        Todas = $true
         Prueba = "library_element::tests::a_bad_connection_is_named"
         Que = "aceptar una conexion con eje no unitario (F25-01)"
     },
@@ -9958,6 +9973,7 @@ $mutaciones = @(
         Archivo = "crates/redes-app/src/main.rs"
         Patron = 'if self\.rescue_pending\(\) \{'
         Reemplazo = 'if false {'
+        Todas = $true
         Prueba = "ca04_a_current_rescue_is_offered_and_the_review_waits"
         Paquete = "redes-app"
         Que = "guardar responde antes de elegir qué hacer con el rescate (C5, CA-04, D148)"
@@ -10318,6 +10334,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/view.rs"
         Patron = '\(q\.z - zr\) \* k \+ zr\]'
         Reemplazo = '(q.z - zr) * k.min(1.0) + zr]'
+        Todas = $true
         Destino = "escena"
         Prueba = "ca10_"
         Que = "elegir sin la exageracion vertical del dibujo (vista de cerca, CA-10)"
@@ -10732,6 +10749,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/inspector_values.rs"
         Patron = '\.rev\(\)\r?\n\s+\.filter\(\|e\| is_about'
         Reemplazo = '.filter(|e| is_about'
+        Todas = $true
         Prueba = "the_history_of_an_object_is_its_review_changes_newest_first"
         Que = "el historial del objeto sale de la mas vieja a la mas nueva (Paridad CLI-app 02)"
     },
@@ -11745,7 +11763,18 @@ for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
         continue
     }
     $original = $fuente.Text
-    $mutado = [regex]::Replace($original, $m.Patron, $m.Reemplazo, 1)
+    # Sensible a mayusculas y una sola aparicion. `[regex]::Replace(texto, patron, reemplazo, 1)` tomaba
+    # el 1 por RegexOptions.IgnoreCase y cambiaba todas las apariciones (retro 17/12). Un patron que
+    # aparece varias veces falla en vez de mutar la primera: cual es la primera cambia cuando alguien
+    # edita el archivo, y la mutacion pasaria a otro sitio sin que nadie lo vea.
+    $apariciones = [regex]::Matches($original, $m.Patron).Count
+    if ($apariciones -gt 1 -and -not $m.Todas) {
+        Write-Host "   $($m.Nombre): el patron aparece $apariciones veces en $($m.Archivo); hazlo unico o declara Todas = `$true si la mutacion es cambiarlas todas." -ForegroundColor Yellow
+        $sobrevivieron += "$($m.Nombre) (no aplicable: el patron aparece $apariciones veces)"
+        continue
+    }
+    $cuantas = if ($m.Todas) { -1 } else { 1 }
+    $mutado = [regex]::new($m.Patron).Replace($original, $m.Reemplazo, $cuantas)
     if ($mutado -eq $original) {
         Write-Host "   $($m.Nombre): no se pudo aplicar (el patron ya no esta en $($m.Archivo))." -ForegroundColor Yellow
         $sobrevivieron += "$($m.Nombre) (no aplicable)"
@@ -11769,9 +11798,17 @@ for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
         $paquete = "redes-core"
         if ($m.Paquete) { $paquete = $m.Paquete }
         $salida = (& cargo test -p $paquete @destino $m.Prueba 2>&1 | Out-String)
+        # Un mutante que no compila no lo tumbo ninguna prueba: antes contaba como detectado
+        # (`inspector-peso-despiece-oculto` tras quitar `WeightLine` de la fachada, retro 17/12).
+        if ($salida -match 'error\[E\d{4}\]|error: could not compile') {
+            Write-Host "   NO COMPILA: el mutante no llega a las pruebas; reescribe el reemplazo para que compile" -ForegroundColor Red
+            $primerError = ($salida -split "`n" | Where-Object { $_ -match '^error' } | Select-Object -First 1)
+            if ($primerError) { Write-Host "   $($primerError.Trim())" -ForegroundColor Red }
+            $sobrevivieron += "$($m.Nombre) (no compila)"
+        }
         # Un filtro que no casa con ninguna prueba también da "test result: ok. 0 passed": pasó
         # con `registro-acceso-siempre-editable` cuando RD-M9 renombró su prueba (F15-03).
-        if ($salida -match "test result: ok" -and $salida -notmatch "running [1-9]") {
+        elseif ($salida -match "test result: ok" -and $salida -notmatch "running [1-9]") {
             Write-Host "   NINGUNA PRUEBA casa con el filtro '$($m.Prueba)': renombrada o borrada" -ForegroundColor Red
             $sobrevivieron += "$($m.Nombre) (no aplicable: ninguna prueba casa con '$($m.Prueba)')"
         }
@@ -11779,8 +11816,12 @@ for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
             Write-Host "   SOBREVIVIO: la suite pasa con el codigo roto ($($m.Prueba))" -ForegroundColor Red
             $sobrevivieron += $m.Nombre
         }
-        else {
+        elseif ($salida -match "test result: FAILED|error: test failed") {
             Write-Host "   Detectada por $($m.Prueba)" -ForegroundColor Green
+        }
+        else {
+            Write-Host "   SIN VEREDICTO: cargo termino sin resultado de pruebas" -ForegroundColor Red
+            $sobrevivieron += "$($m.Nombre) (sin veredicto de cargo)"
         }
     }
     finally {
