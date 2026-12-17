@@ -535,3 +535,9 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   detectadas (`evidencia/r2-mutar-solo.txt`); 30 del código tocado corridas como `mutar.ps1` y leído su
   `cargo`: las 30 compilan y las tumba una prueba (`evidencia/r2-mutacion-detalle.txt`). La UI no
   cambia (ninguna línea de `redes-app`): sin capturas nuevas de CA-25.
+- Verificado (ronda 2, sobre 01b7badb): `scripts/check.ps1 -Completo` VERDE en 39,3 min, con el paso nuevo
+  «binario redes» (`evidencia/r2-check-completo.txt`). Demo regrabada con `scripts/demo.ps1 paridad-cli-app`:
+  `file:///C:/Users/Jonnathan/.fabrica/demos/redes/cambio-paridad-cli-app/paridad-cli-app.mp4`, `.commit`
+  01b7badb (el aviso de árbol sucio era solo este archivo de evidencia sin commit); último fotograma revisado
+  (`proyecto rescate` y las huellas iguales). El script guarda ahora en la carpeta `cambio-paridad-cli-app`
+  (nombre de la rama); el video de 1133d9f6 sigue en `2026-12-17-paridad-cli-app/`.
