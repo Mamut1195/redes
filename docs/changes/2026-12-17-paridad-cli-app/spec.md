@@ -372,6 +372,12 @@ orquestador en progress.md); ninguna de estas pruebas cambia lo que afirma de ot
 - `crates/redes-cli/tests/objeto_ver.rs` — ticket 11: un `assert_eq!(… .is_string(), true)` pasa a
   `assert!` sin cambiar lo que afirma, para devolver `clippy::all` a su línea base de 18
   (`bool_assert_comparison`).
+- `crates/redes-cli/tests/rescate.rs` — ticket 09: el comentario del módulo decía «The CLI never
+  reads nor removes the rescue», que D148 enmendada (D-2 (a)) deja de ser cierto; ahora dice que
+  `proyecto rescate` lo lee solo para mostrarlo. Su prueba CA-08 no cambia; las de CA-21 se añaden.
+- `crates/redes-core/tests/banco.rs` — ticket 11: gana la fase `banco_densidad_en_un_punto` con
+  `#[ignore]`: es nueva, a mano (arma un terreno de 5 M de puntos), como las otras fases ignoradas
+  del banco; ninguna fase existente se apaga.
 
 ## Fuera de alcance
 - Deshacer y rehacer desde la CLI (docs/25 §2.2, ratificado el 17/12), y volver a una revisión
