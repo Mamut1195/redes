@@ -253,6 +253,7 @@ function Invoke-FullCheck {
     Invoke-Step "release" { cargo build --release -p redes-app -p redes-cli }
     Invoke-Step "capa oficial (estricta)" { & ./target/release/redes.exe biblioteca validar --capa biblioteca-oficial --estricto }
     Invoke-Step "banco (20k tramos, release)" { cargo test --release -p redes-core --test banco -- --nocapture }
+    Invoke-Step "lecturas de punta a punta (CA-29, 20k tramos, release)" { cargo test --release -p redes-cli --test banco_lectura -- --ignored --nocapture }
 }
 
 if ($Completo) { Invoke-FullCheck } else { Invoke-QuickCheck }

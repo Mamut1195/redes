@@ -42,6 +42,7 @@ Estado: activo · pendiente · línea base (N) · texto.
 | DXF de ida y vuelta | prueba | `dxf_round_trip` | check, CI | activo |
 | Biblioteca oficial inválida | prueba | `redes biblioteca validar --capa biblioteca-oficial --estricto` | CI | activo |
 | Rendimiento empeora | prueba | banco de 20k tramos (`--test banco`, release) | CI | activo (texto: comparar con docs/21) |
+| Una lectura de la CLI (`objeto ver` de un nodo y de un tramo, `proyecto historial --codigo`) pasa de 1 000 ms de punta a punta con 20k tramos y un journal de 20 000 entradas (Paridad CLI–app, CA-29) | prueba | `crates/redes-cli/tests/banco_lectura.rs` (`#[ignore]`, release: el binario real, mediana de 7 corridas) | `check -Completo` (paso «lecturas de punta a punta»), CI | activo (cifras en docs/21) |
 | Una prueba no detecta el cambio que dice proteger | mutación | `scripts/mutar.ps1`, 0 sobrevivientes | ticket (`-Solo`), por bloque, CI | activo |
 | Tests de otra feature borrados, apagados o cambiados sin estar en la spec | prueba | `tools/fabrica/regresion.py diff` (también `#[test]` borrados en `src/**/*.rs`, retro 16/12) y `comparar` (traduce ids de cargo a archivos, retro 16/12) | revisar | activo |
 | Un CA nombrado solo por tests Rust en `src/` (`tests.rs`, `#[cfg(test)] mod`) sale como «sin test» | prueba | `tools/fabrica/documentos.py tests` cuenta las líneas añadidas dentro de `#[test]` o `#[cfg(test)]` (retro 16/12) | revisar | activo |
@@ -175,7 +176,7 @@ Dos niveles (decisión del 14/12), en `scripts/check.ps1` (pendiente de escribir
   primera vez (compila las guardias y la CLI) y 9,6 min con un cambio en `redes-core` (531 s de pruebas).
 - `check -Completo`: lo mismo que el job `calidad` del CI, que ahora solo llama a este script (fmt, clippy
   de los tres crates con la línea base de `clippy::all` y del núcleo sin demos, `cargo test --workspace`,
-  release, biblioteca oficial `--estricto`, banco) más los lints de documentos y hallazgos. Va antes de
+  release, biblioteca oficial `--estricto`, banco y las lecturas de la CLI de punta a punta, CA-29) más los lints de documentos y hallazgos. Va antes de
   `revisar` y de abrir un PR, y en el CI. Medido el 14/12 con el release desde cero
   (`docs/fabrica/evidencia/check-2026-12-14.txt`): 29,9 min, de ellos 865 s de release, 499 s de pruebas y 394 s
   de banco.
