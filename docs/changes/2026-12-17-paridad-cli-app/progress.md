@@ -103,3 +103,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   píxel y con el mismo árbol. `scripts/check.ps1` VERDE (el paso documentos pedía evidencia de la
   cifra de duración de la línea «Verificado (ticket 01)»: se quitó la cifra).
 - Siguiente: ticket 03.
+- 17/12, orquestador: las tres pruebas del ticket 02 que pasan de la app al núcleo con el mismo nombre y lo mismo que afirman (`the_inspector_weighs_only_with_a_declared_density`, que además gana una afirmación; `the_inspector_counts_the_grid_nodes_of_the_terrain`; `a_flume_shows_the_function_the_design_declares_or_a_dash`) se aceptan como movidas; el ticket 12 las añade, con la línea de `cli_equals_app.rs` del 01, a «Tests existentes que cambian» de la spec. La densidad con 5 millones de puntos la mide el ticket 11.
