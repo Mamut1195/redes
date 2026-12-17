@@ -240,3 +240,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   tope de 100, comando recortado), todas detectadas (`out/paridad-cli-app/mutar-06.log`).
   `scripts/check.ps1` VERDE (`out/paridad-cli-app/check-06.log`).
 - Siguiente: ticket 07.
+- 17/12, orquestador sobre el ticket 06: D154 («las órdenes de lectura no son `op` nuevos») entra en el ticket 12. `proyecto historial --codigo` debe tratar el código como el resto de la CLI, sin distinguir mayúsculas (D11): si el objeto está vivo se usa su código canónico y la igualdad con el inspector se mantiene; si no, se compara sin mayúsculas contra el journal. Lo hace el ticket 11 (entradas), con su prueba.
