@@ -160,6 +160,23 @@ pub fn coarse_static_pipes(
     out
 }
 
+/// The links of [`coarse_static_pipes`] as the painter draws them close up: twelve sides and a
+/// joint every [`parts::separacion_juntas`] of their material (level 2, VR-04). The GPU scene
+/// draws them in the cells that are near on screen; no export reads them (D21).
+pub fn near_static_pipes(
+    p: &Project,
+    drawn_elsewhere: &std::collections::HashSet<crate::model::ElementId>,
+    anchors: &crate::pipe_layout::NodeAnchors,
+) -> Malla {
+    let mut out = Malla::default();
+    let pipes = StaticPipes {
+        drawn_elsewhere,
+        anchors,
+    };
+    push_static_pipes(p, &mut out, &mut FamilyTable::default(), &pipes, 2);
+    out
+}
+
 fn push_static_triangles(
     p: &Project,
     con_terreno: bool,
@@ -172,8 +189,8 @@ fn push_static_triangles(
     push_surroundings(p, con_terreno, out, families, &a_local);
 }
 
-/// The links the static geometry draws, at `lod` (1: six sides; 0: three, see
-/// [`parts::tuberia_de_material`]).
+/// The links the static geometry draws, at `lod` (2: twelve sides and joints; 1: six sides; 0:
+/// three, see [`parts::tuberia_de_material`]).
 fn push_static_pipes(
     p: &Project,
     out: &mut Malla,

@@ -3145,10 +3145,47 @@ $mutaciones = @(
     @{
         Nombre = "escena-tubos-sin-version-gruesa"
         Archivo = "crates/redes-core/src/scene3d.rs"
-        Patron = 'let mesh = if level == LOD_BOX \{'
-        Reemplazo = 'let mesh = if false {'
-        Prueba = "far_pipe_cells_draw_coarse_and_near_ones_fine"
-        Que = "dibujar siempre los tubos finos en las celdas lejanas (F21-12)"
+        Patron = 'LOD_BOX => self\.coarse,'
+        Reemplazo = 'LOD_BOX => self.mesh,'
+        Prueba = "ca01_the_cells_of_vl110_draw_the_painters_full_pipe_close_up"
+        Destino = "respaldo_visual"
+        Que = "dibujar siempre los tubos finos en las celdas lejanas (F21-12; reapuntada en VR-04)"
+    }
+    @{
+        Nombre = "celda-cercana-de-seis-caras"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '_ => self\.near,'
+        Reemplazo = '_ => self.mesh,'
+        Prueba = "ca01_the_cells_of_vl110_draw_the_painters_full_pipe_close_up"
+        Destino = "respaldo_visual"
+        Que = "el nivel cercano de la celda vuelve a dar la malla de seis caras (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "celda-cercana-sin-juntas"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'push_static_pipes\(p, &mut out, &mut FamilyTable::default\(\), &pipes, 2\);'
+        Reemplazo = 'push_static_pipes(p, &mut out, &mut FamilyTable::default(), &pipes, 1);'
+        Prueba = "ca01_the_cells_of_vl110_draw_the_painters_full_pipe_close_up"
+        Destino = "respaldo_visual"
+        Que = "armar los tubos cercanos de la escena a nivel 1, sin juntas ni doce caras (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "celda-cercana-fuera-del-presupuesto"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '\.map\(\|level\| u64::from\(batch\.at\(level\)\.index_count / 3\)\),'
+        Reemplazo = '.map(|level| u64::from(batch.at(level.min(LOD_SIMPLE)).index_count / 3)),'
+        Prueba = "ca01_under_a_lowered_budget_the_near_level_gives_way_far_from_the_pivot"
+        Destino = "respaldo_visual"
+        Que = "la celda no cuenta los triangulos de su malla cercana en el presupuesto (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "celdas-cercanas-sin-contar"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'plan\.near_batches \+= usize::from\(level == LOD_FULL\);'
+        Reemplazo = 'plan.near_batches += usize::from(false);'
+        Prueba = "ca01_under_a_lowered_budget_the_near_level_gives_way_far_from_the_pivot"
+        Destino = "respaldo_visual"
+        Que = "el plan no cuenta las celdas dibujadas en el nivel cercano (VR-04)"
     }
     @{
         Nombre = "modelo-caja-sin-girar"
