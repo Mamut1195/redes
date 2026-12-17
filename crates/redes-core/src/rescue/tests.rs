@@ -318,3 +318,21 @@ fn a_project_is_not_read_as_a_rescue() {
     let e = read_rescue_from(&storage, project_path()).unwrap_err();
     assert_eq!(e.code(), ErrorCode::ProjectSchema, "{e}");
 }
+
+/// CA-21 (Paridad CLI–app 09): a rescue is recoverable only over the revision it started from,
+/// whatever it carries; the window and `proyecto rescate` ask this one rule.
+#[test]
+fn ca21_a_rescue_is_recoverable_only_from_the_revision_on_disk() {
+    let storage = MemoryStorage::new();
+    let mut p = opened(&storage, &crate::demo::project().unwrap());
+    let base = p.revision;
+    observe(&mut p, 0);
+    write_rescue_in(&storage, &p, project_path(), base).unwrap();
+    let rescue = read_rescue_from(&storage, project_path()).unwrap().unwrap();
+    assert!(rescue.recoverable(base));
+    assert!(!rescue.recoverable(base + 1));
+    assert!(
+        !rescue.recoverable(p.revision),
+        "its own revision is not the one on disk"
+    );
+}

@@ -33,6 +33,13 @@ impl RescueFile {
     pub fn changes(&self) -> u64 {
         self.project.revision.saturating_sub(self.revision_base)
     }
+
+    /// Whether the window offers it back (Recuperar) over a `.redes` whose revision on disk is
+    /// `on_disk`: it started from that revision, so nobody saved since. «Newer» is the revision,
+    /// never the file's time (D148). The window and `redes proyecto rescate` ask this same rule.
+    pub fn recoverable(&self, on_disk: u64) -> bool {
+        self.revision_base == on_disk
+    }
 }
 
 #[derive(Serialize)]

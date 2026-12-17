@@ -278,7 +278,7 @@ pub mod preferencias {
 
 /// Differences between two projects.
 pub mod diferencias {
-    pub use crate::diff::{Clase, Opciones, a_csv, comparar};
+    pub use crate::diff::{Clase, Diff, Opciones, a_csv, comparar};
 }
 
 /// Families of objects and their sheets.

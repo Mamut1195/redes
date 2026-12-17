@@ -77,7 +77,7 @@ Dentro del visor:
 | Deshacer / rehacer | Cinta → **Proyecto** → **Archivo**: **Deshacer** y **Rehacer**, 20 pasos: observar, cerrar una observación, aprobar, el modelo asignado, la superficie de referencia y cada ajuste del aspecto del terreno. Cada cambio es un comando del proyecto, el mismo que escribe la CLI, y queda en el journal; deshacer devuelve también el journal (D46 P7, F15-14c) |
 | Guardar la revisión | Cinta → **Proyecto** → **Archivo** → **Guardar** (aparece `Guardar *` si hay cambios). Se guarda en segundo plano: mientras escribe, el botón dice «Guardando…» y la barra «guardando…», y la ventana sigue respondiendo. Lo que se edite mientras tanto queda como «cambios sin guardar»; cerrar la ventana espera a que termine. La app retiene el `.redes` solo mientras escribe: si otro proceso (una orden de la CLI, otro agente) lo guardó después de que la ventana lo abriera o lo guardara, el guardado se rechaza sin escribir nada y la barra dice «El .redes cambió en disco (revisión R; esta ventana abrió la B): no se guardó nada; sus cambios siguen en la ventana»; la ventana sigue con «cambios sin guardar» (D147) y, si se cierra, esos cambios quedan en el rescate (abajo). `Ctrl S` hace lo mismo que el botón, con sus avisos; sin archivo, el mismo aviso. Un fallo interno del guardado (`E_INTERNO`) se dice en la barra y la ventana sigue viva con sus cambios: se vuelve a guardar (D148) |
 | Deshacer y rehacer con el teclado | `Ctrl Z` deshace y `Ctrl Y` rehace, lo mismo que los botones de la cinta y con sus avisos («Nada que deshacer»). Con el foco en un campo de texto (el de la observación), las teclas son del campo y no tocan el proyecto (D148) |
-| Cerrar sin guardar: el rescate | Al cerrar o salir con «cambios sin guardar» (también si el último guardado falló), la app espera los guardados en curso y escribe junto al `.redes` el archivo de rescate `<nombre del .redes>.rescate` (de `la-esperanza.redes`, `la-esperanza.redes.rescate`; esquema `redes.rescate/1`: la revisión de la que partió la ventana y el proyecto completo). Nunca escribe el `.redes` y no se autoguarda nada mientras se revisa. Sin cambios, o en la demostración sin archivo, no escribe nada. Al abrir, si el rescate partió de la revisión que el `.redes` tiene en disco, la app pregunta antes de dejar revisar: **Recuperar** pone esos cambios en la ventana, todavía sin guardar (el rescate se borra al guardar bien); **Descartar** lo borra y abre el `.redes` como está. Si alguien guardó el `.redes` después, el rescate no se carga: **Conservar** lo deja en disco (el próximo cierre con cambios lo reemplaza) y **Descartar** lo borra. Uno que no se puede leer se dice en la barra con su ubicación y se deja. Mientras exista un rescate, guardar el `.redes` (app o CLI) no borra los archivos de terreno u ortofoto que cita; la CLI nunca lo lee ni lo borra. Límite: si escribir el rescate falla al cerrar (disco lleno, carpeta de solo lectura), Rune no deja avisar; no queda un rescate a medias y el `.redes` no se toca (D148) |
+| Cerrar sin guardar: el rescate | Al cerrar o salir con «cambios sin guardar» (también si el último guardado falló), la app espera los guardados en curso y escribe junto al `.redes` el archivo de rescate `<nombre del .redes>.rescate` (de `la-esperanza.redes`, `la-esperanza.redes.rescate`; esquema `redes.rescate/1`: la revisión de la que partió la ventana y el proyecto completo). Nunca escribe el `.redes` y no se autoguarda nada mientras se revisa. Sin cambios, o en la demostración sin archivo, no escribe nada. Al abrir, si el rescate partió de la revisión que el `.redes` tiene en disco, la app pregunta antes de dejar revisar: **Recuperar** pone esos cambios en la ventana, todavía sin guardar (el rescate se borra al guardar bien); **Descartar** lo borra y abre el `.redes` como está. Si alguien guardó el `.redes` después, el rescate no se carga: **Conservar** lo deja en disco (el próximo cierre con cambios lo reemplaza) y **Descartar** lo borra. Uno que no se puede leer se dice en la barra con su ubicación y se deja. Mientras exista un rescate, guardar el `.redes` (app o CLI) no borra los archivos de terreno u ortofoto que cita. La CLI solo lo lee para mostrarlo con `redes proyecto rescate` (§ 5.1): nunca lo carga, lo borra ni lo cambia; Recuperar, Descartar y Conservar son de la ventana. Límite: si escribir el rescate falla al cerrar (disco lleno, carpeta de solo lectura), Rune no deja avisar; no queda un rescate a medias y el `.redes` no se toca (D148) |
 
 ### Vista GPU, pintor y tarjeta gráfica (F21-11)
 
@@ -460,7 +460,7 @@ si el proceso que lo tenía muere, el siguiente lo toma al instante. Junto al `.
 abrió, se rechaza con `E_PROJ_CAMBIO_EN_DISCO` (salida 5) y no se escribe ningún archivo; la pista
 dice que se vuelva a correr la orden, que abrirá la revisión vigente.
 Si el cerrojo no se puede tomar (una carpeta de solo lectura, una ruta de red sin bloqueos), solo
-corre sin él una orden que no escribe nada: `validar`, `proyecto info`, `proyecto historial`, `objeto lista`,
+corre sin él una orden que no escribe nada: `validar`, `proyecto info`, `proyecto historial`, `proyecto rescate`, `objeto lista`,
 `objeto ver`, `superficie listar`, `terreno aspecto` sin cambios, y `cantidades`, `perfil` y `acta` sin archivo de salida; responde con el
 aviso `W_SIN_CERROJO` y el motivo. Una que guardaría el proyecto o escribiría un archivo (`vista`,
 `exportar`, `biblioteca hornear`, `cantidades --csv`, `perfil`/`acta --salida`), aunque sea en otra
@@ -500,6 +500,7 @@ redes proyecto nuevo --nombre "Alcantarillado Norte" --crs EPSG:32717 --salida n
 redes proyecto demo --salida la-esperanza.redes
 redes proyecto info --pretty
 redes proyecto historial --codigo VL-111   # el journal, la más nueva primero (--limite N, 100 por omisión)
+redes proyecto rescate          # el rescate que dejó la app junto al .redes, sin tocarlo
 # proyecto info: capas {agua, comun, saneamiento} = la lista «Capas» de la app;
 # terreno.nodos_malla = «de ellos, nodos de malla» del inspector (null si el terreno no viene de una malla)
 redes proyecto aprobar          # falla si quedan objetos pendientes (E_STATE_PENDING) u observados, con observaciones abiertas (E_STATE_OBSERVED)
@@ -530,6 +531,29 @@ nada; corre sin cerrojo (`W_SIN_CERROJO`, D147):
   vacía con `ok:true`. El código se compara tal cual (distingue mayúsculas), como el inspector.
 - `--limite N` (100 por omisión): las N más nuevas; `total` cuenta todas las que corresponden y
   `truncado` dice si quedaron fuera. `--limite 0` o negativo: `E_ARG_INVALID` (código 2).
+
+**Rescate de la app: `proyecto rescate`** (Paridad CLI–app, `command` `proyecto.rescate`, D148).
+Dice si hay un rescate junto al `.redes` abierto (`<nombre del .redes>.rescate`, la ruta sale del
+`.redes`: no hay opción para darla), de qué revisión partió, la del `.redes`, si la app lo
+ofrecería para **Recuperar** y qué cambia por objeto frente al `.redes`, con la forma de
+`proyecto diff` (`a` es el `.redes`, `b` el rescate; tolerancias por omisión). Solo lee: nunca lo
+carga en el proyecto, ni lo borra, ni lo cambia; corre sin cerrojo (`W_SIN_CERROJO`, D147):
+
+```json
+{ "existe": true, "archivo": "C:\\obra\\p.redes.rescate",
+  "revision_base": 0, "revision_redes": 0, "recuperable": true, "cambios": 2,
+  "diferencias": { "a": { "archivo": "C:\\obra\\p.redes", "nombre": "Redes La Esperanza", "revision": 0 },
+                   "b": { "archivo": "C:\\obra\\p.redes.rescate", "nombre": "Redes La Esperanza", "revision": 2 },
+                   "resumen": { "altas": 0, "bajas": 0, "modificados": 2, "cambios_revision": 3, … },
+                   "altas": [], "bajas": [], "modificados": [ … ] } }
+```
+
+- `recuperable` es la regla de la ventana: el rescate partió de la revisión que el `.redes` tiene
+  en disco (`revision_base` = `revision_redes`). Si alguien guardó después, `false`: la app lo
+  ofrece solo para Conservar o Descartar. `cambios` cuenta las revisiones que lleva sobre su base.
+- Sin rescate: `existe:false`, `ok:true`, `revision_base`, `cambios` y `diferencias` en `null`.
+- Uno que no se puede leer falla con el código que da leerlo, el mismo que abrir un `.redes`
+  dañado (`E_FMT_PARSE`, `E_PROJ_SCHEMA`…), salida distinta de 0; el archivo queda como estaba.
 
 ### 5.2 Importar
 

@@ -32,7 +32,7 @@ pub(crate) const CHOOSE_FIRST: &str =
 pub(crate) fn on_opening(path: &Path, opened_at: u64) -> (Option<RescueOffer>, Option<String>) {
     match api::leer_rescate(path) {
         Ok(None) => (None, None),
-        Ok(Some(rescue)) if is_current(&rescue, opened_at) => {
+        Ok(Some(rescue)) if rescue.recoverable(opened_at) => {
             (Some(RescueOffer::Current(Box::new(rescue))), None)
         }
         Ok(Some(rescue)) => (
@@ -44,11 +44,6 @@ pub(crate) fn on_opening(path: &Path, opened_at: u64) -> (Option<RescueOffer>, O
         ),
         Err(e) => (None, Some(unreadable_notice(path, &e))),
     }
-}
-
-/// «Newer» is the revision, never the file's time (D148): the rescue started from what is on disk.
-fn is_current(rescue: &api::Rescate, on_disk: u64) -> bool {
-    rescue.revision_base == on_disk
 }
 
 fn unreadable_notice(path: &Path, e: &api::RedesError) -> String {

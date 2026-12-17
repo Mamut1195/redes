@@ -827,6 +827,11 @@ expression: schema
         "nombre": "proyecto historial"
       },
       {
+        "argumentos": [],
+        "descripcion": "El rescate que dejó la app junto al `.redes` al cerrar con cambios sin guardar: si existe, de qué revisión partió, la del `.redes`, si la app lo ofrecería para Recuperar y qué cambia por objeto, como `proyecto diff`. Solo lee: no lo carga, no lo borra ni lo cambia",
+        "nombre": "proyecto rescate"
+      },
+      {
         "argumentos": [
           {
             "ayuda": "Entrega anterior",

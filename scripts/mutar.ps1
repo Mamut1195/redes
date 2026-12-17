@@ -9937,8 +9937,8 @@ $mutaciones = @(
     }
     @{
         Nombre = "rescate-abrir"
-        Archivo = "crates/redes-app/src/rescue_window.rs"
-        Patron = 'rescue\.revision_base == on_disk'
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'self\.revision_base == on_disk'
         Reemplazo = 'true'
         Prueba = "ca07_an_old_rescue_is_kept_or_discarded_never_loaded"
         Paquete = "redes-app"
@@ -9946,8 +9946,8 @@ $mutaciones = @(
     }
     @{
         Nombre = "rescate-abrir"
-        Archivo = "crates/redes-app/src/rescue_window.rs"
-        Patron = 'rescue\.revision_base == on_disk'
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'self\.revision_base == on_disk'
         Reemplazo = 'false'
         Prueba = "ca04_a_current_rescue_is_offered_and_the_review_waits"
         Paquete = "redes-app"
@@ -11106,8 +11106,8 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "historial-escribe"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = 'ProyectoCmd::Info \| ProyectoCmd::Historial \{ \.\. \} \| ProyectoCmd::Aprobar'
-        Reemplazo = 'ProyectoCmd::Info | ProyectoCmd::Aprobar'
+        Patron = '\| ProyectoCmd::Historial \{ \.\. \}\r?\n'
+        Reemplazo = ''
         Paquete = "redes-cli"
         Destino = "historial"
         Prueba = "ca27_the_history_reads_without_the_lock_and_writes_nothing"
@@ -11393,6 +11393,54 @@ $1to: end_code(p, l.from),'
         Destino = "lista_info_perfil"
         Prueba = "ca20_the_profile_of_the_collector_through_a_link_or_a_manhole"
         Que = "perfil --colector no resuelve un pozo por su primer tramo, como la tira de perfil (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "rescate-recuperable-sin-base"
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'self\.revision_base == on_disk'
+        Reemplazo = 'on_disk == on_disk'
+        Prueba = "ca21_a_rescue_is_recoverable_only_from_the_revision_on_disk"
+        Que = "un rescate es recuperable aunque partiera de otra revisión (Paridad CLI-app 09, D148)"
+    },
+    @{
+        Nombre = "rescate-cli-recuperable-sin-base"
+        Archivo = "crates/redes-cli/src/rescate.rs"
+        Patron = '"recuperable": rescue\.recoverable\(p\.revision\),'
+        Reemplazo = '"recuperable": true,'
+        Paquete = "redes-cli"
+        Destino = "rescate"
+        Prueba = "ca21_a_rescue_from_another_revision_is_not_recoverable"
+        Que = "proyecto rescate dice recuperable sin mirar la revisión base (Paridad CLI-app 09)"
+    },
+    @{
+        Nombre = "rescate-ilegible-como-ausente"
+        Archivo = "crates/redes-cli/src/rescate.rs"
+        Patron = 'Err\(e\) => return failed\(&e\),'
+        Reemplazo = 'Err(_) => None,'
+        Paquete = "redes-cli"
+        Destino = "rescate"
+        Prueba = "ca21_an_unreadable_rescue_fails_with_its_code_and_stays"
+        Que = "un rescate ilegible da ok:true con existe:false (Paridad CLI-app 09)"
+    },
+    @{
+        Nombre = "rescate-diff-consigo-mismo"
+        Archivo = "crates/redes-cli/src/rescate.rs"
+        Patron = 'Side::new\(path, p\),'
+        Reemplazo = 'Side::new(path, &rescue.project),'
+        Paquete = "redes-cli"
+        Destino = "rescate"
+        Prueba = "ca21_a_rescue_from_the_revision_on_disk_is_recoverable_with_its_changes"
+        Que = "proyecto rescate compara el rescate consigo mismo (Paridad CLI-app 09)"
+    },
+    @{
+        Nombre = "rescate-escritora"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\| ProyectoCmd::Rescate\r?\n'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Destino = "rescate"
+        Prueba = "ca27_the_rescue_reads_without_the_lock_and_writes_nothing"
+        Que = "proyecto rescate se trata como orden que escribe y no corre sin cerrojo (Paridad CLI-app 09)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

@@ -37,6 +37,7 @@ mod objeto_ver;
 mod observaciones;
 mod perfil;
 mod reimportar;
+mod rescate;
 mod superficie;
 mod svg;
 mod terreno;
@@ -227,6 +228,10 @@ enum ProyectoCmd {
         #[arg(long, default_value_t = historial::DEFAULT_LIMIT, allow_negative_numbers = true)]
         limite: i64,
     },
+    /// El rescate que dejó la app junto al `.redes` al cerrar con cambios sin guardar: si existe,
+    /// de qué revisión partió, la del `.redes`, si la app lo ofrecería para Recuperar y qué cambia
+    /// por objeto, como `proyecto diff`. Solo lee: no lo carga, no lo borra ni lo cambia.
+    Rescate,
     /// Compara dos entregas: altas, bajas y cambios por objeto (emparejados por código).
     Diff {
         /// Entrega anterior.
@@ -788,7 +793,7 @@ fn refused_without_lock(command: &str, why: &RedesError) -> Envelope {
     Envelope::from_error(command, why, WITHOUT_LOCK_HINT)
 }
 
-const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, proyecto historial, objeto lista, superficie listar, terreno aspecto sin cambios; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
+const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, proyecto historial, proyecto rescate, objeto lista, superficie listar, terreno aspecto sin cambios; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
 
 /// Whether `cmd` writes a file of its own while it runs, besides the `.redes` that `run` saves:
 /// a bake's pieces and manifest, an export, a view, a CSV. Without the `.redes`'s lock such a
@@ -803,7 +808,10 @@ fn writes_files_while_running(cmd: &Cmd) -> bool {
         Cmd::Biblioteca { cmd } => !matches!(cmd, BibliotecaCmd::Fijar { .. }),
         Cmd::Proyecto { cmd } => !matches!(
             cmd,
-            ProyectoCmd::Info | ProyectoCmd::Historial { .. } | ProyectoCmd::Aprobar
+            ProyectoCmd::Info
+                | ProyectoCmd::Historial { .. }
+                | ProyectoCmd::Rescate
+                | ProyectoCmd::Aprobar
         ),
         // They change the project only through the channel, and `run` alone saves it; an
         // import's terrain or orthophoto files are written by that save (D50).
@@ -937,6 +945,9 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         Cmd::Proyecto {
             cmd: ProyectoCmd::Historial { codigo, limite },
         } => historial::ejecutar(p, codigo.as_deref(), limite),
+        Cmd::Proyecto {
+            cmd: ProyectoCmd::Rescate,
+        } => rescate::ejecutar(p, path),
         Cmd::Importar { cmd } => importar(p, path, cmd, dry),
         Cmd::Aplicar(a) => aplicar::ejecutar(p, &a, dry),
         Cmd::Objeto { cmd } => objeto(p, path, cmd, dry),
@@ -1631,6 +1642,7 @@ fn command_id(c: &Cmd) -> &'static str {
             ProyectoCmd::Catalogo { .. } => "proyecto.catalogo",
             ProyectoCmd::Info => "proyecto.info",
             ProyectoCmd::Historial { .. } => historial::COMMAND,
+            ProyectoCmd::Rescate => rescate::COMMAND,
             ProyectoCmd::Diff { .. } => "proyecto.diff",
             ProyectoCmd::Aprobar => "proyecto.aprobar",
         },

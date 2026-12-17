@@ -20,7 +20,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 06 | construido | cambio/paridad-cli-app | (este commit) |
 | 07 | construido | cambio/paridad-cli-app | (este commit) |
 | 08 | construido | cambio/paridad-cli-app | 2c6ddf05 + (este commit) |
-| 09 | listo | — | — |
+| 09 | construido | cambio/paridad-cli-app | (este commit) |
 | 10 | listo | — | — |
 | 11 | listo | — | — |
 | 12 | listo | — | — |
@@ -318,3 +318,36 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   (`out/paridad-cli-app/check-08.log`).
 - Siguiente: ticket 09.
 - 17/12, orquestador sobre el ticket 08: aceptados la exclusión de `--colector` resuelta en el sobre (no con clap), `red` en orden alfabético del JSON, `--red` sin distinguir mayúsculas y la pista de `perfil` con las tres formas.
+- Hecho (ticket 09): `redes proyecto rescate` (módulo `crates/redes-cli/src/rescate.rs`, `command`
+  `proyecto.rescate`, sin opciones: la ruta sale de `api::ruta_de_rescate` del `.redes` abierto).
+  Lee con `api::leer_rescate` (la validación de un `.redes`); `data`: `existe`, `archivo`,
+  `revision_base`, `revision_redes`, `recuperable`, `cambios` (revisiones sobre la base) y
+  `diferencias` con la forma de `proyecto diff` (`a` el `.redes`, `b` el rescate, `Opciones` por
+  omisión). Sin rescate: `existe:false`, nulos y `ok:true`; ilegible: `ok:false` con el código de
+  leerlo (`E_FMT_PARSE`, `E_PROJ_SCHEMA`), salida ≠ 0. Un rescate de otra revisión también lleva
+  sus `diferencias` frente al `.redes` vigente. `writes_files_while_running` lo nombra como de
+  solo lectura y la pista de `W_SIN_CERROJO` lo cita. Núcleo: la regla de la ventana baja a
+  `RescueFile::recoverable` (`rescue.rs`); `rescue_window::on_opening` la llama (se quita
+  `is_current`). `diff.rs` de la CLI separa `comparison(Side, Side, &Opciones)` de la lectura de
+  los dos archivos; `api::diferencias` exporta `Diff`. D148 enmendada en docs/22 (D-2 (a)).
+- Pruebas nuevas: binario real en `crates/redes-cli/tests/rescate.rs` (archivo existente; su
+  prueba CA-08 no cambia, solo el comentario del módulo): CA-21 recuperable (rescate escrito por
+  `api::escribir_rescate` con una observación y una aprobación; `diferencias` = `proyecto diff` del
+  `.redes` contra el proyecto rescatado guardado aparte), de otra revisión, ausente, ilegible (dos
+  casos); SEG sin opción de ruta (`--archivo` → uso, código 2); CA-27 en carpeta de solo lectura;
+  huella de todos los archivos de la carpeta (sin el cerrojo) antes y después en cada una. Núcleo:
+  `ca21_a_rescue_is_recoverable_only_from_the_revision_on_disk`. Corridas primero en rojo (5 de 7
+  fallaban: subcomando desconocido). Ninguna prueba existente cambia.
+- Golden de `redes esquema`: gana solo `proyecto rescate` sin argumentos (5 líneas).
+- Verificado (ticket 09): `mutar.ps1 -Comprobar` (1299 patrones aplican); reapuntadas
+  `rescate-abrir` (las dos sobre `is_current` → `rescue.rs` del núcleo, pruebas de la app) y
+  `historial-escribe` (el `matches!` se partió en líneas); `-Solo` de las 5 nuevas
+  (`rescate-recuperable-sin-base`, `rescate-cli-recuperable-sin-base`,
+  `rescate-ilegible-como-ausente`, `rescate-diff-consigo-mismo`, `rescate-escritora`), de
+  `historial-escribe` y de las 7 `rescate-abrir`: todas detectadas
+  (`out/paridad-cli-app/mutar-09.log`, `mutar-09-app.log`). `scripts/check.ps1` VERDE (`out/paridad-cli-app/check-09.log`).
+- Para el orquestador: SEG del ticket pide rechazar un rescate «más grande que el límite de un
+  `.redes`», pero abrir un `.redes` no tiene límite de tamaño (`project_io::load_from` lo lee
+  entero); no se inventó uno. Y `proyecto rescate` toma el cerrojo de lectura como `info` e
+  `historial` (crea `.cerrojo` si no existe; sin poder tomarlo corre con `W_SIN_CERROJO`, CA-27).
+- Siguiente: ticket 10.
