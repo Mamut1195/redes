@@ -210,3 +210,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   (`inspector-ficha-callada`, `inspector-tema-callado`, `app-fuente-vacia`): todas detectadas
   (`out/paridad-cli-app/mutar-05.log`). `scripts/check.ps1` VERDE (`out/paridad-cli-app/check-05.log`).
 - Siguiente: ticket 06.
+- 17/12, orquestador sobre el ticket 05: aceptados `data.elemento` (aditivo en la cabecera del nodo), la ficha con la ruta en `valor` y el estado en `texto`, y la densidad publicada siempre que hay terreno (la guardia del 10 compara con la capa Densidad encendida). Los cambios en pruebas del ticket 04 son de esta misma feature.
