@@ -23,6 +23,7 @@ Estado: activo · pendiente · línea base (N) · texto.
 | Capas intermedias del núcleo sin nombre | arquitectura | niveles con nombre en `module_layers.rs` | check | pendiente (desviación de ARCHITECTURE.md) |
 | La CLI o la app abren el disco desde un archivo nuevo (ARQ-04, retro 15/12) | arquitectura | `io_ports.rs`: `the_cli_and_the_app_reach_the_disk_only_from_the_known_files`, regla `fs-en-los-bordes`; lista `EDGE_FILES_ON_THE_DISK` que solo baja | check, CI | línea base (16 archivos) |
 | Un código `E_*`/`W_*` escrito como literal en la CLI o la app fuera de su tabla (clase `arq/logica-fuera-de-lugar`, retro 16/12) | arquitectura | `codes_in_their_table.rs`: `error_and_warning_codes_are_named_from_their_table`, regla `codigos-en-su-tabla`; cuenta por archivo fuera de las filas de `WARNING_CODES` y salta todo `#[test]`/`#[cfg(test)]` del archivo; lista `KNOWN_LOOSE_CODES` que solo baja | check, CI | línea base (49 en 11 archivos) |
+| `api` reexporta un nombre que ningún código de producción de la CLI ni de la app usa (clase `arq/contrato-roto`, retro 17/12) | arquitectura | `facade_reexports_used.rs`: `every_name_the_facade_reexports_is_used_by_the_cli_or_the_app`, regla `reexportacion-con-uso`; lee los `pub use crate::…` de `api.rs` (un alias cuenta por su nombre nuevo) y busca cada nombre como identificador en `redes-cli/src` y `redes-app/src` fuera de comentarios, cadenas, `use` y pruebas; lista `KNOWN_UNUSED` que solo baja. No atrapa un nombre igual a otro identificador de la CLI o la app | check, CI | línea base (139) |
 | Función de más de 150 líneas | lint | `function_length.rs` | check, CI | activo |
 | `unwrap`, `expect`, `panic!` o `unreachable!` fuera de las pruebas | lint | clippy `deny` en los tres crates | check, CI | activo |
 | **Error tragado**: `let _ =` sobre un `Result`, `.ok()` descartado o `map_err(|_| …)` que pierde la causa (clase `fia/error-tragado`, retro 15/12) | lint | clippy `let_underscore_must_use`, `unused_result_ok` y `map_err_ignore` en el mismo pase de clippy, solo código de producción, conteo por crate y lint en `tools/fabrica/error-tragado.baseline`, regla `error-tragado`; un descarte a propósito lleva `#[expect(…, reason = "…")]` | check, CI | línea base (127) |
@@ -43,7 +44,7 @@ Estado: activo · pendiente · línea base (N) · texto.
 | Biblioteca oficial inválida | prueba | `redes biblioteca validar --capa biblioteca-oficial --estricto` | CI | activo |
 | Rendimiento empeora | prueba | banco de 20k tramos (`--test banco`, release) | CI | activo (texto: comparar con docs/21) |
 | Una lectura de la CLI (`objeto ver` de un nodo y de un tramo, `proyecto historial --codigo`) pasa de 1 000 ms de punta a punta con 20k tramos y un journal de 20 000 entradas (Paridad CLI–app, CA-29) | prueba | `crates/redes-cli/tests/banco_lectura.rs` (`#[ignore]`, release: el binario real, mediana de 7 corridas) | `check -Completo` (paso «lecturas de punta a punta»), CI | activo (cifras en docs/21 §4.44, de `docs/changes/archive/2026-12-17-paridad-cli-app/evidencia/11-rendimiento.md`) |
-| Una prueba no detecta el cambio que dice proteger | mutación | `scripts/mutar.ps1`, 0 sobrevivientes | ticket (`-Solo`), por bloque, CI | activo |
+| Una prueba no detecta el cambio que dice proteger | mutación | `scripts/mutar.ps1`, 0 sobrevivientes; el patrón aparece una sola vez (sensible a mayúsculas; `Todas = $true` declara una mutación de todas las apariciones) y un mutante que no compila cuenta como «no compila», no como detectado (retro 17/12) | ticket (`-Solo`), por bloque, CI | activo |
 | Tests de otra feature borrados, apagados o cambiados sin estar en la spec | prueba | `tools/fabrica/regresion.py diff` (también `#[test]` borrados en `src/**/*.rs`, retro 16/12) y `comparar` (traduce ids de cargo a archivos, retro 16/12) | revisar | activo |
 | Un CA nombrado solo por tests Rust en `src/` (`tests.rs`, `#[cfg(test)] mod`) sale como «sin test» | prueba | `tools/fabrica/documentos.py tests` cuenta las líneas añadidas dentro de `#[test]` o `#[cfg(test)]` (retro 16/12) | revisar | activo |
 | AGENTS.md fuera de presupuesto; documentos huérfanos; cifras sin respaldo en documentos vivos | lint | `tools/fabrica/documentos.py agents` (80 líneas), `huerfanos` y `mediciones`; lo ya roto en `tools/fabrica/documentos.baseline` | check, CI | línea base (16 huérfanos históricos; 35 al instalar) |
@@ -78,6 +79,8 @@ ninguna quedó en el árbol ni en un commit.
 | `codigos-en-su-tabla` (retro 16/12) | `"W_SEMBRADO"` en `redes-cli/src/cantidades.rs` y `"E_ARG_INVALID"` en `redes-app/src/element_picker.rs` | `codes_in_their_table`: `error_and_warning_codes_are_named_from_their_table` | `redes-app/src/element_picker.rs: 1 (known 0): ["E_ARG_INVALID"]` y `redes-cli/src/cantidades.rs: 1 (known 0): ["W_SEMBRADO"]` |
 | `paridad` (Paridad CLI–app, 17/12) | botón `cinta-sembrada` en `review_actions` de `redes-app/src/ribbon.rs` y la fila Este del inspector con 2 decimales en `inspector.rs` (`{:.2}`) | `paridad::tests`: `ca22_every_key_of_the_window_has_its_row` y `ca24_every_datum_of_the_window_is_its_command_s_text` | `1 keys without a row in PARIDAD: cinta-sembrada` (`paridad\tests.rs:443:5`) y `VL-111: inspector-este: la ventana "755880.00 m", la orden "755880.000 m"` (`:600:5`); log en `out/paridad-cli-app/siembra-10.log` |
 | `paridad`, binario de la guardia (revisar r1 B2, 17/12) | `target\debug\redes.exe` y `target\debug\deps\redes.exe` cambiados por el de `main` (sin `objeto ver`, `out/paridad-cli-app/bin-main/`) | `scripts/check.ps1 -Crates redes-app`: el paso «binario redes» lo recompila antes de las pruebas | sin el paso, `cargo test -p redes-app paridad::` da 5 de 8 en rojo («la orden «objeto ver» no está en redes esquema»); con él, `check` VERDE y el binario vuelve a tener `objeto ver` (`docs/changes/archive/2026-12-17-paridad-cli-app/evidencia/r2-siembra-b2.txt`) |
+| `reexportacion-con-uso` (retro 17/12) | `WeightLine` vuelto a reexportar en `api::inspector` (`crates/redes-core/src/api.rs`), el caso de Paridad CLI–app | `facade_reexports_used`: `every_name_the_facade_reexports_is_used_by_the_cli_or_the_app` | `redes_core::api re-exports names no production code of the CLI or the app uses: ["inspector::WeightLine"]. Remove the re-export from crates/redes-core/src/api.rs (a core test imports the name from its own module, redes_core::<module>::<name>) or use it from the CLI or the app; do not add it to KNOWN_UNUSED` (`facade_reexports_used.rs:485:5`) |
+| `mutar.ps1`, mutante que no compila (retro 17/12) | el reemplazo de antes de `inspector-peso-despiece-oculto` (`None::<api::inspector::WeightLine>`), en una copia del script | `mutar.ps1 -Solo inspector-peso-despiece-oculto` | con el script de `main`: `Detectada por the_inspector_weighs_a_component_like_the_bill_of_materials`, salida 0; con el nuevo: `NO COMPILA … error[E0425]` y `inspector-peso-despiece-oculto (no compila)`, salida 1 |
 | `function_length` | función de 151 sentencias en `redes-cli/src/svg.rs` | `function_length`: `no_function_exceeds_the_limit` | `redes-cli/src/svg.rs: seeded_long_function (153 lines)` |
 
 Hueco encontrado al sembrar: `module_layers`, `io_ports`, `function_length` y `family_keys` dejan de
@@ -163,6 +166,58 @@ Lo que no atrapa: B4 (tipos copiados en vez de bajarlos de capa) ni que la app d
 Proceso: el orquestador que hace commit de un documento con trabajo del implementador en el índice usa
 `git commit -- <ruta>` (`~/.agents/skills/fabrica/roles.md`); las capturas de aprobación llevan su `.commit`
 como los videos (`~/.agents/skills/revisar/SKILL.md`, B3 de F25-06).
+
+## Retro del 17/12: tras Paridad CLI–app
+Parte de `hallazgos.py repetidas` (10 clases sin regla; total 145, 77 abiertos) y de las observaciones de
+cierre de `2026-12-16-vista-de-cerca` y `2026-12-17-paridad-cli-app` (`verify.md`). Las salidas de antes y después
+están en `docs/fabrica/evidencia/retro-2026-12-17.txt`. `metricas` (misma evidencia/): un solo cambio
+con más de 2 rondas (`2026-12-15-un-solo-escritor`), 24 hallazgos nuevos en rondas posteriores, 2,5 % descartado.
+
+### Guardia `reexportacion-con-uso` (clase `arq/contrato-roto`)
+Fallo pasado, cinco veces: reexportaciones de `api` que solo usan pruebas del núcleo (vista de cerca r1 ARQ-08;
+Paridad r1 ARQ-04, `history_label`, `TerrainCounts`, `WeightLine`, `LookRange`; r2 ARQ-01, `object_card_in`). Nivel
+arquitectura en forma de prueba guardia, como `facade_only.rs`: `crates/redes-core/tests/facade_reexports_used.rs`.
+Por qué no un nivel más fuerte: cerrar los módulos a `pub(crate)` (F15-13d) haría que el compilador viera el nombre
+sin uso, pero las pruebas del núcleo importan de sus módulos y esa es la línea base de ~95 `pub mod`.
+- Antes: ninguna herramienta; el revisor lo encontró tres veces. Después: 139 reexportaciones sin uso de producción
+  de 617 leídas, en `KNOWN_UNUSED` (52 de `biblioteca`, 21 de la raíz, 19 de `exportar`, 8 de `inspector` con
+  `object_card_in`, 7 de `ifc`…). Muchas son tipos de retorno que la CLI usa sin nombrarlos (`DxfWritten`,
+  `OrthoReport`): quitarlos de la lista es trabajo de la épica 14, no de esta retro.
+- Sembrada: `WeightLine` de vuelta en `api::inspector` → la prueba falla nombrando `inspector::WeightLine` y qué
+  hacer (fila en «Violaciones sembradas»); retirada.
+
+### `scripts/mutar.ps1` (clase `pru/test-no-falla-sin-cambio`)
+Fallos pasados: Paridad r1 PRU-06 (`rescate-ilegible-como-ausente` solo «detectada» porque no compilaba) y r2 PRU-02
+(`inspector-peso-despiece-oculto` dejó de compilar al quitar `WeightLine` de la fachada y siguió saliendo como
+detectada; `[regex]::Replace(…, 1)` reemplaza todas las apariciones).
+- `[regex]::Replace(texto, patrón, reemplazo, 1)` tomaba el 1 como `RegexOptions.IgnoreCase`: no limitaba a una
+  aparición y además casaba sin mayúsculas. Ahora se cuentan las apariciones sensibles a mayúsculas y **un patrón que
+  aparece más de una vez falla** («el patrón aparece N veces»), salvo que la mutación declare `Todas = $true`.
+  Elegido sobre «reemplazar la primera» porque cuál es la primera cambia cuando alguien edita el archivo, y la
+  mutación se movería a otro sitio sin que ninguna salida lo diga.
+- `-Comprobar`: antes `Los 1328 patrones aplican.` (salida 0); con la regla y sin marcar nada, 15 fallan por
+  ambiguos (`corte-tubos` 2, `registro-forma-no-canonica` 11, `clic-sin-exageracion` 5, `rescate-abrir` de
+  `main.rs` 3…). Con el script viejo las 15 cambiaban todas sus apariciones y así se dieron por detectadas: llevan
+  `Todas = $true` para conservar lo verificado. Después: `Los 1328 patrones aplican.` (salida 0). Ninguno de los
+  1328 cambiaba de número de apariciones por la mayúscula.
+- Un mutante que no compila (`error[E…]` o `could not compile`) sale `NO COMPILA` con el primer error y cuenta como
+  falla (`(no compila)`, salida 1); «detectada» exige `test result: FAILED` o `error: test failed`; cualquier otra
+  salida de cargo es `SIN VEREDICTO` y también falla. Sembrado con el reemplazo viejo de
+  `inspector-peso-despiece-oculto`: el script de `main` dice `Detectada`, salida 0; el nuevo `NO COMPILA`, salida 1.
+- `inspector-peso-despiece-oculto` reparada: `breakdown_weight_line(&row).filter(|_| false)` compila y la tumba
+  `the_inspector_weighs_a_component_like_the_bill_of_materials` (`-Solo`: detectada, salida 0).
+
+### Clases repetidas (`hallazgos.py repetidas`, 17/12)
+| Clase | Hallazgos nuevos desde el 16/12 | Decisión |
+|---|---|---|
+| `arq/contrato-roto` (5) | vista de cerca r1 ARQ-08; Paridad r1 ARQ-04, r2 ARQ-01 | regla nueva `reexportacion-con-uso` (arriba). ARQ-05 de F25-06 sigue con su ticket |
+| `pru/test-no-falla-sin-cambio` (4) | Paridad r1 PRU-02 (la guardia PARIDAD corría con un `redes.exe` viejo; ya con su paso en `check` y su fila sembrada), r1 PRU-06 y r2 PRU-02 (mutantes que no compilan) | `mutar.ps1` cuenta «no compila» como falla y exige patrón único (arriba) |
+| `arq/logica-fuera-de-lugar` (4) | vista de cerca r1 ARQ-07 (`seleccion.rs` copia constantes del pintor), Paridad r1 ARQ-07 (ficha armada por la app y el núcleo por separado) | sin cambio de nivel: la ficha ya la cubre `paridad` (CA-24); copiar funciones de otro módulo no lo decide una herramienta y queda en STANDARDS y el revisor |
+| `seg/entrada-sin-validar` (2, nueva en la lista) | vista de cerca r1 SEG-06 (el aviso de preferencias copia el valor ajeno, U+202E) | sin regla: con la de la auditoría (SEG-07, ortofoto) son dos formas distintas. Candidata si se repite: una función única que sanee el texto ajeno de un aviso, con prueba de U+202E |
+| `fia/error-tragado` (11) | vista de cerca r2 FIA-02 (clave por dirección del `Arc`), Paridad r0 FIA-01 (prueba de cerrojo inestable), r1 FIA-01 (azimut saneado y rechazado) | sin cambio: ninguno es un `Result` descartado, que es lo que mide la regla `error-tragado`; r0 FIA-01 es una prueba inestable y r1 FIA-01 una entrada mal saneada. Propuesta, a aprobar: reclasificarlos (`pru/…`, `seg/entrada-sin-validar`) en vez de contarlos aquí |
+| `pru/criterio-sin-test` (6) | vista de cerca r1 PRU-09 (CA-12 y CA-14 solo en el banco con `#[ignore]`), Paridad r1 PRU-05 (la spec no lo decía) | sin cambio. Candidata: que `documentos.py tests` no cuente un CA nombrado solo por pruebas `#[ignore]` |
+| `dat/proyecto-danado` (4), `ren/sin-medicion` (6), `ux/estado-faltante` (16) | vista de cerca DAT-01, DAT-05, REN-03 y seis de UX; Paridad r1 UX-03 | sin cambio respecto del 15 y el 16/12 |
+| `arq/import-prohibido` (3) | ninguno | sin cambio |
 
 ## Compuerta
 Dos niveles (decisión del 14/12), en `scripts/check.ps1` (pendiente de escribir y probar):

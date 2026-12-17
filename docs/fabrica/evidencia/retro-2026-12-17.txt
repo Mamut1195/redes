@@ -1,0 +1,73 @@
+Retro del 17/12 (rama fabrica/retro-2026-12-17, sobre main 5baf4f05). Salidas copiadas de la consola.
+
+== python tools/fabrica/hallazgos.py repetidas docs/fabrica/hallazgos.jsonl
+arq/contrato-roto: 5 veces sin regla -> retro
+arq/import-prohibido: 3 veces sin regla -> retro
+arq/logica-fuera-de-lugar: 4 veces sin regla -> retro
+dat/proyecto-danado: 4 veces sin regla -> retro
+fia/error-tragado: 11 veces sin regla -> retro
+pru/criterio-sin-test: 6 veces sin regla -> retro
+pru/test-no-falla-sin-cambio: 4 veces sin regla -> retro
+ren/sin-medicion: 6 veces sin regla -> retro
+seg/entrada-sin-validar: 2 veces sin regla -> retro
+ux/estado-faltante: 16 veces sin regla -> retro
+
+== python tools/fabrica/hallazgos.py metricas docs/fabrica/hallazgos.jsonl
+total: 145
+por_estado: {'abierto': 77, 'cerrado': 66, 'descartado': 2}
+rondas_por_cambio: {'2026-12-15-cerrar-sin-perder': 2, '2026-12-15-contrato-del-dato': 1, '2026-12-15-fijar-elemento': 2, '2026-12-15-un-solo-escritor': 3, '2026-12-16-vista-de-cerca': 2, '2026-12-17-paridad-cli-app': 2, 'auditoria-adopcion': 2, 'fabrica-configurar': 0}
+cambios_con_mas_de_2_rondas: ['2026-12-15-un-solo-escritor']
+nuevos_en_ronda_posterior: 24
+pct_descartados_en_revision: 2.5
+forma_por_revisor_llm: 0
+clases_repetidas_sin_regla: {'arq/contrato-roto': 5, 'arq/import-prohibido': 3, 'arq/logica-fuera-de-lugar': 4, 'dat/proyecto-danado': 4, 'fia/error-tragado': 11, 'pru/criterio-sin-test': 6, 'pru/test-no-falla-sin-cambio': 4, 'ren/sin-medicion': 6, 'seg/entrada-sin-validar': 2, 'ux/estado-faltante': 16}
+
+== Guardia reexportacion-con-uso: primera corrida, sin lista conocida
+every_name_the_facade_reexports_is_used_by_the_cli_or_the_app ... FAILED
+139 nombres (por modulo: biblioteca=52 raiz=21 exportar=19 inspector=8 ifc=7 cantidades=6 terreno=6 escena=4
+lote=3 escena_blender=3 familias=2 importar=2 ortofoto=2 perfil=2 catalogo=1 validar=1), entre ellos
+"inspector::object_card_in". 617 nombres reexportados en api.rs. Con KNOWN_UNUSED: 3 passed.
+
+== Siembra: WeightLine de vuelta en api::inspector (crates/redes-core/src/api.rs), restaurado despues
+thread 'every_name_the_facade_reexports_is_used_by_the_cli_or_the_app' panicked at
+crates\redes-core\tests\facade_reexports_used.rs:485:5:
+redes_core::api re-exports names no production code of the CLI or the app uses: ["inspector::WeightLine"]. Remove the
+re-export from crates/redes-core/src/api.rs (a core test imports the name from its own module,
+redes_core::<module>::<name>) or use it from the CLI or the app; do not add it to KNOWN_UNUSED
+test result: FAILED. 2 passed; 1 failed
+
+== mutar.ps1 -Comprobar
+antes (main):  Los 1328 patrones aplican.  (salida 0)
+nuevo, sin marcar Todas:  (salida 1)
+Mutaciones cuyo patron no aplica:
+ - corte-tubos (no aplicable: el patron aparece 2 veces)
+ - respaldo-no-dato-en-nodo (no aplicable: el patron aparece 2 veces)
+ - tubo-largo-pead-con-fuente (no aplicable: el patron aparece 2 veces)
+ - lecho-secado-capas-por-subtipo (no aplicable: el patron aparece 2 veces)
+ - registro-forma-no-canonica (no aplicable: el patron aparece 11 veces)
+ - pieza-propia-sin-piso (no aplicable: el patron aparece 2 veces)
+ - pieza-propia-sin-motivo (no aplicable: el patron aparece 2 veces)
+ - terreno-gpu-sin-luz (no aplicable: el patron aparece 2 veces)
+ - revision-tubos-de-4-m (no aplicable: el patron aparece 2 veces)
+ - filtro-lineas-lejanas (no aplicable: el patron aparece 2 veces)
+ - registro-etiqueta-sin-tilde (no aplicable: el patron aparece 3 veces)
+ - elemento-eje-sin-comprobar (no aplicable: el patron aparece 2 veces)
+ - rescate-abrir (no aplicable: el patron aparece 3 veces)
+ - clic-sin-exageracion (no aplicable: el patron aparece 5 veces)
+ - historial-sin-invertir (no aplicable: el patron aparece 2 veces)
+nuevo, con Todas = $true en esas 15:  Los 1328 patrones aplican.  (salida 0)
+Apariciones con IgnoreCase y sin el: iguales en las 1328.
+
+== mutar.ps1 -Solo inspector-peso-despiece-oculto, reemplazo viejo (None::<api::inspector::WeightLine>)
+antes (main):
+   Detectada por the_inspector_weighs_a_component_like_the_bill_of_materials
+Todas las mutaciones fueron detectadas.   (salida 0)
+nuevo:
+   NO COMPILA: el mutante no llega a las pruebas; reescribe el reemplazo para que compile
+   error[E0425]: cannot find value `None` in module `api::inspector`
+Mutaciones que la suite NO detecta:
+ - inspector-peso-despiece-oculto (no compila)   (salida 1)
+
+== mutar.ps1 -Solo inspector-peso-despiece-oculto, reparada (breakdown_weight_line(&row).filter(|_| false))
+   Detectada por the_inspector_weighs_a_component_like_the_bill_of_materials
+Todas las mutaciones fueron detectadas.   (salida 0)
