@@ -1,0 +1,21 @@
+# Ronda de cierre: binarios, demo, B2 y mutar.ps1 (lectura, sin compilar)
+
+## Binarios y commits
+último commit de código (crates, scripts, demo): 01b7badb (2026-12-17 11:15:56 -0500); d327aef3 solo toca evidencia y progress.md
+target/release/redes.exe      escrito 2026-12-17 11:55  (posterior a 01b7badb)
+target/release/redes-app.exe  escrito 2026-12-17 11:46  (posterior a 01b7badb)
+
+## Demo
+~/.fabrica/demos/redes/2026-12-17-paridad-cli-app/paridad-cli-app.mp4.commit = 01b7badb776d8f19d998b28bf69980702026a32d  (= último commit de código)
+paridad-cli-app.mp4: 1153398 B, 2026-12-17 11:59
+No existe la carpeta demos/redes/cambio-paridad-cli-app que cita progress.md (ronda 2); el video de 01b7badb está en 2026-12-17-paridad-cli-app y el de 1133d9f6 ya no.
+
+## B2 (scripts/check.ps1:220-256, 265)
+- Paso «binario redes» (cargo build -p redes-cli) antes de las pruebas si entran redes-app o redes-cli o solo docs/22-25 (rápido) y siempre en -Completo.
+- «guardia PARIDAD» sin redes-app: cargo test -p redes-app -- paridad:: card_parity cli_reads_as_app cli_equals_app (los cuatro prefijos existen como módulos de src: ver r2-siembra-b2.txt).
+- Siembra (r2-siembra-b2.txt): binario de main en target/debug -> paridad:: 5 de 8 en rojo; check -Crates redes-app -> VERDE, binario recompilado con 'objeto ver'.
+- Sin evidencia corrida: el camino «solo redes-cli o docs/22-25» (parityOnly) con el filtro ampliado.
+
+## mutar.ps1: una mutación que el arreglo dejó sin compilar
+scripts/mutar.ps1:1454-1460 inspector-peso-despiece-oculto, Reemplazo 'if let Some(weight) = None::<api::inspector::WeightLine> {'
+api::inspector ya no reexporta WeightLine (crates/redes-core/src/api.rs:115-118, ronda 2): el patrón aplica (-Comprobar) pero el mutante no compila; solo se «detecta» por no compilar (la clase de la observación 4).

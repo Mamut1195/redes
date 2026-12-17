@@ -1,8 +1,8 @@
 # Progreso: Paridad CLI–app
 
 Rama de integración: `cambio/paridad-cli-app`
-Estación actual: revisar, ronda 2: arreglo de B1, B2 y observaciones 1–4 construido (verify.md)
-Siguiente paso: ronda de cierre de revisar con un revisor nuevo sobre verify.md y el diff del arreglo · lanza: agente · puerta pendiente: ninguna hasta la 3
+Estación actual: revisado (ronda 2, APROBADO)
+Siguiente paso: entregar · lanza: Jonnathan (puerta 3) · puerta pendiente: 3
 Ronda de revisión: 2
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -537,7 +537,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   cambia (ninguna línea de `redes-app`): sin capturas nuevas de CA-25.
 - Verificado (ronda 2, sobre 01b7badb): `scripts/check.ps1 -Completo` VERDE en 39,3 min, con el paso nuevo
   «binario redes» (`evidencia/r2-check-completo.txt`). Demo regrabada con `scripts/demo.ps1 paridad-cli-app`:
-  `file:///C:/Users/Jonnathan/.fabrica/demos/redes/cambio-paridad-cli-app/paridad-cli-app.mp4`, `.commit`
+  `file:///C:/Users/Jonnathan/.fabrica/demos/redes/2026-12-17-paridad-cli-app/paridad-cli-app.mp4`, `.commit`
   01b7badb (el aviso de árbol sucio era solo este archivo de evidencia sin commit); último fotograma revisado
   (`proyecto rescate` y las huellas iguales). El script guarda ahora en la carpeta `cambio-paridad-cli-app`
   (nombre de la rama); el video de 1133d9f6 sigue en `2026-12-17-paridad-cli-app/`.

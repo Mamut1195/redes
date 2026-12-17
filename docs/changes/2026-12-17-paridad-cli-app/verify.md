@@ -68,3 +68,26 @@ Descartado: un rescate de otro proyecto sale «recuperable» (regla anterior de 
 
 Implementador nuevo con B1, B2 y las observaciones 1–4; luego `check -Completo`, `mutar -Solo` del arreglo y una
 ronda de cierre con un revisor nuevo sobre este verify.md y el diff del arreglo.
+
+## Ronda 2 (cierre) · 17/12 · Veredicto: APROBADO
+
+Arreglo de un implementador nuevo en `01b7badb` (`d327aef3` añade evidencia); revisor nuevo de contexto limpio sobre
+este verify.md y `git diff 4eb8aa4a..HEAD`, que repitió B1 con el binario release (`evidencia/r2-cierre-1.txt` …
+`r2-cierre-3.txt`). Compuerta del arreglo: pruebas en rojo antes (`evidencia/r2-rojo-*.txt`), siembra de B2
+(`evidencia/r2-siembra-b2.txt`), `check -Completo` verde (`evidencia/r2-check-completo.txt`), mutaciones del código
+tocado detectadas por una prueba (`evidencia/r2-mutar-solo.txt`, `r2-mutacion-detalle.txt`). Demo regrabada con
+`.commit` = `01b7badb` en `~/.fabrica/demos/redes/2026-12-17-paridad-cli-app/`.
+
+| # | Cerrado | Prueba |
+|---|---|---|
+| B1 | sí: azimut saneado en [0, 360) y lectura sin opciones sin validar | `an_azimuth_a_hair_under_zero_or_at_360_is_read_as_zero`, `a_read_azimuth_a_hair_under_zero_reads_and_takes_a_change`; con el binario `-1e-14`, `-1e-300` y 360 leen 0 |
+| B2 | sí: `check` compila `redes-cli` antes y el filtro incluye `card_parity`, `cli_reads_as_app`, `cli_equals_app` | siembra con el `redes.exe` de `main` |
+| Obs. 1–4 | sí | pistas con prueba; `W_HISTORIAL_CODIGO_DESCONOCIDO` aceptado (lo pidió la observación 1; aditivo, publicado, en D154) |
+
+La enmienda de la spec de la ronda 2 (aviso nuevo, golden +5 y la lista de tests de esta feature que cambian) la
+ratifica el orquestador con la regla de Jonnathan (acepta las recomendaciones). Observaciones nuevas, con destino:
+1. `api.rs:107` reexporta `object_card_in`, que solo usan pruebas del núcleo (cuarta vez de `arq/contrato-roto`).
+   Destino: guardia de reexportaciones sin uso en la próxima retro.
+2. La mutación `inspector-peso-despiece-oculto` (`scripts/mutar.ps1:1454`) ya no compila tras quitar `WeightLine`
+   de la fachada. Destino: la próxima retro, junto con el defecto de `[regex]::Replace` de `mutar.ps1` (reemplaza
+   todas las apariciones) que encontró el arreglo.
