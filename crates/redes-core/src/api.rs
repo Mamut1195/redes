@@ -65,8 +65,8 @@ pub mod lote {
 /// The project's own checks against the rules the user brings (D4: nothing is computed).
 pub mod validar {
     pub use crate::validar::{
-        Hallazgo, Informe, REDES_REFERENCE, REGLAS, Severidad, regla_desconocida, rules_file_label,
-        validar,
+        Hallazgo, Informe, REDES_REFERENCE, REGLAS, SUPPORT_DISCREPANCY_SOURCE, Severidad,
+        regla_desconocida, rules_file_label, support_discrepancy, validar,
     };
 }
 
@@ -102,7 +102,9 @@ pub mod inspector {
         object_history, survey_density_text, terrain_counts,
     };
     pub use crate::object_card::{
-        CardKind, CardRow, CardSection, CardValue, ObjectCard, object_card,
+        CardContext, CardElement, CardKind, CardRow, CardSection, CardValue, NO_ELEMENT,
+        ObjectCard, catalogue_title_line, delivery_line, drawing_note_line, element_source_line,
+        no_catalogue_line, object_card, piece_source_line,
     };
     pub use crate::object_sheet::{
         DECLARED_LENGTH, FROM_DECLARED_VERTICES_3D, FROM_DECLARED_VERTICES_PLAN,
@@ -277,8 +279,8 @@ pub mod familias {
     pub use crate::families::{AttrType, Category, Value, caps, families, family};
     pub use crate::family_key::Family;
     pub use crate::family_sheet::{
-        INDEX_FILE, NO_SHEET, SHEETS_DIR, Sheet, SheetIndex, WHOLE_FAMILY, find_sheet,
-        find_topic_sheets, sheets_dir_from,
+        INDEX_FILE, NO_SHEET, SHEETS_DIR, Sheet, SheetIndex, SheetLine, WHOLE_FAMILY, find_sheet,
+        find_topic_sheets, sheets_dir_from, topic_sheets,
     };
 }
 

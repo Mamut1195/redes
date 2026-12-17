@@ -1040,16 +1040,46 @@ el inspector de la app muestra de un nodo o un tramo, armado por el núcleo con 
   (número si es una cantidad, texto si no, `null` si la entrega no lo trajo, nunca rellenado: D4),
   `unidad` y `fuente` (de dónde sale; en una longitud 3D que falta, el porqué). Lo que falta lleva
   `valor`, `unidad` y `fuente` en `null`.
-- Secciones en el orden del inspector: `geometria` (nodo: Este, Norte, latitud y longitud en el datum
-  del proyecto solo si su CRS las da, D25, cotas, medidas con su fuente, diámetro interior; tramo:
-  Desde, Hasta, DN, cotas inicial y final, longitudes con su fuente, qué son, referencia de Z, campos
-  del tramo y por qué se dibuja como línea), `funcion` (aforador; «—» sin `funcion` declarada),
-  `datos_importados`, `peso` (toneladas con la fuente de la densidad declarada, o «— (motivo)»),
-  `atributos` (`inspector-atributos` «Atributos (N de M declarados)» y cada atributo, los declarados
-  primero) y `sin_dato` (`procedencia-sin-dato`, lo que el origen no trajo). Este, Norte, cotas, DN
-  y diámetro interior citan la entrega de la red (como los atributos, D63).
+- Secciones en el orden del inspector (las que no aplican no salen):
+  - `geometria` (nodo: Este, Norte, latitud y longitud en el datum del proyecto solo si su CRS las
+    da, D25, cota de terreno, `inspector-densidad`, cotas de tapa y solera, medidas con su fuente,
+    diámetro interior; tramo: Desde, Hasta, DN, cotas inicial y final, longitudes con su fuente, qué
+    son, referencia de Z, campos del tramo y por qué se dibuja como línea). La densidad del
+    levantamiento sale si el proyecto tiene terreno: pts/ha en su hectárea con el lado máximo de la
+    capa Densidad del aspecto vigente (`vista_terreno.densidad.lado_max_m`, nombrado en `fuente`),
+    lo mismo que el inspector con la capa encendida; fuera de la superficie, `null` y «—».
+  - `dibujo` (nodo): `dibujo-nota-<i>`, cómo se dibuja (D149). Con elemento fijado, dónde van sus
+    bocas y, si pasa el umbral, la discrepancia del apoyo, con `valor` en m (negativo: lo pondría más
+    abajo) y la fuente de la cifra; se informa, no se corrige. Sin elemento, lo que dibuja la pieza
+    de respaldo que no es dato.
+  - `fichas`: `ficha-archivo` («archivo · estado», `valor` la ruta) y `ficha-tema-<archivo>` por cada
+    ficha de tema que abre un atributo declarado (F20-09c), buscadas como `redes ficha`: `--fichas
+    <carpeta>`, o por omisión docs/familias/fichas junto al ejecutable o en la carpeta actual y sus
+    padres. Sin carpeta o sin ficha, «sin ficha» y por qué; las fichas solo se leen, nunca se abren.
+  - `funcion` (aforador; «—» sin `funcion` declarada).
+  - `elemento` (nodo): `elemento-referencia` («referencia · nombre · licencia»),
+    `elemento-no-encontrado` o `elemento-ninguno`, y `elemento-fuente`. El mismo dato va en
+    `data.elemento` de un nodo: `{"encontrado": true, "referencia", "nombre", "licencia", "fuente"}`,
+    `{"encontrado": false, "pedido", "fuente"}` o `null` sin elemento (un tramo no lleva el campo).
+  - `despiece`: `despiece-<componente>` con la cantidad, unidad y fuente (o `null` y el motivo en
+    `fuente`) y, bajo un volumen, `despiece-peso-<componente>` en t con la fuente de la densidad, con
+    los decimales de `cantidades --grupo despiece`; `despiece-sin` si la pieza no tiene despiece.
+  - `pieza` (nodo): `pieza-biblioteca`, de qué biblioteca viene (compartida o propia) y su clave;
+    `valor` es el modelo.
+  - `catalogo` (tramos y accesorios, solo si el proyecto tiene catálogos): `catalogo-titulo` y
+    `catalogo-nivel` («asignado por»), o `catalogo-nivel` «sin catálogo: motivo».
+  - `pieza_horneada`: `pieza-valor-<i>` (cada valor con su fuente o «sin especificación de
+    fabricante»), `pieza-forma-<i>` y `pieza-fuente`, numeradas como el inspector.
+  - `datos_importados`, `peso` (toneladas con la fuente de la densidad declarada, o «— (motivo)»),
+    `atributos` (`inspector-atributos` «Atributos (N de M declarados)» y cada atributo, los
+    declarados primero).
+  - `procedencia`: `procedencia-<i>` por archivo leído (`etiqueta` el archivo, `texto` «app · formato ·
+    fecha») y `procedencia-sin-dato`, lo que el origen no trajo.
+  - `historial`: las 6 entradas más nuevas del objeto (`historial-<revisión>`, como el inspector), o
+    `historial-ninguno`.
+- Este, Norte, cotas, DN y diámetro interior citan la entrega de la red (como los atributos, D63).
 - No trae el hallazgo de la última validación (`validar`) ni las observaciones (`objeto
-  observaciones`). Elemento, pieza, catálogo, fichas, densidad e historial: ticket 05.
+  observaciones`).
 
 `--codigo` no distingue nodo de tramo: **un código vivo es de un solo objeto** (D11). Dar de alta un
 nodo o un tramo con un código que ya usa otro objeto vivo, sea nodo o tramo, falla con

@@ -2044,7 +2044,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-ficha-callada"
-        Archivo = "crates/redes-app/src/sheet_link.rs"
+        Archivo = "crates/redes-core/src/family_sheet.rs"
         Patron = 'Ok\(None\) => SheetLine::Missing\(NO_SHEET\.to_string\(\)\),'
         Reemplazo = 'Ok(None) => SheetLine::Missing(String::new()),'
         Prueba = "the_inspector_says_sin_ficha_when_no_sheet_covers_the_object"
@@ -2071,9 +2071,9 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-tema-callado"
-        Archivo = "crates/redes-app/src/sheet_link.rs"
-        Patron = 'api::familias::find_topic_sheets\(dir, family, declared\)\.ok\(\)'
-        Reemplazo = 'api::familias::find_topic_sheets(dir, family, declared).ok().filter(|_| false)'
+        Archivo = "crates/redes-core/src/family_sheet.rs"
+        Patron = 'find_topic_sheets\(dir, family, declared\)\.ok\(\)'
+        Reemplazo = 'find_topic_sheets(dir, family, declared).ok().filter(|_| false)'
         Prueba = "a_manhole_shows_the_joint_sheet_only_when_it_declares_its_joint"
         Paquete = "redes-app"
         Que = "no mostrar en el inspector la ficha de tema del componente que el objeto declara (F20-09c)"
@@ -8871,7 +8871,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "app-fuente-vacia"
-        Archivo = "crates/redes-app/src/inspector.rs"
+        Archivo = "crates/redes-core/src/object_card.rs"
         Patron = 'if source\.is_empty\(\) \{'
         Reemplazo = 'if false {'
         Prueba = "obs2_an_element_without_source"
@@ -10934,6 +10934,134 @@ $1to: end_code(p, l.from),'
         Destino = "objeto_ver"
         Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
         Que = "un aforador sin funcion declarada da en la ficha el texto «—» como valor (Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-discrepancia-omitida"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'let discrepancy = support_discrepancy\(p, n, &rules\);'
+        Reemplazo = 'let discrepancy: Option<f64> = None;'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca04_the_drawing_notes_of_a_pinned_valve_and_of_its_fallback"
+        Que = "la ficha de VL-111 pierde la cifra de la discrepancia del apoyo (D149, Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-discrepancia-signo"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'let \(value, unit\) = figure\(offset, 3, "m"\);'
+        Reemplazo = 'let (value, unit) = figure(-offset, 3, "m");'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca04_the_drawing_notes_of_a_pinned_valve_and_of_its_fallback"
+        Que = "la discrepancia del apoyo sale con el signo cambiado (D149, Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-elemento-no-encontrado-como-encontrado"
+        Archivo = "crates/redes-cli/src/objeto_ver.rs"
+        Patron = '"encontrado": false,'
+        Reemplazo = '"encontrado": true,'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca05_the_element_found_not_found_or_none"
+        Que = "un elemento que no está en el proyecto sale encontrado:true (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-elemento-no-encontrado-con-otra-clave"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'CardElement::NotFound \{ \.\. \} => "elemento-no-encontrado",'
+        Reemplazo = 'CardElement::NotFound { .. } => "elemento-referencia",'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca05_the_element_found_not_found_or_none"
+        Que = "la línea del elemento no encontrado lleva la clave del encontrado (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-catalogo-sin-catalogos"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'if p\.catalogos\.is_empty\(\) \{\r?\n\s+return None;\r?\n\s+\}'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca07_the_catalogue_of_a_fitting_or_why_none"
+        Que = "la sección de catálogo sale en un proyecto sin catálogos (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-densidad-lado-por-omision"
+        Archivo = "crates/redes-cli/src/objeto_ver.rs"
+        Patron = '\.map\(\|_\| p\.effective_terrain_look\(\)\.density\.max_edge_m\)'
+        Reemplazo = '.map(|_| 50.0)'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca10_the_density_with_the_side_in_force_and_off_the_surface"
+        Que = "objeto ver mide la densidad con el lado por omisión y no con el del aspecto vigente (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-densidad-otro-lado"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'survey_density_at\(terrain, p\.origin, max_edge_m, at\)'
+        Reemplazo = 'survey_density_at(terrain, p.origin, 50.0, at)'
+        Paquete = "redes-core"
+        Prueba = "the_density_uses_the_longest_side_in_force"
+        Que = "la densidad de la ficha usa el lado por omisión aunque la fuente nombre el vigente (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-fichas-sin-carpeta"
+        Archivo = "crates/redes-cli/src/objeto_ver.rs"
+        Patron = 'sheets_dir: sheets_dir\(fichas\),'
+        Reemplazo = 'sheets_dir: None,'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca09_sheets_provenance_and_history"
+        Que = "objeto ver no busca la carpeta de fichas de redes ficha (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-fichas-de-tema-perdidas"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'topic_sheets\(dir, family, &declared\)'
+        Reemplazo = 'topic_sheets(None, family, &declared)'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca09_sheets_provenance_and_history"
+        Que = "la ficha pierde las fichas de tema que abre el objeto (F20-09c, Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-despiece-otro-redondeo"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'const BREAKDOWN_DECIMALS: usize = 6;'
+        Reemplazo = 'const BREAKDOWN_DECIMALS: usize = 2;'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca06_the_piece_its_library_and_its_breakdown"
+        Que = "el despiece de la ficha no da las cifras de cantidades --grupo despiece (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-peso-despiece-sin-fuente"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = '\(Some\(value\), unit, Some\(w\.density_source\)\)'
+        Reemplazo = '(Some(value), unit, None)'
+        Paquete = "redes-core"
+        Prueba = "a_breakdown_row_carries_its_quantity_and_weight"
+        Que = "el peso de un componente sale sin la fuente de su densidad (D26, Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-sin-dato-perdido"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'rows\.extend\(missing_row\(missing\)\);'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "la ficha calla lo que el origen no trajo (Paridad CLI-app 05)"
+    },
+    @{
+        Nombre = "ficha-historial-otro-objeto"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'sections\.push\(history_section\(p, &n\.code\)\);'
+        Reemplazo = 'sections.push(history_section(p, "VL-111"));'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca09_sheets_provenance_and_history"
+        Que = "el historial de la ficha de un nodo es el de otro objeto (Paridad CLI-app 05)"
     },
     @{
         Nombre = "objeto-ver-otro-command"

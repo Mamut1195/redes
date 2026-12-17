@@ -16,7 +16,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 02 | construido | cambio/paridad-cli-app | (este commit) |
 | 03 | construido | cambio/paridad-cli-app | (este commit) |
 | 04 | construido | cambio/paridad-cli-app | (este commit) |
-| 05 | listo | — | — |
+| 05 | construido | cambio/paridad-cli-app | (este commit) |
 | 06 | listo | — | — |
 | 07 | listo | — | — |
 | 08 | listo | — | — |
@@ -173,3 +173,40 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   copia de la cadena (TB-112: VL-111 → VL-112, DN 150).
 - Siguiente: ticket 05.
 - 17/12, orquestador sobre el ticket 04: CA-11 enmendado en la spec (sin `--codigo` sale 2 con el error de uso, como toda opción obligatoria; el sobre para errores de uso es UX-06, épica 14). Notas para el 10 anotadas: cabecera en `data`, `subtipo` por clave, `attr-sin-dato` fuera de la ficha.
+- Hecho (ticket 05): la ficha de `objeto ver` se completa en el orden del inspector: `inspector-densidad`
+  en la geometría (si hay terreno: pts/ha con el lado máximo de `vista_terreno.densidad` vigente,
+  nombrado en `fuente`; fuera de la superficie `null` y «—»), `dibujo` (`dibujo-nota-<i>`; la
+  discrepancia del apoyo con `valor` en m con signo y su fuente, D149, sin corregir), `fichas`
+  (`ficha-archivo`, `ficha-tema-<archivo>`, con `--fichas` y la carpeta por omisión de `redes ficha`),
+  `elemento` (filas del inspector y `data.elemento`: `encontrado` true/false con lo pedido, `null`
+  sin elemento; un tramo no lleva el campo), `despiece` (cantidad y peso con los 6 decimales de
+  `cantidades --grupo despiece`), `pieza` (`pieza-biblioteca`, `valor` el modelo), `catalogo`
+  (solo con catálogos; accesorios y tramos), `pieza_horneada` (`pieza-valor-<i>`, `pieza-forma-<i>`,
+  `pieza-fuente`), `procedencia` (`procedencia-<i>` y `procedencia-sin-dato`, que deja la sección
+  `sin_dato` del 04) e `historial` (6 entradas, `historial-<rev>` o `historial-ninguno`). El núcleo
+  gana `CardContext` (carpeta de fichas y lado de la densidad; `object_card` recibe `ctx`),
+  `CardElement`, `NO_ELEMENT` y los textos que antes armaba la app (`element_source_line`,
+  `drawing_note_line`, `catalogue_title_line`, `no_catalogue_line`, `piece_source_line`,
+  `delivery_line`); `SheetLine` y `topic_sheets` bajan de `sheet_link` a `family_sheet`; `validar`
+  expone `support_discrepancy` y `SUPPORT_DISCREPANCY_SOURCE`. La app los usa por `api` (mismos textos).
+- Pruebas nuevas: binario real `objeto_ver.rs` CA-04, 05, 06, 07, 09, 10; núcleo `object_card/tests.rs`
+  (elemento no encontrado, catálogo solo con catálogos, historial, densidad con lado vigente sobre
+  un terreno de 4 esquinas, filas del despiece); app `card_parity_tests.rs` (VL-111 fijada, VL-110 con
+  y sin pieza, elemento no encontrado, AX-001 con y sin catálogo, capa Densidad encendida). Las
+  pruebas de `sheet_link` no cambian (usan `SheetLine` reexportado). Cambian pruebas del 04 (mismo
+  cambio): la regla «valor null ⇒ el texto empieza por —» pasa a «contiene —» en
+  `assert_every_figure_sourced` (CLI) y en `every_figure_of_the_chain…` (núcleo), porque la línea del
+  despiece sin cantidad dice «descripción: — u (motivo)»; las llamadas a `object_card` ganan `ctx`.
+- Datos: la cadena ya trae su terreno (malla GLO-30) y el catálogo PVC para agua; CA-07 y CA-10 se
+  prueban sobre ella sin importar nada. VL-110 en la cadena horneada no tiene notas de respaldo: las
+  pruebas le quitan la pieza en la copia para verlas.
+- Golden de `redes esquema`: gana solo `--fichas` de `objeto ver` (5 líneas).
+- REN (para el 11): `objeto ver` en release sobre una copia de la cadena, 5 corridas de punta a
+  punta: PZ-201 mediana 22 ms, VL-111 21 ms, TB-112 21 ms (out/paridad-cli-app/evidencia/ren-05.txt).
+- Verificado (ticket 05): `mutar.ps1 -Comprobar` (1261 patrones aplican); `-Solo` de las 13 nuevas
+  (`ficha-discrepancia-*`, `ficha-elemento-*`, `ficha-catalogo-sin-catalogos`, `ficha-densidad-*`,
+  `ficha-fichas-*`, `ficha-despiece-otro-redondeo`, `ficha-peso-despiece-sin-fuente`,
+  `ficha-sin-dato-perdido`, `ficha-historial-otro-objeto`) y de 3 reapuntadas al núcleo
+  (`inspector-ficha-callada`, `inspector-tema-callado`, `app-fuente-vacia`): todas detectadas
+  (`out/paridad-cli-app/mutar-05.log`). `scripts/check.ps1` VERDE (`out/paridad-cli-app/check-05.log`).
+- Siguiente: ticket 06.

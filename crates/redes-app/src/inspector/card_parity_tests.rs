@@ -1,8 +1,10 @@
-//! «Paridad CLI–app», ticket 04: the card `redes objeto ver` publishes (`api::inspector::
+//! «Paridad CLI–app», tickets 04 and 05: the card `redes objeto ver` publishes (`api::inspector::
 //! object_card`) says, row by row, what the inspector shows under the same key. Each row's text
 //! is compared with the text under its key in the accessibility tree `--tree` writes, on the same
 //! project: the geometry of a node and of a link, the imported data, the weight, the flume's
-//! function, the attributes and what the origin did not bring.
+//! function, the attributes and what the origin did not bring (04); the drawing notes, the
+//! element, the breakdown, the library, the catalogue, the baked piece, the sheets, the
+//! provenance, the history and the survey's density (05).
 
 use super::*;
 use rune::{Env, Runtime};
@@ -85,7 +87,13 @@ fn written(node: &Json) -> String {
 fn assert_card_is_the_inspector(st: State) -> Vec<String> {
     let code = st.sel.clone().unwrap();
     let bib = st.bib.as_ref().map(|(_, b)| &**b);
-    let card = api::inspector::object_card(&st.project, bib, &code).expect("the object's card");
+    // What the app reads by itself: its sheets folder, and the «Densidad» layer's side while on.
+    let ctx = api::inspector::CardContext {
+        sheets_dir: crate::sheet_link::cached_dir().map(std::path::Path::to_path_buf),
+        density_max_edge_m: st.sparse_mask.as_ref().map(|m| m.max_edge_m),
+    };
+    let card =
+        api::inspector::object_card(&st.project, bib, &code, &ctx).expect("the object's card");
     let tree = tree_of(st);
     let mut keys = Vec::new();
     for r in card.sections.iter().flat_map(|s| &s.rows) {
@@ -195,4 +203,123 @@ fn the_card_of_a_flume_with_data_is_its_inspector() {
     ] {
         assert!(has(&keys, key), "{key} in {keys:?}");
     }
+}
+
+/// The chain saved to a scratch folder with VL-111 pinned to the official flanged valve by the
+/// real binary (as `redes-cli/tests/vista_de_cerca.rs`), opened with `code` selected.
+fn pinned_chain_selecting(name: &str, code: &str) -> State {
+    let dir = crate::scratch::scratch_dir(name);
+    let project = dir.join("cadena-completa.redes");
+    let chain = api::abrir(&repo().join("demo/cadena-completa.redes")).unwrap();
+    api::guardar(&chain, &project).unwrap();
+    let out = std::process::Command::new(crate::cli_equals_app::redes_binary())
+        .arg("-p")
+        .arg(&project)
+        .args(["biblioteca", "fijar", "--elemento"])
+        .arg("oficial/valvulas/valvula-bridada@1.0")
+        .args(["--codigo", "VL-111"])
+        .current_dir(&dir)
+        .env(
+            "REDES_BIBLIOTECA_OFICIAL",
+            repo().join("biblioteca-oficial"),
+        )
+        .env("REDES_BIBLIOTECA", dir.join("empresa-ausente"))
+        .env("REDES_BIBLIOTECA_USUARIO", dir.join("usuario-ausente"))
+        .env_remove("APPDATA")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let mut st = State::open(api::abrir(&project).unwrap(), Some(project), None);
+    st.sel = Some(code.to_string());
+    st.rebuild();
+    st
+}
+
+/// CA-04, CA-05, CA-09: VL-111 pinned says how it sits and the discrepancy of its support, its
+/// element, its breakdown and its history as the inspector; VL-110 keeps its fallback notes.
+#[test]
+fn the_card_of_a_pinned_valve_is_its_inspector() {
+    let keys = assert_card_is_the_inspector(pinned_chain_selecting("tarjeta-vl111", "VL-111"));
+    for key in [
+        "dibujo-nota-0",
+        "dibujo-nota-1",
+        "elemento-referencia",
+        "elemento-fuente",
+        "ficha-archivo",
+        "procedencia-0",
+    ] {
+        assert!(has(&keys, key), "{key} in {keys:?}");
+    }
+    assert!(
+        keys.iter()
+            .any(|k| k.starts_with("historial-") && k != HISTORY_NONE),
+        "the pinning is in its history: {keys:?}"
+    );
+    assert!(keys.iter().any(|k| k.starts_with("despiece-")), "{keys:?}");
+
+    let keys = assert_card_is_the_inspector(pinned_chain_selecting("tarjeta-vl110", "VL-110"));
+    assert!(has(&keys, "elemento-ninguno"), "{keys:?}");
+    assert!(has(&keys, HISTORY_NONE), "{keys:?}");
+
+    // Drawn with its fallback piece, its baked piece taken away.
+    let keys = assert_card_is_the_inspector(chain_selecting("VL-110", |p| {
+        p.node_by_code_mut("VL-110").unwrap().modelo = None;
+    }));
+    assert!(has(&keys, "dibujo-nota-0"), "{keys:?}");
+}
+
+/// CA-05: a node whose element is not in the project says so with what was asked.
+#[test]
+fn the_card_of_an_element_not_found_is_its_inspector() {
+    let keys = assert_card_is_the_inspector(chain_selecting("VL-110", |p| {
+        p.node_by_code_mut("VL-110").unwrap().elemento = Some(api::biblioteca::NodeElement {
+            asked: "oficial/valvulas/no-existe@1.0".into(),
+            pinned: None,
+            parameters: Default::default(),
+            source: "Civil 3D, parte VL-110".into(),
+            missing: None,
+        });
+    }));
+    assert!(has(&keys, "elemento-no-encontrado"), "{keys:?}");
+}
+
+/// CA-06, CA-07: a fitting drawn from the catalogue (its library, catalogue, baked piece and
+/// breakdown with its weight), and one the catalogue does not cover, with why.
+#[test]
+fn the_card_of_a_fitting_and_its_catalogue_is_its_inspector() {
+    let keys = assert_card_is_the_inspector(chain_selecting("AX-001", |_| {}));
+    for key in [
+        "pieza-biblioteca",
+        "catalogo-titulo",
+        "catalogo-nivel",
+        "pieza-valor-0",
+        "pieza-fuente",
+    ] {
+        assert!(has(&keys, key), "{key} in {keys:?}");
+    }
+    let keys = assert_card_is_the_inspector(chain_selecting("AX-001", |p| {
+        p.node_by_code_mut("AX-001")
+            .unwrap()
+            .attrs
+            .remove("material");
+    }));
+    assert!(
+        has(&keys, "catalogo-nivel") && !has(&keys, "catalogo-titulo"),
+        "{keys:?}"
+    );
+}
+
+/// CA-10: with the «Densidad» layer on, the survey's density at a node with the side in force.
+#[test]
+fn the_card_with_the_density_layer_on_is_its_inspector() {
+    let mut st = chain_selecting("PZ-201", |_| {});
+    st.terrain_look.density.shown = true;
+    st.terrain_look.density.max_edge_m = 10.0;
+    st.refresh_sparse_mask();
+    let keys = assert_card_is_the_inspector(st);
+    assert!(has(&keys, "inspector-densidad"), "{keys:?}");
 }

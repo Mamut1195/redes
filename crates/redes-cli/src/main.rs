@@ -450,6 +450,10 @@ enum ObjetoCmd {
         /// Código del nodo o tramo (`redes objeto lista`); sin distinguir mayúsculas.
         #[arg(long)]
         codigo: String,
+        /// Carpeta de las fichas de familia y de tema, como en `redes ficha`; por defecto
+        /// docs/familias/fichas junto al ejecutable o en la carpeta actual y sus padres.
+        #[arg(long)]
+        fichas: Option<PathBuf>,
     },
     /// Revisión: aprobar, observar, cerrar observaciones, historial, reabrir (F13-03).
     #[command(flatten)]
@@ -2480,7 +2484,9 @@ fn objeto(p: &mut Project, path: &Path, cmd: ObjetoCmd, dry: bool) -> Envelope {
             }
             Envelope::ok("objeto.lista").with_data(json!({ "total": items.len(), "items": items }))
         }
-        ObjetoCmd::Ver { codigo } => objeto_ver::ejecutar(p, path, &codigo),
+        ObjetoCmd::Ver { codigo, fichas } => {
+            objeto_ver::ejecutar(p, path, &codigo, fichas.as_deref())
+        }
         ObjetoCmd::Revision(c) => observaciones::ejecutar(p, c, dry),
     }
 }

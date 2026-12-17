@@ -1139,6 +1139,11 @@ expression: schema
             "ayuda": "Código del nodo o tramo (`redes objeto lista`); sin distinguir mayúsculas",
             "nombre": "codigo",
             "requerido": true
+          },
+          {
+            "ayuda": "Carpeta de las fichas de familia y de tema, como en `redes ficha`; por defecto docs/familias/fichas junto al ejecutable o en la carpeta actual y sus padres",
+            "nombre": "fichas",
+            "requerido": false
           }
         ],
         "descripcion": "Ficha de un objeto: lo que el inspector de la app muestra de él, por secciones, cada fila con su clave, su etiqueta, el texto del inspector («—» si falta) y, si es un número, su valor, unidad y fuente. Solo lee: no cambia el proyecto",

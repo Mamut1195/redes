@@ -192,6 +192,42 @@ pub fn find_sheet_in(
     }))
 }
 
+/// What the inspector and `objeto ver` say of the sheet of a family and subtype.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SheetLine {
+    Found(Sheet),
+    /// No sheet covers it, or the sheets folder is not there (the reason).
+    Missing(String),
+}
+
+impl SheetLine {
+    pub fn of(dir: Option<&Path>, family: &str, subtype: &str) -> SheetLine {
+        let Some(dir) = dir else {
+            return SheetLine::Missing(format!("{NO_SHEET} (no se encontró {SHEETS_DIR})"));
+        };
+        match find_sheet(dir, family, subtype) {
+            Ok(Some(sheet)) => SheetLine::Found(sheet),
+            Ok(None) => SheetLine::Missing(NO_SHEET.to_string()),
+            Err(why) => SheetLine::Missing(format!("{NO_SHEET} ({why})")),
+        }
+    }
+
+    /// «file · status», or why there is none.
+    pub fn text(&self) -> String {
+        match self {
+            SheetLine::Found(s) => format!("{} · {}", s.file, s.status.label()),
+            SheetLine::Missing(why) => why.clone(),
+        }
+    }
+}
+
+/// The topic sheets in `dir` an object opens; none when the folder or the index cannot be read
+/// (the line of its own sheet already says why).
+pub fn topic_sheets(dir: Option<&Path>, family: &str, declared: &[&str]) -> Vec<Sheet> {
+    dir.and_then(|dir| find_topic_sheets(dir, family, declared).ok())
+        .unwrap_or_default()
+}
+
 /// The topic sheets in `dir` an object of `family` that declares the attributes `declared`
 /// opens, with the status of the first row of each header (F20-09c).
 pub fn find_topic_sheets(

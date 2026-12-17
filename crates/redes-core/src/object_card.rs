@@ -6,17 +6,35 @@
 //! inspector does not show, and a missing value stays `None`, never filled (D4).
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
+use crate::bake::piece_library_line;
 use crate::biblioteca::{Biblioteca, Entrada};
+use crate::breakdown::{Component, object_breakdown};
 use crate::cantidades::{node_weight, node_weight_text};
+use crate::catalogue::{AssignedCatalogue, catalogue_of_link, catalogue_of_node};
 use crate::crs::latitude_longitude;
 use crate::families::{Value, family};
-use crate::inspector_values::flume_function;
-use crate::model::{Dato, ElementId, EstadoObjeto, Link, Node, Project, SIN_DATO};
+use crate::family_key::Family;
+use crate::family_sheet::{SheetLine, topic_sheets};
+use crate::geom::P2;
+use crate::inspector_values::{
+    HISTORY_ROWS, NO_HISTORY, flume_function, history_line, object_history, survey_density_text,
+};
+use crate::library_placement::pinned_element_of;
+use crate::model::{Dato, ElementId, EstadoObjeto, Fuente, Link, Node, Project, SIN_DATO};
 use crate::object_sheet::{
     SheetRow, delivery_source, elevation, height_reference_row, imported_data, length_note,
     link_attributes, link_field, link_fields, link_lengths, node_attributes, node_field,
     node_measures,
+};
+use crate::piece_labels::{
+    PieceLine, adaptable_lines, breakdown_line, breakdown_weight_line, missing_breakdown_line,
+    piece_lines,
+};
+use crate::terrain_quality::survey_density_at;
+use crate::validar::{
+    SUPPORT_DISCREPANCY_NOTE, SUPPORT_DISCREPANCY_SOURCE, drawing_notes, support_discrepancy,
 };
 use crate::view::NetworkLayer;
 
@@ -93,7 +111,119 @@ pub struct ObjectCard {
     /// The codes of a link's ends; `None` for a node, or for an end that is not in the project.
     pub from: Option<String>,
     pub to: Option<String>,
+    /// The library element a node asks for (D149); `None` for a link or a node without one.
+    pub element: Option<CardElement>,
     pub sections: Vec<CardSection>,
+}
+
+/// What the card needs that the core does not read by itself.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CardContext {
+    /// The folder of the family sheets, the one `redes ficha` reads; `None` when it was not found.
+    pub sheets_dir: Option<PathBuf>,
+    /// The longest side (m) of the «Densidad» layer in the terrain's look in force; `None` leaves
+    /// the survey's density out, as the inspector does while the layer is off.
+    pub density_max_edge_m: Option<f64>,
+}
+
+/// What the inspector says when a node asks for no library element.
+pub const NO_ELEMENT: &str = "sin elemento de la biblioteca";
+
+/// The library element a node asks for, as the inspector shows it (docs/28 §8.4).
+#[derive(Clone, Debug, PartialEq)]
+pub enum CardElement {
+    /// Pinned in the project: its full reference, name and licence.
+    Found {
+        reference: String,
+        name: String,
+        licence: String,
+        source: String,
+    },
+    /// Not in the project: the reference asked, drawn with the fallback piece.
+    NotFound { asked: String, source: String },
+}
+
+impl CardElement {
+    /// The element `n` asks for, or `None` when it asks for none.
+    pub fn of(p: &Project, n: &Node) -> Option<CardElement> {
+        let asked = n.elemento.as_ref()?;
+        let source = asked.source.clone();
+        Some(match pinned_element_of(p, n) {
+            Some((reference, pinned)) => CardElement::Found {
+                reference: reference.to_string(),
+                name: pinned.name.clone(),
+                licence: pinned.licence.clone(),
+                source,
+            },
+            None => CardElement::NotFound {
+                asked: asked.asked.clone(),
+                source,
+            },
+        })
+    }
+
+    /// The inspector's key of its line.
+    pub fn key(&self) -> &'static str {
+        match self {
+            CardElement::Found { .. } => "elemento-referencia",
+            CardElement::NotFound { .. } => "elemento-no-encontrado",
+        }
+    }
+
+    /// «reference · name · licence», or «elemento no encontrado: asked».
+    pub fn line(&self) -> String {
+        match self {
+            CardElement::Found {
+                reference,
+                name,
+                licence,
+                ..
+            } => format!("{reference} · {name} · {licence}"),
+            CardElement::NotFound { asked, .. } => format!("elemento no encontrado: {asked}"),
+        }
+    }
+
+    /// Where the plan took the element from, as the plan wrote it.
+    pub fn source(&self) -> &str {
+        match self {
+            CardElement::Found { source, .. } | CardElement::NotFound { source, .. } => source,
+        }
+    }
+}
+
+/// Where the plan took the element from, or «—» when it does not say.
+pub fn element_source_line(source: &str) -> String {
+    let source = source.trim();
+    if source.is_empty() {
+        format!("fuente: {SIN_DATO}")
+    } else {
+        format!("fuente: {source}")
+    }
+}
+
+/// A drawing note as the inspector writes it.
+pub fn drawing_note_line(note: &str) -> String {
+    format!("dibujo: {note}")
+}
+
+/// The catalogue an object is drawn with, as the inspector names it.
+pub fn catalogue_title_line(c: &AssignedCatalogue) -> String {
+    format!("catálogo: {}", c.title())
+}
+
+/// Why an object has no catalogue, as the inspector says it.
+pub fn no_catalogue_line(why: &str) -> String {
+    format!("sin catálogo: {why}")
+}
+
+/// Where a baked piece takes its measures, under its values.
+pub fn piece_source_line(line: &str) -> String {
+    format!("fuente: {line}")
+}
+
+/// A delivery the project was read from, under its file: app, format and date.
+pub fn delivery_line(f: &Fuente) -> String {
+    format!("{} · {} · {}", f.app, f.formato, f.importado_en)
 }
 
 impl ObjectCard {
@@ -107,30 +237,45 @@ impl ObjectCard {
 }
 
 /// The card of the live object `code` (found without regard to case, like the search), or `None`
-/// when the project has no such node or link. `bib` is the project's library, for the box of the
-/// piece a node is drawn with.
-pub fn object_card(p: &Project, bib: Option<&Biblioteca>, code: &str) -> Option<ObjectCard> {
+/// when the project has no such node or link. `bib` is the project's library, for the piece an
+/// object is drawn with and its breakdown.
+pub fn object_card(
+    p: &Project,
+    bib: Option<&Biblioteca>,
+    code: &str,
+    ctx: &CardContext,
+) -> Option<ObjectCard> {
     if let Some(n) = p.node_by_code(code) {
-        return Some(node_card(p, bib, n));
+        return Some(node_card(p, bib, n, ctx));
     }
-    p.link_by_code(code).map(|l| link_card(p, l))
+    p.link_by_code(code).map(|l| link_card(p, bib, l, ctx))
 }
 
-fn node_card(p: &Project, bib: Option<&Biblioteca>, n: &Node) -> ObjectCard {
-    let piece = n
-        .modelo
-        .as_deref()
-        .and_then(|id| bib?.piezas.iter().find(|x| x.id == id));
+/// The sections of a node in the inspector's order; the validation finding and the observations
+/// have their own commands (`validar`, `objeto observaciones`).
+fn node_card(p: &Project, bib: Option<&Biblioteca>, n: &Node, ctx: &CardContext) -> ObjectCard {
+    let piece = piece_of(bib, n.modelo.as_deref());
     let mut sections = vec![section(
         "geometria",
         "Geometría",
-        node_geometry(p, n, piece),
+        node_geometry(p, n, piece, ctx),
     )];
+    sections.extend(drawing_section(p, n));
+    sections.push(sheets_section(ctx, &n.family, &n.ty, n.attrs.keys()));
     if let Some(function) = flume_function(n) {
         let declared = Some(function).filter(|f| f != SIN_DATO);
         let row = text_row("aforador-funcion", "función", declared);
         sections.push(section("funcion", "Función del aforador", vec![row]));
     }
+    let element = CardElement::of(p, n);
+    sections.push(element_section(element.as_ref()));
+    sections.extend(breakdown_section(p, bib, &n.code));
+    sections.extend(library_section(piece));
+    // The only nodes a catalogue row describes: pipe fittings (D22).
+    if Family::Fitting.is(&n.family) {
+        sections.extend(catalogue_section(p, catalogue_of_node(p, n)));
+    }
+    sections.extend(baked_piece_section(piece));
     if !n.datos.is_empty() {
         sections.push(imported_section(&n.datos));
         sections.extend(weight_row(n).map(|r| section("peso", "Peso", vec![r])));
@@ -139,7 +284,8 @@ fn node_card(p: &Project, bib: Option<&Biblioteca>, n: &Node) -> ObjectCard {
     sections.extend(attribute_section(&attributes, |key| {
         attribute_figure(&n.family, &n.attrs, node_field(n, key), key)
     }));
-    sections.extend(missing_section(&n.sin_dato));
+    sections.push(provenance_section(p, &n.sin_dato));
+    sections.push(history_section(p, &n.code));
     ObjectCard {
         code: n.code.clone(),
         kind: CardKind::Node,
@@ -149,12 +295,19 @@ fn node_card(p: &Project, bib: Option<&Biblioteca>, n: &Node) -> ObjectCard {
         network: NetworkLayer::of(&n.family),
         from: None,
         to: None,
+        element,
         sections,
     }
 }
 
-fn link_card(p: &Project, l: &Link) -> ObjectCard {
-    let mut sections = vec![section("geometria", "Geometría", link_geometry(p, l))];
+fn link_card(p: &Project, bib: Option<&Biblioteca>, l: &Link, ctx: &CardContext) -> ObjectCard {
+    let mut sections = vec![
+        section("geometria", "Geometría", link_geometry(p, l)),
+        sheets_section(ctx, &l.family, &l.ty, l.attrs.keys()),
+    ];
+    sections.extend(breakdown_section(p, bib, &l.code));
+    sections.extend(catalogue_section(p, catalogue_of_link(p, l)));
+    sections.extend(baked_piece_section(piece_of(bib, l.modelo.as_deref())));
     if !l.datos.is_empty() {
         sections.push(imported_section(&l.datos));
     }
@@ -162,7 +315,8 @@ fn link_card(p: &Project, l: &Link) -> ObjectCard {
     sections.extend(attribute_section(&attributes, |key| {
         attribute_figure(&l.family, &l.attrs, link_field(l, key), key)
     }));
-    sections.extend(missing_section(&l.sin_dato));
+    sections.push(provenance_section(p, &l.sin_dato));
+    sections.push(history_section(p, &l.code));
     ObjectCard {
         code: l.code.clone(),
         kind: CardKind::Link,
@@ -172,8 +326,295 @@ fn link_card(p: &Project, l: &Link) -> ObjectCard {
         network: NetworkLayer::of(&l.family),
         from: end_code(p, l.from),
         to: end_code(p, l.to),
+        element: None,
         sections,
     }
+}
+
+fn piece_of<'a>(bib: Option<&'a Biblioteca>, modelo: Option<&str>) -> Option<&'a Entrada> {
+    let id = modelo?;
+    bib?.piezas.iter().find(|x| x.id == id)
+}
+
+/// How the node is drawn (D149): where its pinned element sits and the discrepancy of its
+/// support, with its figure in m, reported and never corrected; or what its fallback piece draws
+/// that is not its own data.
+fn drawing_section(p: &Project, n: &Node) -> Option<CardSection> {
+    let rules = p.reglas_validacion.clone().unwrap_or_default();
+    let notes = drawing_notes(p, n, &rules);
+    if notes.is_empty() {
+        return None;
+    }
+    let discrepancy = support_discrepancy(p, n, &rules);
+    let rows = notes
+        .into_iter()
+        .enumerate()
+        .map(|(i, note)| {
+            let mut row = text_row(
+                &format!("dibujo-nota-{i}"),
+                "dibujo",
+                Some(drawing_note_line(&note)),
+            );
+            if let Some(offset) = discrepancy.filter(|_| note.starts_with(SUPPORT_DISCREPANCY_NOTE))
+            {
+                let (value, unit) = figure(offset, 3, "m");
+                row.value = Some(value);
+                row.unit = unit;
+                row.source = Some(SUPPORT_DISCREPANCY_SOURCE.to_string());
+            }
+            row
+        })
+        .collect();
+    Some(section("dibujo", "Notas de dibujo", rows))
+}
+
+/// The family sheet of the object and the topic sheets its declared attributes open (D20,
+/// F20-09c), each with its path behind the text «file · status», as `redes ficha` finds them.
+fn sheets_section<'a>(
+    ctx: &CardContext,
+    family: &str,
+    subtype: &str,
+    declared: impl Iterator<Item = &'a String>,
+) -> CardSection {
+    let dir = ctx.sheets_dir.as_deref();
+    let line = SheetLine::of(dir, family, subtype);
+    let value = match &line {
+        SheetLine::Found(sheet) => sheet.path.display().to_string(),
+        SheetLine::Missing(why) => why.clone(),
+    };
+    let mut rows = vec![CardRow {
+        key: "ficha-archivo".into(),
+        label: "ficha".into(),
+        text: line.text(),
+        value: Some(CardValue::Text(value)),
+        unit: None,
+        source: None,
+    }];
+    let declared: Vec<&str> = declared.map(String::as_str).collect();
+    rows.extend(
+        topic_sheets(dir, family, &declared)
+            .into_iter()
+            .map(|sheet| {
+                let path = sheet.path.display().to_string();
+                CardRow {
+                    key: format!("ficha-tema-{}", sheet.file),
+                    label: "ficha de tema".into(),
+                    text: SheetLine::Found(sheet).text(),
+                    value: Some(CardValue::Text(path)),
+                    unit: None,
+                    source: None,
+                }
+            }),
+    );
+    section("fichas", "Fichas", rows)
+}
+
+/// The library element the node asks for: its reference, name and licence, or that it was not
+/// found, and where the plan took it from; or that it asks for none.
+fn element_section(element: Option<&CardElement>) -> CardSection {
+    let Some(element) = element else {
+        let row = text_row("elemento-ninguno", "elemento", Some(NO_ELEMENT.to_string()));
+        return section("elemento", "Elemento", vec![row]);
+    };
+    let asked = match element {
+        CardElement::Found { reference, .. } => reference,
+        CardElement::NotFound { asked, .. } => asked,
+    };
+    let mut line = text_row(element.key(), "elemento", Some(element.line()));
+    line.value = Some(CardValue::Text(asked.clone()));
+    let source = Some(element.source().trim())
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let mut source_row = text_row("elemento-fuente", "fuente", source);
+    source_row.text = element_source_line(element.source());
+    section("elemento", "Elemento", vec![line, source_row])
+}
+
+/// The breakdown of the object's piece (D24): each component with its quantity, unit and source
+/// or `—` and why, and the weight of a volume as `cantidades --grupo despiece` gives it; a piece
+/// without breakdown says why. Nothing for an object drawn without a library piece.
+fn breakdown_section(p: &Project, bib: Option<&Biblioteca>, code: &str) -> Option<CardSection> {
+    let rows = match object_breakdown(p, bib, code)? {
+        Ok(rows) => rows.iter().flat_map(breakdown_rows).collect(),
+        Err(reason) => {
+            let line = missing_breakdown_line(p, code, &reason)?;
+            let mut row = text_row("despiece-sin", "despiece", Some(line));
+            row.value = Some(CardValue::Text(reason));
+            vec![row]
+        }
+    };
+    Some(section("despiece", "Despiece", rows))
+}
+
+/// Decimals of a component's quantity and weight: those of `cantidades --grupo despiece`.
+const BREAKDOWN_DECIMALS: usize = 6;
+
+fn breakdown_rows(c: &Component) -> Vec<CardRow> {
+    let quantity = c.quantity.map(|q| figure(q, BREAKDOWN_DECIMALS, &c.unit));
+    let mut rows = vec![CardRow {
+        key: format!("despiece-{}", c.name),
+        label: c.description.clone(),
+        text: breakdown_line(c),
+        source: match quantity {
+            Some(_) => c.source.clone(),
+            None => c.reason.clone(),
+        },
+        unit: quantity.as_ref().and_then(|q| q.1.clone()),
+        value: quantity.map(|q| q.0),
+    }];
+    if let (Some(line), Some(weight)) = (breakdown_weight_line(c), c.weight()) {
+        let (value, unit, source) = match weight {
+            Ok(w) => {
+                let (value, unit) = figure(w.tonnes, BREAKDOWN_DECIMALS, "t");
+                (Some(value), unit, Some(w.density_source))
+            }
+            Err(why) => (None, None, Some(why.to_string())),
+        };
+        rows.push(CardRow {
+            key: format!("despiece-peso-{}", c.name),
+            label: "peso".into(),
+            text: line.text,
+            value,
+            unit,
+            source,
+        });
+    }
+    rows
+}
+
+/// Where the piece a node is drawn with comes from (F20-13): the shared library or the project's
+/// own and the start of its key, the piece's id behind it.
+fn library_section(piece: Option<&Entrada>) -> Option<CardSection> {
+    let piece = piece?;
+    let line = piece_library_line(piece)?;
+    let mut row = text_row("pieza-biblioteca", "biblioteca", Some(line));
+    row.value = Some(CardValue::Text(piece.id.clone()));
+    Some(section("pieza", "Pieza de biblioteca", vec![row]))
+}
+
+/// Which manufacturer's catalogue the object is drawn with and at which level it was assigned,
+/// or why it has none (D22, F20-00e). Nothing while the project has no catalogue.
+fn catalogue_section(
+    p: &Project,
+    assigned: Result<&AssignedCatalogue, String>,
+) -> Option<CardSection> {
+    if p.catalogos.is_empty() {
+        return None;
+    }
+    let rows = match assigned {
+        Ok(c) => {
+            let mut title = text_row("catalogo-titulo", "catálogo", Some(catalogue_title_line(c)));
+            title.value = Some(CardValue::Text(c.title()));
+            let level = text_row("catalogo-nivel", "asignado por", Some(c.asignacion.label()));
+            vec![title, level]
+        }
+        Err(why) => {
+            let mut row = text_row(
+                "catalogo-nivel",
+                "sin catálogo",
+                Some(no_catalogue_line(&why)),
+            );
+            row.value = Some(CardValue::Text(why));
+            vec![row]
+        }
+    };
+    Some(section("catalogo", "Catálogo del fabricante", rows))
+}
+
+/// The baked piece's values, each with its source or «sin especificación de fabricante», its
+/// measures adaptable to the site, and the catalogue row it reads (D20, D22, F20-00c). The lines
+/// are numbered as the inspector keys them.
+fn baked_piece_section(piece: Option<&Entrada>) -> Option<CardSection> {
+    let piece = piece?;
+    let adaptable = adaptable_lines(piece);
+    let (source, values) = match piece_lines(piece) {
+        Some((line, values)) => (Some(line), values),
+        None => (None, Vec::new()),
+    };
+    if source.is_none() && adaptable.is_empty() {
+        return None;
+    }
+    let mut rows = piece_line_rows(values, "pieza-valor");
+    rows.extend(piece_line_rows(adaptable, "pieza-forma"));
+    if let Some(line) = source {
+        let mut row = text_row("pieza-fuente", "fuente", Some(piece_source_line(&line)));
+        row.value = Some(CardValue::Text(line));
+        rows.push(row);
+    }
+    Some(section("pieza_horneada", "Pieza horneada", rows))
+}
+
+fn piece_line_rows(lines: Vec<PieceLine>, prefix: &str) -> Vec<CardRow> {
+    lines
+        .into_iter()
+        .enumerate()
+        .map(|(i, line)| text_row(&format!("{prefix}-{i}"), "pieza", Some(line.text)))
+        .collect()
+}
+
+/// «Procedencia»: the files the project was read from, each with its app, format and date, and
+/// what the origin did not bring for the object.
+fn provenance_section(p: &Project, missing: &[String]) -> CardSection {
+    let mut rows: Vec<CardRow> = p
+        .fuentes
+        .iter()
+        .enumerate()
+        .map(|(i, f)| CardRow {
+            key: format!("procedencia-{i}"),
+            label: f.archivo.clone(),
+            text: delivery_line(f),
+            value: Some(CardValue::Text(f.archivo.clone())),
+            unit: None,
+            source: None,
+        })
+        .collect();
+    rows.extend(missing_row(missing));
+    section("procedencia", "Procedencia", rows)
+}
+
+/// The object's review changes in the journal, newest first, as many as the inspector shows (D2:
+/// who only when the journal says); or that there are none.
+fn history_section(p: &Project, code: &str) -> CardSection {
+    let entries = object_history(p, code, HISTORY_ROWS);
+    let rows = if entries.is_empty() {
+        vec![text_row(
+            "historial-ninguno",
+            "historial",
+            Some(NO_HISTORY.to_string()),
+        )]
+    } else {
+        entries
+            .into_iter()
+            .map(|e| {
+                text_row(
+                    &format!("historial-{}", e.revision),
+                    "historial",
+                    Some(history_line(e)),
+                )
+            })
+            .collect()
+    };
+    section("historial", "Historial", rows)
+}
+
+/// The survey's density at the node with the longest side of the look in force (F21-04): points
+/// per hectare, or `—` off the surface.
+fn density_row(p: &Project, at: P2, ctx: &CardContext) -> Option<CardRow> {
+    let max_edge_m = ctx.density_max_edge_m?;
+    let terrain = p.terrain.as_ref()?;
+    let density = survey_density_at(terrain, p.origin, max_edge_m, at);
+    let source =
+        format!("puntos del terreno en su hectárea; capa Densidad con lado máximo {max_edge_m} m");
+    let mut row = figure_row(
+        "inspector-densidad",
+        "densidad levantamiento",
+        density,
+        0,
+        "pts/ha",
+        &source,
+    );
+    row.text = survey_density_text(density);
+    Some(row)
 }
 
 fn section(key: &'static str, title: &str, rows: Vec<CardRow>) -> CardSection {
@@ -186,7 +627,12 @@ fn section(key: &'static str, title: &str, rows: Vec<CardRow>) -> CardSection {
 
 /// The node's «Geometría»: east and north, latitude and longitude when the CRS gives them, the
 /// elevations, the measures with their source and the inner diameter.
-fn node_geometry(p: &Project, n: &Node, piece: Option<&Entrada>) -> Vec<CardRow> {
+fn node_geometry(
+    p: &Project,
+    n: &Node,
+    piece: Option<&Entrada>,
+    ctx: &CardContext,
+) -> Vec<CardRow> {
     let delivery = delivery_source(p);
     let mut rows = vec![
         figure_row(
@@ -207,13 +653,14 @@ fn node_geometry(p: &Project, n: &Node, piece: Option<&Entrada>) -> Vec<CardRow>
         ),
     ];
     rows.extend(latitude_longitude_rows(p, n));
+    rows.push(elevation_row(
+        "inspector-cota-terreno",
+        "Cota terreno",
+        n.cota_terreno(),
+        &delivery,
+    ));
+    rows.extend(density_row(p, n.pos, ctx));
     rows.extend([
-        elevation_row(
-            "inspector-cota-terreno",
-            "Cota terreno",
-            n.cota_terreno(),
-            &delivery,
-        ),
         elevation_row("inspector-cota-tapa", "Cota tapa", n.cota_tapa(), &delivery),
         elevation_row(
             "inspector-cota-solera",
@@ -403,20 +850,19 @@ fn attribute_section(
 }
 
 /// What the origin did not bring for the object, as the inspector lists it under «Procedencia».
-fn missing_section(missing: &[String]) -> Option<CardSection> {
+fn missing_row(missing: &[String]) -> Option<CardRow> {
     if missing.is_empty() {
         return None;
     }
     let list = missing.join(", ");
-    let row = CardRow {
+    Some(CardRow {
         key: "procedencia-sin-dato".into(),
         label: "sin dato en el origen".into(),
         text: format!("Sin dato en el origen: {list}"),
         value: Some(CardValue::Text(list)),
         unit: None,
         source: None,
-    };
-    Some(section("sin_dato", "Sin dato en el origen", vec![row]))
+    })
 }
 
 /// The figure behind an attribute: the model's own field for the heights and the DN, else the

@@ -132,47 +132,33 @@ fn element_rows(s: &State, n: &api::Node) -> Vec<El> {
 }
 
 fn pinned_element_rows(p: &Project, n: &api::Node) -> Vec<El> {
-    let Some(asked) = n.elemento.as_ref() else {
+    let Some(element) = api::inspector::CardElement::of(p, n) else {
         return vec![
-            text("sin elemento de la biblioteca")
+            text(api::inspector::NO_ELEMENT)
                 .key("elemento-ninguno")
                 .font(type_::LABEL)
                 .color(pal::muted()),
         ];
     };
-    let mut rows = Vec::new();
-    let (line, key, color) = match redes_core::api::biblioteca::pinned_element_of(p, n) {
-        Some((reference, pinned)) => (
-            format!("{reference} · {} · {}", pinned.name, pinned.licence),
-            "elemento-referencia",
-            pal::ink(),
-        ),
-        None => (
-            format!("elemento no encontrado: {}", asked.asked),
-            "elemento-no-encontrado",
-            pal::pending(),
-        ),
+    let color = match element {
+        api::inspector::CardElement::Found { .. } => pal::ink(),
+        api::inspector::CardElement::NotFound { .. } => pal::pending(),
     };
-    rows.push(text(line).key(key).font(type_::LABEL).color(color).wrap());
-    rows.push(
-        text(element_source_line(&asked.source))
+    vec![
+        text(element.line())
+            .key(element.key())
+            .font(type_::LABEL)
+            .color(color)
+            .wrap(),
+        text(element_source_line(element.source()))
             .key("elemento-fuente")
             .font(type_::LABEL)
             .color(pal::muted())
             .wrap(),
-    );
-    rows
+    ]
 }
 
-/// Where the plan took the element from, or «—» when it does not say (revisar, observación 2).
-pub(crate) fn element_source_line(source: &str) -> String {
-    let source = source.trim();
-    if source.is_empty() {
-        format!("fuente: {}", api::SIN_DATO)
-    } else {
-        format!("fuente: {source}")
-    }
-}
+pub(crate) use redes_core::api::inspector::element_source_line;
 
 /// Family · network over the code and its state, the subtype under them.
 fn title_block(code: &str, family_key: &str, ty: &str, estado: EstadoObjeto) -> El {
@@ -726,7 +712,7 @@ fn delivery_rows(p: &Project) -> Vec<El> {
                         .truncate(),
                 )
                 .child(
-                    text(format!("{} · {} · {}", f.app, f.formato, f.importado_en))
+                    text(api::inspector::delivery_line(f))
                         .font(look::sans(11.0, 450.0))
                         .color(lk.faint),
                 )

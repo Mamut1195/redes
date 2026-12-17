@@ -30,11 +30,11 @@ fn every_figure_of_the_chain_has_its_source_and_a_missing_one_reads_a_dash() {
                 .map(|l| l.code.clone()),
         );
     for code in codes {
-        let card = object_card(&p, None, &code).unwrap();
+        let card = object_card(&p, None, &code, &CardContext::default()).unwrap();
         for r in card.sections.iter().flat_map(|s| &s.rows) {
             match &r.value {
                 None => {
-                    assert!(r.text.starts_with(SIN_DATO), "{code} {}: {r:?}", r.key);
+                    assert!(r.text.contains(SIN_DATO), "{code} {}: {r:?}", r.key);
                     assert_eq!(r.unit, None, "{code} {}", r.key);
                 }
                 Some(CardValue::Number(x)) => {
@@ -56,7 +56,7 @@ fn every_figure_of_the_chain_has_its_source_and_a_missing_one_reads_a_dash() {
 fn a_link_names_its_ends() {
     let p = chain();
     let l = p.link_by_code("TB-112").unwrap();
-    let card = object_card(&p, None, "tb-112").unwrap();
+    let card = object_card(&p, None, "tb-112", &CardContext::default()).unwrap();
     let from = p.node(l.from).unwrap().code.clone();
     let to = p.node(l.to).unwrap().code.clone();
     assert_eq!(card.kind, CardKind::Link);
@@ -64,19 +64,19 @@ fn a_link_names_its_ends() {
     assert_eq!(card.to.as_deref(), Some(to.as_str()));
     assert_eq!(card.row("inspector-desde").unwrap().text, from);
     assert_eq!(card.row("inspector-hasta").unwrap().text, to);
-    let node = object_card(&p, None, &from).unwrap();
+    let node = object_card(&p, None, &from, &CardContext::default()).unwrap();
     assert_eq!(
         (node.kind, node.from, node.to),
         (CardKind::Node, None, None)
     );
-    assert!(object_card(&p, None, "NO-EXISTE").is_none());
+    assert!(object_card(&p, None, "NO-EXISTE", &CardContext::default()).is_none());
 }
 
 /// CA-02: a link without a declared DN has no figure and reads `—`; with one, its figure in mm.
 #[test]
 fn a_link_without_dn_reads_a_dash() {
     let mut p = chain();
-    let card = object_card(&p, None, "TB-112").unwrap();
+    let card = object_card(&p, None, "TB-112", &CardContext::default()).unwrap();
     let dn = card.row("inspector-dn").unwrap();
     let declared = p.link_by_code("TB-112").unwrap().dn().unwrap();
     assert_eq!(dn.text, format!("DN {declared}"));
@@ -84,7 +84,7 @@ fn a_link_without_dn_reads_a_dash() {
     assert_eq!(dn.unit.as_deref(), Some("mm"));
     let pipe = p.links.iter_mut().find(|l| l.code == "TB-112").unwrap();
     pipe.sin_dato.push(DIAMETRO_NOMINAL.into());
-    let card = object_card(&p, None, "TB-112").unwrap();
+    let card = object_card(&p, None, "TB-112", &CardContext::default()).unwrap();
     let dn = card.row("inspector-dn").unwrap();
     assert_eq!(
         (dn.text.as_str(), &dn.value, &dn.source),
@@ -96,17 +96,17 @@ fn a_link_without_dn_reads_a_dash() {
 #[test]
 fn latitude_and_longitude_only_with_a_readable_crs() {
     let mut p = chain();
-    let card = object_card(&p, None, "PZ-201").unwrap();
+    let card = object_card(&p, None, "PZ-201", &CardContext::default()).unwrap();
     let latitude = card.row("inspector-latitud").unwrap();
     assert!(latitude.label.starts_with("Latitud ("), "{latitude:?}");
     assert_eq!(latitude.unit.as_deref(), Some("°"));
     assert!(card.row("inspector-longitud").is_some());
     p.crs = String::new();
-    let card = object_card(&p, None, "PZ-201").unwrap();
+    let card = object_card(&p, None, "PZ-201", &CardContext::default()).unwrap();
     assert!(card.row("inspector-latitud").is_none());
     assert!(card.row("inspector-longitud").is_none());
     p.crs = "EPSG:4326".into();
-    let card = object_card(&p, None, "PZ-201").unwrap();
+    let card = object_card(&p, None, "PZ-201", &CardContext::default()).unwrap();
     assert!(
         card.row("inspector-latitud").is_none(),
         "geographic: no project CRS"
@@ -121,7 +121,7 @@ fn a_missing_elevation_is_never_filled() {
         .unwrap()
         .sin_dato
         .push(COTA_TAPA.into());
-    let card = object_card(&p, None, "PZ-201").unwrap();
+    let card = object_card(&p, None, "PZ-201", &CardContext::default()).unwrap();
     let rim = card.row("inspector-cota-tapa").unwrap();
     assert_eq!((rim.text.as_str(), &rim.value), (SIN_DATO, &None));
     let missing = card.row("procedencia-sin-dato").unwrap();
@@ -135,7 +135,7 @@ fn a_missing_elevation_is_never_filled() {
 fn the_attributes_go_declared_first_under_their_count() {
     let p = chain();
     let n = p.node_by_code("PZ-201").unwrap();
-    let card = object_card(&p, None, "PZ-201").unwrap();
+    let card = object_card(&p, None, "PZ-201", &CardContext::default()).unwrap();
     let attributes = node_attributes(&p, n);
     let section = card.sections.iter().find(|s| s.key == "atributos").unwrap();
     let declared = attributes.iter().filter(|r| r.value.is_some()).count();
@@ -175,7 +175,7 @@ fn imported_data_weight_and_the_flume_function() {
             datum(2.0, "", "SWMM (red.inp)"),
         ),
     ]);
-    let card = object_card(&p, None, "AF-001").unwrap();
+    let card = object_card(&p, None, "AF-001", &CardContext::default()).unwrap();
     let volume = card.row("dato-volumen_m3").unwrap();
     assert_eq!(volume.value, Some(CardValue::Number(12.5)));
     assert_eq!(volume.unit.as_deref(), Some("m3"));
@@ -192,12 +192,12 @@ fn imported_data_weight_and_the_flume_function() {
         .unwrap()
         .datos
         .remove("densidad");
-    let card = object_card(&p, None, "AF-001").unwrap();
+    let card = object_card(&p, None, "AF-001", &CardContext::default()).unwrap();
     let weight = card.row("inspector-peso").unwrap();
     assert_eq!((&weight.value, &weight.source), (&None, &None));
     assert!(weight.text.starts_with(SIN_DATO), "{weight:?}");
     assert!(
-        object_card(&p, None, "PZ-201")
+        object_card(&p, None, "PZ-201", &CardContext::default())
             .unwrap()
             .row("aforador-funcion")
             .is_none()
@@ -209,7 +209,7 @@ fn imported_data_weight_and_the_flume_function() {
 fn the_lengths_and_fields_of_a_link_carry_their_figures() {
     let p = chain();
     let l = p.link_by_code("TB-112").unwrap();
-    let card = object_card(&p, None, "TB-112").unwrap();
+    let card = object_card(&p, None, "TB-112", &CardContext::default()).unwrap();
     let plan = card.row("longitud-longitud_planta").unwrap();
     assert_eq!(plan.text, format!("{:.2} m", l.length_2d()));
     let Some(CardValue::Number(shown)) = plan.value else {
@@ -225,4 +225,196 @@ fn the_lengths_and_fields_of_a_link_carry_their_figures() {
             .text
             .contains("sin factor de escala")
     );
+}
+
+/// CA-05: a node that asks for an element the project does not hold says «elemento no
+/// encontrado» with what was asked; one that asks for none, that it has none.
+#[test]
+fn an_element_not_found_says_what_was_asked_and_none_says_so() {
+    let mut p = chain();
+    let card = object_card(&p, None, "VL-110", &CardContext::default()).unwrap();
+    assert_eq!(card.element, None);
+    let none = card.row("elemento-ninguno").unwrap();
+    assert_eq!(none.text, NO_ELEMENT);
+    assert!(card.row("elemento-no-encontrado").is_none());
+
+    let asked = "oficial/valvulas/no-existe@1.0";
+    p.node_by_code_mut("VL-110").unwrap().elemento = Some(crate::pinned_element::NodeElement {
+        asked: asked.into(),
+        pinned: None,
+        parameters: BTreeMap::new(),
+        source: String::new(),
+        missing: None,
+    });
+    let card = object_card(&p, None, "VL-110", &CardContext::default()).unwrap();
+    assert_eq!(
+        card.element,
+        Some(CardElement::NotFound {
+            asked: asked.into(),
+            source: String::new()
+        })
+    );
+    let line = card.row("elemento-no-encontrado").unwrap();
+    assert_eq!(line.text, format!("elemento no encontrado: {asked}"));
+    assert_eq!(line.value, Some(CardValue::Text(asked.into())));
+    let source = card.row("elemento-fuente").unwrap();
+    assert_eq!((source.text.as_str(), &source.value), ("fuente: —", &None));
+    assert!(card.row("elemento-ninguno").is_none());
+}
+
+/// CA-07: the catalogue section only while the project has a catalogue, and only for links and
+/// pipe fittings.
+#[test]
+fn the_catalogue_section_needs_a_catalogue_in_the_project() {
+    let mut p = chain();
+    assert!(!p.catalogos.is_empty(), "the chain carries its catalogue");
+    let catalogue = |p: &Project, code: &str| {
+        object_card(p, None, code, &CardContext::default())
+            .unwrap()
+            .sections
+            .iter()
+            .any(|s| s.key == "catalogo")
+    };
+    assert!(catalogue(&p, "AX-001"));
+    assert!(catalogue(&p, "TB-112"));
+    assert!(!catalogue(&p, "PZ-201"), "a manhole is not a fitting");
+    p.catalogos.clear();
+    assert!(!catalogue(&p, "AX-001"));
+    assert!(!catalogue(&p, "TB-112"));
+}
+
+/// CA-09: the history of an object as the inspector lists it, newest first and at most
+/// `HISTORY_ROWS`; an object without review changes says so.
+#[test]
+fn the_history_is_the_inspectors() {
+    let p = chain();
+    let card = object_card(&p, None, "PZ-201", &CardContext::default()).unwrap();
+    let history = card.sections.iter().find(|s| s.key == "historial").unwrap();
+    let entries = object_history(&p, "PZ-201", HISTORY_ROWS);
+    if entries.is_empty() {
+        assert_eq!(history.rows[0].key, "historial-ninguno");
+        assert_eq!(history.rows[0].text, NO_HISTORY);
+    } else {
+        let keys: Vec<String> = entries
+            .iter()
+            .map(|e| format!("historial-{}", e.revision))
+            .collect();
+        let shown: Vec<String> = history.rows.iter().map(|r| r.key.clone()).collect();
+        assert_eq!(shown, keys);
+    }
+    let provenance = card
+        .sections
+        .iter()
+        .find(|s| s.key == "procedencia")
+        .unwrap();
+    assert_eq!(
+        provenance
+            .rows
+            .iter()
+            .filter(|r| r.key.starts_with("procedencia-") && r.key != "procedencia-sin-dato")
+            .count(),
+        p.fuentes.len()
+    );
+}
+
+/// Four survey points at the corners of a `side` metre square: two long triangles and no point
+/// in the hectare at its centre.
+fn four_corners(side: f64) -> crate::terrain::Terrain {
+    let (e0, n0) = (500_000.0, 9_700_000.0);
+    let points: Vec<String> = [(0.0, 0.0), (side, 0.0), (0.0, side), (side, side)]
+        .iter()
+        .enumerate()
+        .map(|(i, (x, y))| {
+            format!(
+                r#"{{"numero":"{}","e":{:.3},"n":{:.3},"z":2400.0,"descripcion":"TN","clase":"terreno"}}"#,
+                i + 1,
+                e0 + x,
+                n0 + y
+            )
+        })
+        .collect();
+    let json = format!(
+        r#"{{"schema":"redes.topografia/1","nombre":"esquinas","crs":"EPSG:32717","datum_vertical":"egm2008","puntos":[{}],"quiebres":[],"contorno":[]}}"#,
+        points.join(",")
+    );
+    let p = Project::new("esquinas", "EPSG:32717");
+    crate::survey::survey_terrain(&p, &json, std::path::Path::new("esquinas.json"))
+        .expect("the fixture imports")
+        .0
+}
+
+/// CA-10: the survey's density at the node with the longest side the look gives, not the
+/// default one; `—` off the surface; nothing while the context leaves it out.
+#[test]
+fn the_density_uses_the_longest_side_in_force() {
+    let mut p = chain();
+    p.terrain = Some(four_corners(600.0));
+    p.origin = crate::geom::P2::new(500_000.0, 9_700_000.0);
+    p.node_by_code_mut("PZ-201").unwrap().pos = crate::geom::P2::new(500_300.0, 9_700_300.0);
+    let density = |side: Option<f64>, p: &Project| {
+        let ctx = CardContext {
+            density_max_edge_m: side,
+            ..CardContext::default()
+        };
+        object_card(p, None, "PZ-201", &ctx)
+            .unwrap()
+            .row("inspector-densidad")
+            .cloned()
+    };
+    assert!(density(None, &p).is_none());
+    let long_side = density(Some(1000.0), &p).unwrap();
+    assert_eq!(
+        (long_side.text.as_str(), &long_side.value),
+        (SIN_DATO, &None)
+    );
+    let short_side = density(Some(100.0), &p).unwrap();
+    assert_eq!(short_side.text, "0 pts/ha");
+    assert_eq!(short_side.value, Some(CardValue::Number(0.0)));
+    assert_eq!(short_side.unit.as_deref(), Some("pts/ha"));
+    assert!(short_side.source.unwrap().contains("lado máximo 100 m"));
+
+    p.node_by_code_mut("PZ-201").unwrap().pos = crate::geom::P2::new(510_000.0, 9_710_000.0);
+    let off = density(Some(100.0), &p).unwrap();
+    assert_eq!((off.text.as_str(), &off.value), (SIN_DATO, &None));
+}
+
+/// CA-06: a component's quantity with its unit and source, and under a volume its weight with
+/// the density's source, both as `cantidades --grupo despiece` rounds them; a quantity no datum
+/// gives, `—` with why and no unit.
+#[test]
+fn a_breakdown_row_carries_its_quantity_and_weight() {
+    let component = |quantity: Option<f64>, density: Option<Dato>| Component {
+        name: "cuerpo".into(),
+        description: "cuerpo de hormigón".into(),
+        quantity,
+        unit: "m3".into(),
+        material: Some("hormigon".into()),
+        dn_mm: None,
+        class: None,
+        source: Some("receta del aforador".into()),
+        reason: quantity.is_none().then(|| "sin dimensiones".to_string()),
+        density,
+    };
+    let rows = breakdown_rows(&component(
+        Some(0.123_456_789),
+        Some(datum(2.4, "t/m3", "memoria, tabla 3")),
+    ));
+    assert_eq!(rows[0].key, "despiece-cuerpo");
+    assert_eq!(rows[0].value, Some(CardValue::Number(0.123_457)));
+    assert_eq!(rows[0].unit.as_deref(), Some("m3"));
+    assert_eq!(rows[0].source.as_deref(), Some("receta del aforador"));
+    assert_eq!(rows[1].key, "despiece-peso-cuerpo");
+    assert_eq!(rows[1].value, Some(CardValue::Number(0.296_296)));
+    assert_eq!(rows[1].unit.as_deref(), Some("t"));
+    assert_eq!(rows[1].source.as_deref(), Some("memoria, tabla 3"));
+
+    let rows = breakdown_rows(&component(Some(0.5), None));
+    assert_eq!((&rows[1].value, &rows[1].unit), (&None, &None));
+    assert!(rows[1].text.contains(SIN_DATO), "{:?}", rows[1]);
+    assert!(rows[1].source.is_some(), "why it weighs nothing");
+
+    let rows = breakdown_rows(&component(None, None));
+    assert_eq!(rows.len(), 1, "no volume, no weight");
+    assert_eq!((&rows[0].value, &rows[0].unit), (&None, &None));
+    assert_eq!(rows[0].source.as_deref(), Some("sin dimensiones"));
 }

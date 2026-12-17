@@ -1422,7 +1422,7 @@ fn drawing_note_rows(p: &Project, n: &redes_core::api::Node) -> Vec<El> {
         .into_iter()
         .enumerate()
         .map(|(i, note)| {
-            text(format!("dibujo: {note}"))
+            text(api::inspector::drawing_note_line(&note))
                 .key(format!("dibujo-nota-{i}"))
                 .font(type_::LABEL)
                 .color(pal::pending())
@@ -1474,7 +1474,7 @@ fn catalogue_rows(
     match assigned {
         Ok(c) => {
             rows.push(
-                text(format!("catálogo: {}", c.title()))
+                text(api::inspector::catalogue_title_line(c))
                     .key("catalogo-titulo")
                     .font(type_::LABEL)
                     .color(pal::ink())
@@ -1483,7 +1483,7 @@ fn catalogue_rows(
             rows.push(kv("asignado por", c.asignacion.label()).key("catalogo-nivel"));
         }
         Err(why) => rows.push(
-            text(format!("sin catálogo: {why}"))
+            text(api::inspector::no_catalogue_line(&why))
                 .key("catalogo-nivel")
                 .font(type_::LABEL)
                 .color(pal::pending())
@@ -1513,7 +1513,7 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
     rows.extend(piece_line_rows(values, inspector::PIECE_VALUE));
     rows.extend(piece_line_rows(adaptable, inspector::PIECE_SHAPE));
     rows.push(
-        text(format!("fuente: {line}"))
+        text(api::inspector::piece_source_line(&line))
             .key("pieza-fuente")
             .font(type_::LABEL)
             .color(if generic(&line) {
