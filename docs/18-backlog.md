@@ -869,7 +869,7 @@ Salen de la prueba de Jonnathan en la app (16/12) y de la investigación `out/in
 
 ## PC — Paridad CLI–app (ROADMAP 15, D154)
 
-Cambio `docs/changes/2026-12-17-paridad-cli-app/` (spec aprobada el 17/12, 12 tickets). Sale de la
+Cambio `docs/changes/archive/2026-12-17-paridad-cli-app/` (spec aprobada el 17/12, 12 tickets). Sale de la
 [auditoría de paridad del 15/12](audits/2026-12-15-paridad-cli-app/auditoria.md). **Construido el 17/12**
 (falta `revisar` y la puerta 3); prueba de feature
 `redes-cli/tests/paridad_cli_app.rs::feature_paridad_cli_app_…`, demo `scripts/demo.ps1 paridad-cli-app`,

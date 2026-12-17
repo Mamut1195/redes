@@ -1,8 +1,8 @@
 # Progreso: Paridad CLI–app
 
 Rama de integración: `cambio/paridad-cli-app`
-Estación actual: revisado (ronda 2, APROBADO)
-Siguiente paso: entregar · lanza: Jonnathan (puerta 3) · puerta pendiente: 3
+Estación actual: entregado el 17/12 (puerta 3 aceptada; fusión local en main y push)
+Siguiente paso: retro corta y VR-04…07 · lanza: agente · puerta pendiente: 1
 Ronda de revisión: 2
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.

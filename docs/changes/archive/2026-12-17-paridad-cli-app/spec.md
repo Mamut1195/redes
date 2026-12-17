@@ -1,8 +1,8 @@
 # Spec: Paridad CLI–app — ficha del objeto, historial, aspecto del terreno y guardia PARIDAD
 
-Estado: aprobada (puerta 1, 17/12)
-Épica: [ROADMAP](../../product/ROADMAP.md), fila 15 «Paridad CLI–app» (D23). Viene de la
-[auditoría de paridad del 15/12](../../audits/2026-12-15-paridad-cli-app/auditoria.md): resuelve sus
+Estado: entregada (17/12)
+Épica: [ROADMAP](../../../product/ROADMAP.md), fila 15 «Paridad CLI–app» (D23). Viene de la
+[auditoría de paridad del 15/12](../../../audits/2026-12-15-paridad-cli-app/auditoria.md): resuelve sus
 huecos 1, 2, 3, 5, 6 y 7 (filas 28–35, 38, 52, 54, 58, 61, 68–75, 77–79, 83–85, 87–89, 91–93, 95,
 98 y 101), ratifica el hueco 4 (deshacer) y construye la guardia que propone. Se suma lo que la app
 ganó con «Vista de cerca» (17/12): notas de colocación del elemento fijado y su discrepancia de apoyo

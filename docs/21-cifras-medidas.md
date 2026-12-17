@@ -1471,7 +1471,7 @@ ticket 11. Red en peine del banco (§4.3: 101 filas de 200 pozos, 20 099 tramos)
 20 000 observaciones, una de cada 100 de PZ-50-100 (200 entradas). Se midió antes de optimizar y nada
 pidió optimización: «antes» y «después» son la misma medida. Presupuesto de CA-29: cada orden
 ≤ 1 000 ms de punta a punta y ≤ 100 ms después de abrir. Evidencia:
-`docs/changes/2026-12-17-paridad-cli-app/evidencia/11-rendimiento.md`.
+`docs/changes/archive/2026-12-17-paridad-cli-app/evidencia/11-rendimiento.md`.
 
 **Después de abrir** (`cargo test --release -p redes-core --test banco banco_ficha_e_historial_20k --
 --nocapture`; el `.redes` se guarda y se abre del disco; mediana de 9 por corrida; tres corridas):
