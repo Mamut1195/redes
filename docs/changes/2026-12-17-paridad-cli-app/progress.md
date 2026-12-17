@@ -281,3 +281,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   log en `out/paridad-cli-app/check-07-flaky.log`): candidata a hallazgo de fiabilidad.
   Tras el check se corrigió la ayuda del grupo `terreno` (un carácter de control en lugar de la v de `vista_terreno`; el golden no lista la ayuda de los grupos): formato, `golden_esquema`, `esquema`, `contrato` y `terreno_aspecto` de nuevo en verde.
 - Siguiente: ticket 08.
+- 17/12, orquestador sobre el ticket 07: aceptados el error de uso de clap para `si|no` mal escrito (criterio de CA-11) y los campos `densidad.triangulos_largos`, `cambiado`, `guardado`, `dry_run` (el 10 los fija en PARIDAD); azimut [0, 360) al validar. La prueba inestable de `atomic_file` va al registro como preexistente (`…-r0-FIA-01`).
