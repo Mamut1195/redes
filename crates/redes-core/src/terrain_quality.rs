@@ -1011,5 +1011,9 @@ pub fn tint_sparse(colour: [f32; 3]) -> [f32; 3] {
     [0, 1, 2].map(|k| colour[k] + (SPARSE_COLOUR[k] - colour[k]) * SPARSE_OPACITY)
 }
 
+/// Paridad CLI–app (ticket 02): the density at a spot against the mask.
+#[cfg(test)]
+#[path = "terrain_quality/point_density/tests.rs"]
+mod point_density_tests;
 #[cfg(test)]
 mod tests;

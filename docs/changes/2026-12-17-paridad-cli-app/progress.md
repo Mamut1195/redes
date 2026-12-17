@@ -85,8 +85,10 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   «Tests existentes que cambian»): `the_inspector_weighs_only_with_a_declared_density` (→
   `cantidades.rs`, gana una línea: densidad sin fuente), `the_inspector_counts_the_grid_nodes_of_the_terrain`
   y `a_flume_shows_the_function_the_design_declares_or_a_dash` (→ `inspector_values.rs`, ahora
-  `terrain_counts(t).rows()` y `flume_function`). `terrain_quality/tests.rs`: el ayudante
-  `Fixture::grid` pasa a llamar a `grid_over(200.0, …)` (mismo resultado).
+  `terrain_counts(t).rows()` y `flume_function`). Las pruebas nuevas de la densidad van en
+  `terrain_quality/point_density/tests.rs` (archivo nuevo, `#[path]`): `terrain_quality/tests.rs` no cambia.
+  `regresion.py diff` sobre el commit f51ed193 marcó ese archivo como modificado; el commit siguiente lo devuelve a
+  como estaba.
 - Pruebas nuevas: densidad en un punto igual a la máscara (rejilla de sondas, umbral estricto y laxo,
   máscara fina y gruesa), en cada nodo de la cadena, celda a celda igual a `mark_triangle`, y REN
   (cuántos triángulos examina); colector por nodo/tramo/inexistente; historial (orden, etiquetas,
