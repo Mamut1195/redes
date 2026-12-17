@@ -351,3 +351,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   entero); no se inventó uno. Y `proyecto rescate` toma el cerrojo de lectura como `info` e
   `historial` (crea `.cerrojo` si no existe; sin poder tomarlo corre con `W_SIN_CERROJO`, CA-27).
 - Siguiente: ticket 10.
+- 17/12, orquestador sobre el ticket 09: el criterio SEG del límite de tamaño del rescate se quita de este cambio (abrir un `.redes` no tiene límite hoy; inventar uno solo para el rescate afectaría a la app y a D148): ticket aparte para la épica 14, un límite común para `.redes` y rescate. Aceptado que `proyecto rescate` tome el cerrojo como `info` e `historial` (lo exige CA-27); rescate y `.redes` quedan idénticos byte a byte.
