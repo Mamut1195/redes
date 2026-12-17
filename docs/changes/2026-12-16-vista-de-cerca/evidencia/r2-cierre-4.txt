@@ -1,0 +1,41 @@
+Ronda de cierre (ronda 2) de Vista de cerca, revisor nuevo, 16/12. Binarios <repo>\target\release (22:17-22:20, posteriores al ultimo cambio de produccion 7e7f3620). Carpeta <tmp> con copia de demo/cadena-completa.redes, su terreno, biblioteca.json y biblioteca/. Ordenes: redes-app --script <g> --tree <t> --scene iso cadena-completa.redes [opciones]; valor de inspector-codigo en el arbol.
+
+== Regresion del rombo lejano (B2): clics dentro del rombo de cada nodo en --scene iso, ventana por omision
+Centros medidos en capturas --filtro-estado observado de copias (misma camara az -55 el 32 d 3285 m): TF-001 (677.5, 365.5), PZ-403 (683, 366.75); el rombo mide 3,6 pt del centro a la punta
+TF-001 +(0, 0) clic (677.5, 365.5) -> CL-404
+TF-001 +(1, 0) clic (678.5, 365.5) -> CL-403
+TF-001 +(-1, 0) clic (676.5, 365.5) -> CL-404
+TF-001 +(2, 0) clic (679.5, 365.5) -> CL-403
+TF-001 +(-2, 0) clic (675.5, 365.5) -> CL-404
+TF-001 +(3, 0) clic (680.5, 365.5) -> CL-403
+TF-001 +(-3, 0) clic (674.5, 365.5) -> CL-404
+TF-001 +(0, 1) clic (677.5, 366.5) -> TF-001
+TF-001 +(0, -1) clic (677.5, 364.5) -> CL-404
+TF-001 +(0, 2) clic (677.5, 367.5) -> TF-001
+TF-001 +(0, -2) clic (677.5, 363.5) -> CL-404
+TF-001 +(0, 3) clic (677.5, 368.5) -> TF-001
+TF-001 +(0, -3) clic (677.5, 362.5) -> CL-404
+TF-001 +(1.5, 1.5) clic (679, 367) -> CL-403
+TF-001 +(-1.5, -1.5) clic (676, 364) -> CL-404
+TF-001 +(1.5, -1.5) clic (679, 364) -> TF-001
+TF-001 +(-1.5, 1.5) clic (676, 367) -> CL-404
+TF-001: 4 de 17 clics dentro del rombo eligen el nodo
+PZ-403 +(0, 0) clic (683, 366.75) -> PZ-403
+PZ-403 +(1, 0) clic (684, 366.75) -> PZ-403
+PZ-403 +(-1, 0) clic (682, 366.75) -> CL-403
+PZ-403 +(2, 0) clic (685, 366.75) -> PZ-403
+PZ-403 +(-2, 0) clic (681, 366.75) -> CL-403
+PZ-403 +(3, 0) clic (686, 366.75) -> PZ-403
+PZ-403 +(-3, 0) clic (680, 366.75) -> CL-403
+PZ-403 +(0, 1) clic (683, 367.75) -> PZ-403
+PZ-403 +(0, -1) clic (683, 365.75) -> PZ-403
+PZ-403 +(0, 2) clic (683, 368.75) -> PZ-403
+PZ-403 +(0, -2) clic (683, 364.75) -> PZ-403
+PZ-403 +(0, 3) clic (683, 369.75) -> PZ-403
+PZ-403 +(0, -3) clic (683, 363.75) -> PZ-403
+PZ-403 +(1.5, 1.5) clic (684.5, 368.25) -> PZ-403
+PZ-403 +(-1.5, -1.5) clic (681.5, 365.25) -> CL-403
+PZ-403 +(1.5, -1.5) clic (684.5, 365.25) -> PZ-403
+PZ-403 +(-1.5, 1.5) clic (681.5, 368.25) -> CL-403
+PZ-403: 12 de 17 clics dentro del rombo eligen el nodo
+

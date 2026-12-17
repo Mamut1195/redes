@@ -1,0 +1,14 @@
+Ronda de cierre (ronda 2) de Vista de cerca, revisor nuevo, 16/12. Binarios <repo>\target\release (22:17-22:20, posteriores al ultimo cambio de produccion 7e7f3620). Carpeta <tmp> con copia de demo/cadena-completa.redes, su terreno, biblioteca.json y biblioteca/. Ordenes: redes-app --script <g> --tree <t> --scene iso cadena-completa.redes [opciones]; valor de inspector-codigo en el arbol.
+
+== B1 camino positivo y --preferencias en captura
+1) Halo pulsado con --preferencias nuevo\prefs.json: exit 0; archivo: { "schema": "redes.preferencias/1", "halo": false } 
+2) Relanzar con el mismo archivo (script): exit 0; cinta-halo states: unchecked (el halo recordado apagado se aplica)
+3) Mismo guion sin --preferencias: cinta-halo states: checked (captura sin preferencia: halo encendido, CA-18)
+4) --snap con --preferencias: exit 0; prefs sin cambio: { "schema": "redes.preferencias/1", "halo": false } 
+5) Solo --preferencias solo.redes (sin proyecto): exit 0; proyecto 'Cadena…' en el arbol: ''; solo.redes igual: True
+
+== --preferencias con --snap y seleccion (CA-18/CA-19 tras el arreglo)
+con --preferencias (halo false): exit 0; luz-seleccion en el arbol: False; anillo-seleccion: True; inspector: TB-112
+sin --preferencias: exit 0; luz-seleccion en el arbol: True; anillo-seleccion: True; inspector: TB-112
+prefs tras las dos capturas: { "schema": "redes.preferencias/1", "halo": false } 
+

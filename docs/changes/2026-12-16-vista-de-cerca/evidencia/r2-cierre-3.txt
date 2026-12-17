@@ -1,0 +1,17 @@
+Ronda de cierre (ronda 2) de Vista de cerca, revisor nuevo, 16/12. Binarios <repo>\target\release (22:17-22:20, posteriores al ultimo cambio de produccion 7e7f3620). Carpeta <tmp> con copia de demo/cadena-completa.redes, su terreno, biblioteca.json y biblioteca/. Ordenes: redes-app --script <g> --tree <t> --scene iso cadena-completa.redes [opciones]; valor de inspector-codigo en el arbol.
+
+== B2: CA-09 a la ventana por omision en --scene iso, clics de r1-adv-1 sobre el trazo de CL-403 (release del arreglo)
+clic (677.5, 365.5) -> inspector-codigo: CL-404
+clic (678.5, 365.8) -> inspector-codigo: CL-403
+clic (680.3, 366.3) -> inspector-codigo: CL-403
+clic (681.5, 366.6) -> inspector-codigo: CL-403
+clic (683, 367) -> inspector-codigo: CL-403
+clic (679, 364.405) -> inspector-codigo: CL-403
+clic (679, 367.405) -> inspector-codigo: CL-403
+clic (680, 364.675) -> inspector-codigo: CL-403
+clic (680, 367.675) -> inspector-codigo: CL-403
+clic (681, 364.945) -> inspector-codigo: CL-403
+clic (681, 367.945) -> inspector-codigo: CL-403
+clic (676, 363.595) -> inspector-codigo: CL-404
+clic (676, 366.595) -> inspector-codigo: CL-404
+

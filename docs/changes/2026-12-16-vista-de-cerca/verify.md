@@ -77,3 +77,31 @@ Descartado: la tecla `H` y el «encendido/apagado» en Capas (aceptados en las r
 Implementador nuevo con B1–B5 y las observaciones 1–4; luego `check -Completo`, `mutar -Solo` del arreglo, capturas
 y demo rehechas si el arreglo toca la UI, y una ronda de cierre con un revisor nuevo sobre este verify.md y el diff
 del arreglo.
+
+## Ronda 2 (cierre) · 16/12 · Veredicto: APROBADO
+
+Arreglo de un implementador nuevo en `7e7f3620` y `9c7ac1e8`; revisor nuevo de contexto limpio sobre este verify.md y
+`git diff 740c7192..HEAD`, que repitió con los binarios release B1, B2, B4 y la observación 4
+(`evidencia/r2-cierre-1.txt` … `r2-cierre-6.txt`). Compuerta del arreglo: pruebas en rojo antes
+(`evidencia/r2-rojo-*.txt`), `check -Completo` verde (`evidencia/r2-check-completo.txt`), 57 mutaciones detectadas
+con `-Solo` y 1221 patrones que aplican (`evidencia/r2-mutar.txt`), rejilla medida (`evidencia/r2-rejilla-seleccion.md`).
+Demo y video de TB-111 regrabados; capturas de CA-09, CA-17 y CA-19 rehechas con su `.commit`.
+
+| # | Cerrado | Prueba |
+|---|---|---|
+| B1 | sí: no se escribe sobre un archivo no leído como `redes.preferencias/1`; `--preferencias` exige su archivo y no se abre como proyecto | `b1_*` en núcleo y app; con el binario los tres archivos quedan con los mismos bytes |
+| B2 | sí: el símbolo lejano cede al tramo bajo el clic | `ca09_in_iso_…` a `WINDOW_SIZE`, `b2_a_far_node_s_symbol_yields_…` |
+| B3 | sí: rejilla por cámara y proyecto, descarte antes del eje | `b3_a_click_keeps_the_selection_grid_…`, `ca12_with_20_vertices_…` |
+| B4 | sí | `b4_every_button_and_caption_of_every_group_lies_inside_the_panel` |
+| B5 | sí (leído) | `b5_hornear_cadena_fails_…`, `b5_…_puts_back_…` |
+| Obs. 1–4 | sí | `obs1_*`, `recover_keeps_the_halo_and_its_file`, `obs4_a_negative_zero_threshold_is_refused` |
+
+Sin bloqueantes nuevos. Tests de otras features sin cambios; solo pruebas de esta feature (CA-09, CA-18, CA-19).
+Observaciones de la ronda 2, con destino:
+1. El rombo lejano de un nodo intermedio (TF-001, entre CL-404 y CL-403) cede casi entero a sus tramos: se elige
+   en 4 de 17 clics dentro del rombo; un nodo de extremo (PZ-403) en 12 de 17 (`evidencia/r2-cierre-4.txt`;
+   `seleccion.rs:300`). Destino: ticket nuevo de VR con las anclas horneadas en la selección.
+2. La clave de la rejilla usa la dirección del `Arc` sin retenerlo (`main.rs:293`): caso teórico de rejilla vieja
+   tras deshacer y un comando nuevo. Destino: el mismo ticket de VR (guardar el `Arc` y comparar con `ptr_eq`).
+3. A 1280 × 800 la barra de estado aún recorta la causa y el final de la ruta del aviso de preferencias; el texto
+   está entero en `--tree`. Destino: VR-17.

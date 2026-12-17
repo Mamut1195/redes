@@ -153,3 +153,16 @@
 {"id": "2026-12-16-vista-de-cerca-r1-PRU-09", "fecha": "2026-12-16", "cambio": "2026-12-16-vista-de-cerca", "ronda": 1, "origen": "revision", "tipo": "comportamiento", "dim": "PRU", "clase": "pru/criterio-sin-test", "sev": "observacion", "detecto": "revisor-llm", "debio": "construir", "estado": "abierto", "donde": "CA-12 y CA-14 en la app sin prueba que corra en check que los nombre; -0.0 como umbral", "regla": ""}
 {"id": "2026-12-16-vista-de-cerca-r1-UX-10", "fecha": "2026-12-16", "cambio": "2026-12-16-vista-de-cerca", "ronda": 1, "origen": "revision", "tipo": "comportamiento", "dim": "UX", "clase": "ux/estado-faltante", "sev": "observacion", "detecto": "revisor-llm", "debio": "plan", "estado": "abierto", "donde": "seleccion.rs candidates mide con anclas por omisión; diff llama diseño al modelo (VR-12)", "regla": ""}
 {"ronda_cerrada": 1, "cambio": "2026-12-16-vista-de-cerca", "veredicto": "CAMBIOS REQUERIDOS", "fecha": "2026-12-16"}
+{"cierra": "2026-12-16-vista-de-cerca-r1-DAT-01", "estado": "cerrado", "fecha": "2026-12-16", "regla": "pruebas b1_* (núcleo y app) y sus mutaciones"}
+{"cierra": "2026-12-16-vista-de-cerca-r1-UX-02", "estado": "cerrado", "fecha": "2026-12-16"}
+{"cierra": "2026-12-16-vista-de-cerca-r1-REN-03", "estado": "cerrado", "fecha": "2026-12-16"}
+{"cierra": "2026-12-16-vista-de-cerca-r1-UX-04", "estado": "cerrado", "fecha": "2026-12-16"}
+{"cierra": "2026-12-16-vista-de-cerca-r1-DAT-05", "estado": "cerrado", "fecha": "2026-12-16", "regla": "pruebas b5_* de hornear-cadena y sus mutaciones"}
+{"cierra": "2026-12-16-vista-de-cerca-r1-SEG-06", "estado": "cerrado", "fecha": "2026-12-16"}
+{"cierra": "2026-12-16-vista-de-cerca-r1-ARQ-07", "estado": "cerrado", "fecha": "2026-12-16"}
+{"cierra": "2026-12-16-vista-de-cerca-r1-ARQ-08", "estado": "cerrado", "fecha": "2026-12-16"}
+{"cierra": "2026-12-16-vista-de-cerca-r1-PRU-09", "estado": "cerrado", "fecha": "2026-12-16"}
+{"id": "2026-12-16-vista-de-cerca-r2-UX-01", "fecha": "2026-12-16", "cambio": "2026-12-16-vista-de-cerca", "ronda": 2, "origen": "revision", "tipo": "comportamiento", "dim": "UX", "clase": "ux/estado-faltante", "sev": "observacion", "detecto": "herramienta", "debio": "construir", "estado": "abierto", "donde": "seleccion.rs:300 el rombo lejano de un nodo intermedio cede a sus tramos", "regla": ""}
+{"id": "2026-12-16-vista-de-cerca-r2-FIA-02", "fecha": "2026-12-16", "cambio": "2026-12-16-vista-de-cerca", "ronda": 2, "origen": "revision", "tipo": "comportamiento", "dim": "FIA", "clase": "fia/error-tragado", "sev": "observacion", "detecto": "herramienta", "debio": "construir", "estado": "abierto", "donde": "redes-app main.rs:293 clave de la rejilla por dirección del Arc sin retenerlo", "regla": ""}
+{"id": "2026-12-16-vista-de-cerca-r2-UX-03", "fecha": "2026-12-16", "cambio": "2026-12-16-vista-de-cerca", "ronda": 2, "origen": "revision", "tipo": "comportamiento", "dim": "UX", "clase": "ux/estado-faltante", "sev": "observacion", "detecto": "herramienta", "debio": "construir", "estado": "abierto", "donde": "barra de estado recorta el aviso de preferencias (VR-17)", "regla": ""}
+{"ronda_cerrada": 2, "cambio": "2026-12-16-vista-de-cerca", "veredicto": "APROBADO", "fecha": "2026-12-16"}

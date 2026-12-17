@@ -1,0 +1,20 @@
+Ronda de cierre (ronda 2) de Vista de cerca, revisor nuevo, 16/12. Binarios <repo>\target\release (22:17-22:20, posteriores al ultimo cambio de produccion 7e7f3620). Carpeta <tmp> con copia de demo/cadena-completa.redes, su terreno, biblioteca.json y biblioteca/. Ordenes: redes-app --script <g> --tree <t> --scene iso cadena-completa.redes [opciones]; valor de inspector-codigo en el arbol.
+
+== B4: grupo Capas en la pestaña Vista, ventana por omision (redes-app --script vista.json --tree, release del arreglo)
+rect = x, y, ancho, alto
+cinta-panel                                                            296, 96, 976, 94  dentro=True  
+cinta-panel/grupo-Cámara                                               302, 104, 184.27, 78  dentro=True  
+cinta-panel/grupo-Inspección                                           491.27, 104, 273.87, 78  dentro=True  
+cinta-panel/grupo-Capas                                                770.13, 104, 130.41, 78  dentro=True  
+cinta-panel/grupo-Capas/#0                                             780.13, 104, 110.41, 54  dentro=True  
+cinta-panel/grupo-Capas/#0/btn-nodos                                   780.13, 104, 47.45, 25  dentro=True  
+cinta-panel/grupo-Capas/#0/btn-nodos/#0                                785.13, 109, 37.45, 15  dentro=True  Nodos
+cinta-panel/grupo-Capas/#0/btn-edificios                               831.59, 104, 58.95, 25  dentro=True  
+cinta-panel/grupo-Capas/#0/btn-edificios/#0                            836.59, 109, 48.95, 15  dentro=True  Edificios
+cinta-panel/grupo-Capas/#0/cinta-halo                                  780.13, 133, 36.02, 25  dentro=True  
+cinta-panel/grupo-Capas/#0/cinta-halo/#0                               785.13, 138, 26.02, 15  dentro=True  Halo
+cinta-panel/grupo-Capas/#1                                             780.13, 162, 110.41, 2.88  dentro=True  
+cinta-panel/grupo-Capas/#2                                             780.13, 168.88, 110.41, 13.13  dentro=True  Capas
+cinta-panel/grupo-Tema                                                 905.54, 104, 115.77, 78  dentro=True  
+cinta-panel/grupo-Rendimiento                                          1026.31, 104, 153.97, 78  dentro=True  
+

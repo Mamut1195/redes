@@ -1,0 +1,8 @@
+Ronda de cierre (ronda 2) de Vista de cerca, revisor nuevo, 16/12. Binarios <repo>\target\release (22:17-22:20, posteriores al ultimo cambio de produccion 7e7f3620). Carpeta <tmp> con copia de demo/cadena-completa.redes, su terreno, biblioteca.json y biblioteca/. Ordenes: redes-app --script <g> --tree <t> --scene iso cadena-completa.redes [opciones]; valor de inspector-codigo en el arbol.
+
+== Observacion 4: umbral -0.0 en validar --reglas (release del arreglo; copia de la cadena demo)
+umbral -0.0 -> exit 7;  "message":"umbral inválido: elemento_apoyo_tolerancia_m debe ser un número ≥ 0 (vale -0)"
+umbral 0 -> exit 0;  
+umbral -1 -> exit 7;  "message":"umbral inválido: elemento_apoyo_tolerancia_m debe ser un número ≥ 0 (vale -1)"
+umbral 0.01 -> exit 0;  
+
