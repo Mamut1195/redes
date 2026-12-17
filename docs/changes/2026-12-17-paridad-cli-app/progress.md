@@ -1,8 +1,8 @@
 # Progreso: Paridad CLI–app
 
 Rama de integración: — (se crea al aprobar el plan)
-Estación actual: plan (spec aprobada en la puerta 1 el 17/12: D-1 (a), D-2 (a))
-Siguiente paso: plan y tickets · lanza: agente · puerta pendiente: 2
+Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–3 sí)
+Siguiente paso: ticket 01 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: —
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -12,6 +12,18 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
+| 01 | listo | — | — |
+| 02 | listo | — | — |
+| 03 | listo | — | — |
+| 04 | listo | — | — |
+| 05 | listo | — | — |
+| 06 | listo | — | — |
+| 07 | listo | — | — |
+| 08 | listo | — | — |
+| 09 | listo | — | — |
+| 10 | listo | — | — |
+| 11 | listo | — | — |
+| 12 | listo | — | — |
 
 ## Notas
 - Entrada: inventario `docs/audits/2026-12-15-paridad-cli-app/auditoria.md` (102 filas) más lo que
@@ -34,3 +46,10 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Verificado: `python tools/fabrica/documentos.py spec docs/changes/2026-12-17-paridad-cli-app/spec.md`.
 - Siguiente: puerta 1.
 - Bloqueos: ninguno.
+- Hecho: puerta 1 aprobada (D-1 (a), D-2 (a)); plan.md y 12 tickets (en serie de 01 a 12; tres dudas
+  para la puerta 2 en plan.md: `--fichas` en `objeto ver`, tope del historial en la ficha, rechazo
+  frente a recorte en `terreno aspecto`).
+- Verificado: `python tools/fabrica/documentos.py spec docs/changes/2026-12-17-paridad-cli-app/spec.md
+  --tickets docs/changes/2026-12-17-paridad-cli-app/tickets/`; `codegraph impact` de los símbolos
+  del núcleo que se tocan (cifras en plan.md, Calidad). Sin compilar.
+- Siguiente: puerta 2.
