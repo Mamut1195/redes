@@ -35,6 +35,8 @@ mod modelos;
 mod network_tree;
 mod observaciones;
 mod ortho_gpu;
+#[cfg(test)]
+mod paridad;
 mod preferences;
 mod profile_strip;
 mod profile_table;

@@ -11441,6 +11441,97 @@ $1to: end_code(p, l.from),'
         Destino = "rescate"
         Prueba = "ca27_the_rescue_reads_without_the_lock_and_writes_nothing"
         Que = "proyecto rescate se trata como orden que escribe y no corre sin cerrojo (Paridad CLI-app 09)"
+    },
+    @{
+        Nombre = "paridad-salta-hijo"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'for c in node\[\"children\"\]\.as_array\(\)\.map_or\(&\[\]\[\.\.\], Vec::as_slice\) \{'
+        Reemplazo = 'for c in node["children"].as_array().map_or(&[][..], Vec::as_slice).iter().skip(1) {'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "la guardia salta la primera rama de cada elemento del --tree (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-salta-una-clave"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'Some\(key\) => out\.push\(\(key\.to_string\(\), node\)\),'
+        Reemplazo = 'Some("inspector-densidad") => {}
+        Some(key) => out.push((key.to_string(), node)),'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "la guardia salta una clave del --tree, la densidad del inspector (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-presentacion-sin-motivo"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'if why\.trim\(\)\.is_empty\(\) \{'
+        Reemplazo = 'if why.is_empty() {'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "una presentacion con motivo en blanco pasa (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-texto-sin-mayusculas"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'Ok\(text\) if text == shown => \{\}'
+        Reemplazo = 'Ok(text) if text.to_lowercase() == shown.to_lowercase() => {}'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "la comparacion de textos ignora las mayusculas (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-texto-sin-espacios"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'Ok\(text\) if text == shown => \{\}'
+        Reemplazo = 'Ok(text) if text.split_whitespace().eq(shown.split_whitespace()) => {}'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "la comparacion de textos ignora los espacios (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-op-solo-lote"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'None => out\.push\(format!\(\"\{\}: solo lote \(sin orden propia\)\", spec\.op\)\),'
+        Reemplazo = 'None => {}'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "un op sin orden propia (solo lote) pasa (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-decision-inventada"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = '\r?\n\s*&& decisions\r?\n\s*\.lines\(\)\r?\n\s*\.any\(\|l\| l\.starts_with\(&format!\(\"\| \{cite\} \|\"\)\)\)'
+        Reemplazo = ''
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "una decision que docs/22 no tiene pasa (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-pendiente-pasa"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'text\.to_lowercase\(\)\.contains\(\"pendiente\"\)'
+        Reemplazo = 'false'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "una fila pendiente pasa (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-fila-sin-clave-pasa"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'if row_of\(key, codes\)\.is_none\(\) && !out\.iter\(\)\.any\(\|k\| k == key\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "una clave sin fila pasa (Paridad CLI-app 10)"
+    },
+    @{
+        Nombre = "paridad-prefijo-gana-a-exacta"
+        Archivo = "crates/redes-app/src/paridad.rs"
+        Patron = 'let exact_row = PARIDAD\r?\n\s*\.iter\(\)\r?\n\s*\.find\(\|r\| matches!\(r\.keys, Keys::Exact\(k\) if k == key\)\);'
+        Reemplazo = 'let exact_row: Option<&Row> = None;'
+        Prueba = "paridad::"
+        Paquete = "redes-app"
+        Que = "la fila exacta no gana al prefijo (Paridad CLI-app 10)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

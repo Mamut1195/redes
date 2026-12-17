@@ -21,7 +21,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 07 | construido | cambio/paridad-cli-app | (este commit) |
 | 08 | construido | cambio/paridad-cli-app | 2c6ddf05 + (este commit) |
 | 09 | construido | cambio/paridad-cli-app | (este commit) |
-| 10 | listo | — | — |
+| 10 | construido | cambio/paridad-cli-app | (este commit) |
 | 11 | listo | — | — |
 | 12 | listo | — | — |
 
@@ -352,3 +352,50 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `historial` (crea `.cerrojo` si no existe; sin poder tomarlo corre con `W_SIN_CERROJO`, CA-27).
 - Siguiente: ticket 10.
 - 17/12, orquestador sobre el ticket 09: el criterio SEG del límite de tamaño del rescate se quita de este cambio (abrir un `.redes` no tiene límite hoy; inventar uno solo para el rescate afectaría a la app y a D148): ticket aparte para la épica 14, un límite común para `.redes` y rescate. Aceptado que `proyecto rescate` tome el cerrojo como `info` e `historial` (lo exige CA-27); rescate y `.redes` quedan idénticos byte a byte.
+- Hecho (ticket 10): guardia PARIDAD en la app, solo pruebas (`crates/redes-app/src/paridad.rs` y
+  `paridad/tests.rs`). Tabla `PARIDAD` de 206 filas (165 claves exactas, 40 prefijos de familias de
+  claves como `attr-`, `historial-`, `perfil-pozo-`, y una para los códigos de objeto del árbol):
+  20 `op`, 23 órdenes que hacen lo del botón, 22 filas de `objeto ver` (fila de la ficha con la misma
+  clave, «fuente: …» de esa fila, o la cabecera de `data` dicha con las palabras de la ventana), 15 de
+  `proyecto info` con puntero JSON, 4 decididas (deshacer y rehacer, `docs/25 §2.2`) y 122
+  presentaciones con su motivo (30 son los diez «⌄» de la cinta con su disparador y su panel).
+  `OP_COMMANDS` da a cada uno de los 17 `op` de `COMMAND_SPECS` su orden propia (ninguno solo lote).
+  Estados de referencia: sin selección; VL-111 fijada; TB-112 con una observación abierta (para
+  `btn-cerrar-obs-1`); AX-001 con catálogo; AF-001; la capa Densidad a 10 m con VL-111; la búsqueda
+  abierta; y «todo encendido» (`proyecto cadena --ortofoto-sintetica 5
+  --superficie-proyectada-sintetica`, curvas, densidad, suavizado y ortofoto con `terreno aspecto`,
+  umbral de validación guardado, «Validar» y «Obras: todas» pulsados), que hace falta para que
+  existan los desplegables de superficies, ortofoto, curvas, densidad, suavizado, obras y hallazgos.
+  Cada estado con sus cuatro pestañas y la tabla del perfil; sin selección y «todo encendido», además
+  cada «⌄» de `ribbon::DROPS`. Atajos: se pulsan todas las letras, cifras y teclas con nombre con y
+  sin Ctrl, Mayús y Alt sobre `keyboard::on_key`, y cada una que toma tiene fila (`tecla-ctrl+s`…).
+- Pruebas (8): `ca22_every_key_of_the_window_has_its_row` (y una lista de claves que cada estado debe
+  haber puesto en pantalla), `ca22_a_new_button_without_its_row_fails_the_guard` (la ventana con un
+  botón más), `ca23_every_route_of_the_table_exists` (`redes esquema` una sola vez, D# de docs/22 y
+  apartado de docs/25 leídos del repo), `ca23_the_guard_sees_a_broken_route`,
+  `ca23_an_op_without_its_own_command_fails_the_guard`, `ca24_every_datum_of_the_window_is_its_command_s_text`
+  (corre `objeto ver --codigo` y `proyecto info` sobre el mismo `.redes` y compara carácter a carácter;
+  `inspector-atributos` contra la ficha en mayúsculas), `ca24_no_value_of_the_inspector_escapes_the_comparison`
+  (dentro del inspector, un texto que no se compara se nombra con su clave exacta) y
+  `ca24_the_guard_sees_a_different_text`. Ninguna fila pendiente; ningún hueco de paridad: todo
+  botón, atajo y dato tiene camino. `scripts/check.ps1` gana el paso «guardia PARIDAD» cuando cambian
+  `redes-cli` o docs/22–25 sin `redes-app` (la guardia lee `redes esquema` y las decisiones). Ninguna
+  prueba existente cambia.
+- Siembra: un botón `cinta-sembrada` en la cinta y la fila Este con dos decimales; la guardia falló
+  en `ca22_every_key_of_the_window_has_its_row` y `ca24_every_datum_of_the_window_is_its_command_s_text`
+  (`out/paridad-cli-app/siembra-10.log`), retirada con `git checkout` (fila en determinismo.md).
+- Verificado (ticket 10): `mutar.ps1 -Comprobar` (1309 patrones aplican); `-Solo` de las 10 nuevas
+  (`paridad-*`: salta un hijo del árbol, salta una clave, presentación sin motivo, texto sin mayúsculas,
+  texto sin espacios, `op` solo lote, decisión inventada, pendiente que pasa, clave sin fila que pasa,
+  prefijo que gana a la exacta), todas detectadas (`out/paridad-cli-app/mutar-10.log`); cada una
+  compila y la tumba una prueba de la guardia (`mutar-10-pruebas.log`). CA-25 con el release de la
+  rama: las 11 de `capturas.ps1` en `despues-10/`; `comparar.py antes despues-10` da píxeles iguales
+  en las 11 y `comparar-claves.py` «TODO IGUAL (solo ganan claves)». Tiempo de la guardia: sus 8
+  pruebas tardan 7,8 s en depuración, con `redes esquema` corrido una vez
+  (out/paridad-cli-app/evidencia/paridad-10.txt). `scripts/check.ps1` VERDE
+  (`out/paridad-cli-app/check-10.log`); con `-Crates redes-cli` corre el paso «guardia PARIDAD» en
+  33 s con la compilación del binario (out/paridad-cli-app/evidencia/paridad-10.txt) y sale VERDE.
+- Para el orquestador: el paso clippy de `check` rápido cuenta 19 avisos distintos de `clippy::all`
+  y la línea base dice 18; ninguno está en `paridad.rs` ni en `paridad/tests.rs` (no se buscó cuál
+  subió); `check -Completo` fallaría por eso.
+- Siguiente: ticket 11.

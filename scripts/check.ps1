@@ -209,6 +209,14 @@ function Invoke-ArchitectureGuards {
     cargo test -p redes-cli --test canal
 }
 
+# The PARIDAD guard (docs/fabrica/determinismo.md) lives in redes-app's tests but reads the CLI's
+# `redes esquema` and the decisions of docs/22 and docs/25: a change in any of them runs it, even
+# when redes-app itself is not tested.
+function Test-ParityInputsChanged([string[]]$names) {
+    if ($names -contains "redes-cli") { return $true }
+    return [bool](Get-ChangedPaths | Where-Object { $_ -match '^docs/(22|25)-' })
+}
+
 function Invoke-QuickCheck {
     Invoke-Step "formato" { Invoke-Fmt }
     Invoke-Step "documentos (agents, huerfanos, mediciones)" { Invoke-DocumentLints }
@@ -229,6 +237,9 @@ function Invoke-QuickCheck {
     }
     if ($names.Count) {
         Invoke-Step "pruebas ($($names -join ', '))" { cargo test @(Get-PackageArgs $names) }
+    }
+    if ($names -notcontains "redes-app" -and (Test-ParityInputsChanged $names)) {
+        Invoke-Step "guardia PARIDAD" { cargo build -p redes-cli; if ($LASTEXITCODE -eq 0) { cargo test -p redes-app paridad:: } }
     }
 }
 
