@@ -1297,6 +1297,249 @@ fn biblioteca_fijar_no_mueve_los_vertices_del_diseno() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// A JSON value that keeps its object keys in the order the binary wrote them: `serde_json::Value`
+/// sorts them, and the order is part of what a reader of the envelope sees.
+enum Ordered {
+    Object(Vec<(String, Ordered)>),
+    Array(Vec<Ordered>),
+    Scalar(serde_json::Value),
+}
+
+impl<'de> serde::Deserialize<'de> for Ordered {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Ordered, D::Error> {
+        d.deserialize_any(OrderedVisitor)
+    }
+}
+
+struct OrderedVisitor;
+
+impl<'de> serde::de::Visitor<'de> for OrderedVisitor {
+    type Value = Ordered;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("JSON")
+    }
+    fn visit_bool<E>(self, v: bool) -> Result<Ordered, E> {
+        Ok(Ordered::Scalar(v.into()))
+    }
+    fn visit_i64<E>(self, v: i64) -> Result<Ordered, E> {
+        Ok(Ordered::Scalar(v.into()))
+    }
+    fn visit_u64<E>(self, v: u64) -> Result<Ordered, E> {
+        Ok(Ordered::Scalar(v.into()))
+    }
+    fn visit_f64<E>(self, v: f64) -> Result<Ordered, E> {
+        Ok(Ordered::Scalar(v.into()))
+    }
+    fn visit_str<E>(self, v: &str) -> Result<Ordered, E> {
+        Ok(Ordered::Scalar(v.into()))
+    }
+    fn visit_unit<E>(self) -> Result<Ordered, E> {
+        Ok(Ordered::Scalar(serde_json::Value::Null))
+    }
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Ordered, A::Error> {
+        let mut items = Vec::new();
+        while let Some(item) = seq.next_element()? {
+            items.push(item);
+        }
+        Ok(Ordered::Array(items))
+    }
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Ordered, A::Error> {
+        let mut fields = Vec::new();
+        while let Some(field) = map.next_entry()? {
+            fields.push(field);
+        }
+        Ok(Ordered::Object(fields))
+    }
+}
+
+impl Ordered {
+    fn field(&self, name: &str) -> &Ordered {
+        match self {
+            Ordered::Object(fields) => fields
+                .iter()
+                .find(|(k, _)| k == name)
+                .map(|(_, v)| v)
+                .unwrap_or_else(|| panic!("no field {name}")),
+            _ => panic!("{name} asked of a value that is not an object"),
+        }
+    }
+
+    fn at(&self, i: usize) -> &Ordered {
+        match self {
+            Ordered::Array(items) => &items[i],
+            _ => panic!("item {i} asked of a value that is not a list"),
+        }
+    }
+
+    /// The kind of value, as the contract names it.
+    fn kind(&self) -> &'static str {
+        match self {
+            Ordered::Object(_) => "objeto",
+            Ordered::Array(_) => "lista",
+            Ordered::Scalar(serde_json::Value::Null) => "nulo",
+            Ordered::Scalar(serde_json::Value::Bool(_)) => "booleano",
+            Ordered::Scalar(serde_json::Value::Number(_)) => "número",
+            Ordered::Scalar(_) => "texto",
+        }
+    }
+
+    /// Asserts that the object has exactly `contract`'s fields, in its order, each of one of the
+    /// kinds it admits (`texto|nulo`).
+    fn holds(&self, what: &str, contract: &[(&str, &str)]) {
+        let Ordered::Object(fields) = self else {
+            panic!("{what} is not an object");
+        };
+        let names: Vec<&str> = fields.iter().map(|(k, _)| k.as_str()).collect();
+        let expected: Vec<&str> = contract.iter().map(|(k, _)| *k).collect();
+        assert_eq!(names, expected, "{what}: names and order");
+        for ((name, value), (_, kinds)) in fields.iter().zip(contract) {
+            assert!(
+                kinds.split('|').any(|k| k == value.kind()),
+                "{what}.{name} is {} and the contract says {kinds}",
+                value.kind()
+            );
+        }
+    }
+}
+
+fn ordered(s: &Salida) -> Ordered {
+    serde_json::from_str(&s.stdout)
+        .unwrap_or_else(|e| panic!("stdout is not an envelope ({e}): {:?}", s.stdout))
+}
+
+const OBJECT_LIST: &[(&str, &str)] = &[("items", "lista"), ("total", "número")];
+
+const LISTED_NODE: &[(&str, &str)] = &[
+    ("codigo", "texto"),
+    ("cota_solera", "número|nulo"),
+    ("e", "número"),
+    ("estado", "texto"),
+    ("familia", "texto"),
+    ("n", "número"),
+    ("nota", "texto|nulo"),
+    ("subtipo", "texto"),
+];
+
+const LISTED_LINK: &[(&str, &str)] = &[
+    ("codigo", "texto"),
+    ("diametro_mm", "número|nulo"),
+    ("dibujo_como_linea", "texto|nulo"),
+    ("estado", "texto"),
+    ("familia", "texto"),
+    ("longitud_m", "número"),
+    ("longitud_medida", "texto"),
+    ("longitud_planta_m", "número"),
+    ("nota", "texto|nulo"),
+    ("referencia_z", "texto|nulo"),
+    ("subtipo", "texto"),
+];
+
+const PROJECT_INFO: &[(&str, &str)] = &[
+    ("archivo", "texto"),
+    ("arcos", "número"),
+    ("bbox", "lista"),
+    ("catalogos", "lista"),
+    ("copias_danadas", "lista"),
+    ("cota_max", "número"),
+    ("cota_min", "número"),
+    ("crs", "texto"),
+    ("crs_nombre", "texto|nulo"),
+    ("datum_vertical_red", "texto"),
+    ("estado", "texto"),
+    ("fuentes", "lista"),
+    ("nodos", "número"),
+    ("nombre", "texto"),
+    ("objetos", "número"),
+    ("ortofoto", "objeto|nulo"),
+    ("revision", "número"),
+    ("revision_objetos", "objeto"),
+    ("terreno", "objeto|nulo"),
+    ("zonas", "lista"),
+];
+
+const PROJECT_REVIEW: &[(&str, &str)] = &[
+    ("aprobados", "número"),
+    ("observados", "número"),
+    ("pendientes", "número"),
+];
+
+const PROJECT_TERRAIN: &[(&str, &str)] = &[
+    ("contorno", "booleano"),
+    ("datum_vertical", "texto"),
+    ("huecos", "número"),
+    ("nombre", "texto"),
+    ("puntos", "número"),
+    ("puntos_levantamiento", "número|nulo"),
+    ("quiebres", "número|nulo"),
+    ("triangulos", "número"),
+];
+
+const PROJECT_CATALOGUE: &[(&str, &str)] = &[
+    ("accesorios", "número"),
+    ("archivo", "texto|nulo"),
+    ("asignacion", "objeto|texto"),
+    ("documento", "texto"),
+    ("fabricante", "texto"),
+    ("linea", "texto"),
+    ("material", "texto"),
+    ("nivel", "texto"),
+    ("norma", "texto|nulo"),
+    ("red", "texto"),
+    ("tubos", "número"),
+];
+
+const PROJECT_SOURCE: &[(&str, &str)] = &[
+    ("app", "texto"),
+    ("archivo", "texto"),
+    ("crs", "texto|nulo"),
+    ("formato", "texto"),
+    ("importado_en", "texto"),
+    ("reproyeccion", "objeto|nulo"),
+];
+
+/// CA-26 (Paridad CLI–app): `objeto lista` and `proyecto info` keep the names, kinds and order of
+/// the fields they had before the change; the ones the change adds are written into these
+/// contracts in their place, so a field that disappears, changes kind or moves fails here.
+#[test]
+fn ca26_objeto_lista_y_proyecto_info_keep_their_fields() {
+    let d = scratch_dir("contrato-lista-info");
+    let ruta = d.join("cad.redes");
+    let r = ruta.to_str().unwrap();
+    corre(&["proyecto", "cadena", "--salida", r, "--quiet"], &d);
+
+    let lista = ordered(&corre(&["-p", r, "objeto", "lista"], &d));
+    let data = lista.field("data");
+    data.holds("objeto lista", OBJECT_LIST);
+    let Ordered::Array(items) = data.field("items") else {
+        panic!("items is a list");
+    };
+    let is_link =
+        |i: &&Ordered| matches!(i, Ordered::Object(f) if f.iter().any(|(k, _)| k == "longitud_m"));
+    let (links, nodes): (Vec<&Ordered>, Vec<&Ordered>) = items.iter().partition(is_link);
+    assert!(!nodes.is_empty() && !links.is_empty());
+    for node in nodes {
+        node.holds("objeto lista, nodo", LISTED_NODE);
+    }
+    for link in links {
+        link.holds("objeto lista, tramo", LISTED_LINK);
+    }
+
+    let info = ordered(&corre(&["-p", r, "proyecto", "info"], &d));
+    let data = info.field("data");
+    data.holds("proyecto info", PROJECT_INFO);
+    data.field("revision_objetos")
+        .holds("proyecto info, revision_objetos", PROJECT_REVIEW);
+    data.field("terreno")
+        .holds("proyecto info, terreno", PROJECT_TERRAIN);
+    data.field("catalogos")
+        .at(0)
+        .holds("proyecto info, catalogos", PROJECT_CATALOGUE);
+    data.field("fuentes")
+        .at(0)
+        .holds("proyecto info, fuentes", PROJECT_SOURCE);
+}
+
 /// A pilot `.glb` with every node's transform cut short, written to `dir`.
 fn glb_with_short_transforms(dir: &Path) -> PathBuf {
     let pilot = Path::new(env!("CARGO_MANIFEST_DIR"))
