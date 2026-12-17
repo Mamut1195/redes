@@ -399,3 +399,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   y la línea base dice 18; ninguno está en `paridad.rs` ni en `paridad/tests.rs` (no se buscó cuál
   subió); `check -Completo` fallaría por eso.
 - Siguiente: ticket 11.
+- 17/12, orquestador sobre el ticket 10: ratificada la traducción de la cabecera (rótulos de `redes esquema`, red y estado con mayúscula inicial) y las líneas «fuente: …» contra la `fuente` de la ficha; los datos fuera del inspector quedan como presentación con su orden en el motivo (CA-24 solo pide el inspector). El aviso de clippy::all que pasa de 18 a 19 lo busca y arregla el ticket 11 (lo introdujo este cambio; la línea base solo baja).
