@@ -37,14 +37,14 @@ pub fn history_label(c: &Comando) -> &'static str {
     }
 }
 
-/// Whether `c` is a review change of the object `code`.
-fn is_about(c: &Comando, code: &str) -> bool {
+/// Whether `c` is a review change of an object whose code `matches`.
+fn is_about(c: &Comando, matches: impl Fn(&str) -> bool) -> bool {
     match c {
         Comando::AprobarObjeto { codigo, .. }
         | Comando::Observar { codigo, .. }
         | Comando::CerrarObservacion { codigo, .. }
-        | Comando::ReabrirObjeto { codigo } => codigo == code,
-        Comando::AsignarElemento { codigos, .. } => codigos.iter().any(|c| c == code),
+        | Comando::ReabrirObjeto { codigo } => matches(codigo),
+        Comando::AsignarElemento { codigos, .. } => codigos.iter().any(|c| matches(c)),
         _ => false,
     }
 }
@@ -55,9 +55,32 @@ pub fn object_history<'a>(p: &'a Project, code: &str, limit: usize) -> Vec<&'a J
     p.journal
         .iter()
         .rev()
-        .filter(|e| is_about(&e.command, code))
+        .filter(|e| is_about(&e.command, |c| c == code))
         .take(limit)
         .collect()
+}
+
+/// The whole history of a code as a reader typed it, found like every code of the CLI, without
+/// regard to case (D11), with the code it settled on. A live object's own code is compared as the
+/// inspector compares it, so both list the same; a code no longer in the project is compared
+/// against the journal without regard to case.
+pub fn typed_code_history<'a>(p: &'a Project, typed: &str) -> (String, Vec<&'a JournalEntry>) {
+    let live = p
+        .node_by_code(typed)
+        .map(|n| n.code.as_str())
+        .or_else(|| p.link_by_code(typed).map(|l| l.code.as_str()));
+    match live {
+        Some(code) => (code.to_string(), object_history(p, code, usize::MAX)),
+        None => {
+            let entries = p
+                .journal
+                .iter()
+                .rev()
+                .filter(|e| is_about(&e.command, |c| c.eq_ignore_ascii_case(typed)))
+                .collect();
+            (typed.to_string(), entries)
+        }
+    }
 }
 
 /// A history entry as the inspector writes it: what, and when and who if the journal says (D2).
@@ -271,6 +294,43 @@ mod tests {
         assert_eq!(history.len(), 1);
         assert_eq!(history_line(history[0]), "Aprobado");
         assert!(object_history(&p, "TB-112", HISTORY_ROWS).is_empty());
+    }
+
+    /// Paridad CLI–app (ticket 11, D11): a typed code is found without regard to case. A live
+    /// object lists what the inspector lists under its own code, not the changes of a former object
+    /// whose code differed only in case; a code no longer in the project finds its entries in any
+    /// case.
+    #[test]
+    fn a_typed_code_is_found_without_regard_to_case() {
+        let mut p = chain();
+        let approve = |codigo: &str| Comando::AprobarObjeto {
+            codigo: codigo.into(),
+            cerrar_todas: None,
+        };
+        p.journal = vec![
+            entry(1, approve("vl-111"), None),
+            entry(2, approve("VL-111"), None),
+            entry(3, approve("PZ-999"), None),
+            entry(4, approve("TB-112"), None),
+        ];
+        let revisions = |entries: Vec<&JournalEntry>| -> Vec<u64> {
+            entries.iter().map(|e| e.revision).collect()
+        };
+
+        let (code, live) = typed_code_history(&p, "vL-111");
+        assert_eq!(code, "VL-111", "the live object's own code");
+        assert_eq!(revisions(live), [2]);
+        assert_eq!(
+            revisions(object_history(&p, "VL-111", HISTORY_ROWS)),
+            [2],
+            "the inspector's list"
+        );
+
+        let (code, gone) = typed_code_history(&p, "pz-999");
+        assert_eq!(code, "pz-999", "no live object: the code as typed");
+        assert_eq!(revisions(gone), [3]);
+        let (_, none) = typed_code_history(&p, "ＰＺ-999");
+        assert!(none.is_empty(), "only ASCII letters fold, like the codes");
     }
 
     #[test]

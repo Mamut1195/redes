@@ -519,7 +519,7 @@ fn ca27_the_card_reads_without_the_lock_and_writes_nothing() {
         .iter()
         .any(|w| w["code"] == "W_SIN_CERROJO");
     assert!(warned, "{env}");
-    assert_eq!(env["data"]["desde"].is_string(), true);
+    assert!(env["data"]["desde"].is_string(), "{env}");
     assert_eq!(std::fs::read(&project).unwrap(), before);
     assert_eq!(open(&project).revision, revision);
 }

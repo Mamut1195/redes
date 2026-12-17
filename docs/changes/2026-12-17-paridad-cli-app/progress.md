@@ -22,7 +22,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 08 | construido | cambio/paridad-cli-app | 2c6ddf05 + (este commit) |
 | 09 | construido | cambio/paridad-cli-app | (este commit) |
 | 10 | construido | cambio/paridad-cli-app | (este commit) |
-| 11 | listo | — | — |
+| 11 | construido | cambio/paridad-cli-app | (este commit) |
 | 12 | listo | — | — |
 
 ## Notas
@@ -400,3 +400,53 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   subió); `check -Completo` fallaría por eso.
 - Siguiente: ticket 11.
 - 17/12, orquestador sobre el ticket 10: ratificada la traducción de la cabecera (rótulos de `redes esquema`, red y estado con mayúscula inicial) y las líneas «fuente: …» contra la `fuente` de la ficha; los datos fuera del inspector quedan como presentación con su orden en el motivo (CA-24 solo pide el inspector). El aviso de clippy::all que pasa de 18 a 19 lo busca y arregla el ticket 11 (lo introdujo este cambio; la línea base solo baja).
+- Hecho (ticket 11): prueba transversal con el binario real `crates/redes-cli/tests/lectura_hostil.rs`:
+  CA-27 (las diez lecturas de CA-27 sobre la cadena, `terreno aspecto --curvas` igual al vigente
+  incluido, dejan la carpeta entera igual byte a byte, y en carpeta de solo lectura dan `ok:true` con
+  `W_SIN_CERROJO`); CA-28 (PZ-201 con un atributo y una clave con controles y escapes de terminal,
+  una nota de 100 000 caracteres como atributo y como observación con su entrada del journal, un
+  usuario hostil y dos `receta` del journal: una ruta de otra máquina y un archivo que existe fuera
+  del proyecto, retenido sin compartir mientras corren las órdenes; la ficha y el historial dan JSON
+  válido, sin controles crudos, con cada texto entero, las rutas como texto y sin el contenido del
+  archivo); códigos hostiles (10 000 caracteres, rutas, escapes, letras de ancho completo, acento
+  combinado) → `E_STATE_NOT_FOUND` en `objeto ver` y lista vacía en el historial; `--limite`
+  `i64::MAX` lista todo, uno más es error de uso (código 2) y 0 o `i64::MIN` `E_ARG_INVALID`; un
+  `.redes` anidado un millón de niveles o cortado y un rescate anidado dan `ok:false` con su código
+  en las diez lecturas, sin pánico y sin tocar nada. `ok:false` ⇔ salida ≠ 0 y ningún pánico en
+  cada llamada.
+- Encargo (a), D11: `proyecto historial --codigo` busca el código sin distinguir mayúsculas
+  (`api::inspector::typed_code_history`, núcleo, nuevo: con el objeto vivo, su código y el predicado
+  del inspector; si no, el journal sin distinguir mayúsculas ASCII, como el índice de códigos);
+  `data.codigo` dice el código del objeto vivo o el tecleado. `is_about` recibe el predicado del
+  código; `object_history` no cambia de firma ni de resultado. Prueba del núcleo
+  `a_typed_code_is_found_without_regard_to_case` y en la CLI `ca28_hostile_codes_…`; corrida
+  primero en rojo (`out/paridad-cli-app/rojo-11.log`: el historial con `vl-111` daba `codigo`
+  `vl-111`).
+- Encargo (b) y CA-29: fases nuevas del banco. `banco_ficha_e_historial_20k` (núcleo, corre en
+  `check -Completo`: umbral 100 ms en release, 2 000 en depuración) y
+  `banco_densidad_en_un_punto` (ignorada, a mano); `crates/redes-cli/tests/banco_lectura.rs`
+  (ignorada, release, el binario de punta a punta con umbral 1 000 ms). Tres corridas
+  (docs/changes/2026-12-17-paridad-cli-app/evidencia/11-rendimiento.md): abrir 110–114 ms,
+  `objeto ver` nodo y tramo y `historial --codigo` 110–115 ms de punta a punta y menos de 1 ms
+  después de abrir, y la densidad en un punto con 5 M de puntos, 26 ms. Nada se optimizó.
+- Encargo (c): el aviso 19 de `clippy::all` era `bool_assert_comparison` en
+  `crates/redes-cli/tests/objeto_ver.rs` (ticket 04, `assert_eq!(… .is_string(), true)`), pasado a
+  `assert!` sin cambiar lo que afirma: vuelven a ser 18 (lista en `out/paridad-cli-app/clippy-11.txt`).
+  Es una prueba de esta misma feature.
+- Golden de `redes esquema`: no cambia. Ninguna prueba de otra feature cambia.
+- Mutaciones: reapuntadas por el cambio de forma (sin cambiar qué rompen) `inspector-sin-historial`,
+  `historial-sin-asignar-elemento`, `historial-orden-viejo-primero` y `historial-codigo-ignorado`;
+  7 nuevas: `historial-codigo-con-mayusculas`, `historial-vivo-sin-su-codigo`,
+  `historial-cli-codigo-tal-cual`, `ficha-texto-recortado` (la nota se corta a un largo fijo),
+  `ficha-control-eliminado` (un control se elimina en vez de escaparse), `historial-nota-recortada` y
+  `historial-control-eliminado`.
+- Verificado (ticket 11): `mutar.ps1 -Comprobar` (1316 patrones aplican); `-Solo` de las 7 nuevas y
+  las 4 reapuntadas y de `historial-sin-invertir`: todas detectadas
+  (`out/paridad-cli-app/mutar-11.log`; `historial-nota-recortada` comprobada a mano: compila y la
+  tumba la prueba CA-28). `scripts/check.ps1 -Completo` VERDE, con clippy::all en 18 y la guardia
+  PARIDAD en las pruebas del workspace
+  (docs/changes/2026-12-17-paridad-cli-app/evidencia/11-check-completo.txt).
+- Para el 12: docs/21 recibe las cifras de evidencia/11-rendimiento.md con sus dos órdenes. El
+  `data.codigo` de `proyecto historial --codigo` pasa a ser el código del objeto vivo (antes, lo
+  tecleado): va a docs/04 con la nota de D11.
+- Siguiente: ticket 12.

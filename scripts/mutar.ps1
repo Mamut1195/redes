@@ -7172,7 +7172,7 @@ $mutaciones = @(
     @{
         Nombre = "inspector-sin-historial"
         Archivo = "crates/redes-core/src/inspector_values.rs"
-        Patron = '\.filter\(\|e\| is_about\(&e\.command, code\)\)'
+        Patron = '\.filter\(\|e\| is_about\(&e\.command, \|c\| c == code\)\)'
         Reemplazo = '.filter(|_| false)'
         Paquete = "redes-app"
         Prueba = "the_card_s_actions_go_to_the_journal_and_its_history"
@@ -10738,7 +10738,7 @@ $mutaciones = @(
     @{
         Nombre = "historial-sin-asignar-elemento"
         Archivo = "crates/redes-core/src/inspector_values.rs"
-        Patron = 'Comando::AsignarElemento \{ codigos, \.\. \} => codigos\.iter\(\)\.any\(\|c\| c == code\),'
+        Patron = 'Comando::AsignarElemento \{ codigos, \.\. \} => codigos\.iter\(\)\.any\(\|c\| matches\(c\)\),'
         Reemplazo = 'Comando::AsignarElemento { .. } => false,'
         Prueba = "the_history_of_an_object_is_its_review_changes_newest_first"
         Que = "fijar el elemento de un objeto no cuenta en su historial (Paridad CLI-app 02)"
@@ -11076,8 +11076,8 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "historial-orden-viejo-primero"
         Archivo = "crates/redes-cli/src/historial.rs"
-        Patron = 'None => p\.journal\.iter\(\)\.rev\(\)\.collect\(\),'
-        Reemplazo = 'None => p.journal.iter().collect(),'
+        Patron = 'None => \(None, p\.journal\.iter\(\)\.rev\(\)\.collect\(\)\),'
+        Reemplazo = 'None => (None, p.journal.iter().collect()),'
         Paquete = "redes-cli"
         Destino = "historial"
         Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
@@ -11146,8 +11146,8 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "historial-codigo-ignorado"
         Archivo = "crates/redes-cli/src/historial.rs"
-        Patron = 'Some\(code\) => object_history\(p, code, usize::MAX\),'
-        Reemplazo = 'Some(_) => p.journal.iter().rev().collect(),'
+        Patron = 'let \(code, entries\) = typed_code_history\(p, typed\);'
+        Reemplazo = 'let (code, entries): (String, Vec<&JournalEntry>) = (typed.to_string(), p.journal.iter().rev().collect());'
         Paquete = "redes-cli"
         Destino = "historial"
         Prueba = "ca13_by_object_the_entries_of_the_inspector"
@@ -11172,6 +11172,72 @@ $1to: end_code(p, l.from),'
         Destino = "historial"
         Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
         Que = "la entrada no trae el comando completo del journal (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-codigo-con-mayusculas"
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = '\|c\| c\.eq_ignore_ascii_case\(typed\)'
+        Reemplazo = '|c| c == typed'
+        Prueba = "a_typed_code_is_found_without_regard_to_case"
+        Que = "el historial de un codigo que ya no esta en el proyecto distingue mayusculas (D11, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "historial-vivo-sin-su-codigo"
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = 'Some\(code\) => \(code\.to_string\(\), object_history\(p, code, usize::MAX\)\),'
+        Reemplazo = 'Some(code) => (code.to_string(), p.journal.iter().rev().filter(|e| is_about(&e.command, |c| c.eq_ignore_ascii_case(code))).collect()),'
+        Prueba = "a_typed_code_is_found_without_regard_to_case"
+        Que = "un objeto vivo lista tambien los cambios de otro codigo que solo difiere en mayusculas (el inspector no, D11, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "historial-cli-codigo-tal-cual"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '\(Some\(code\), entries\)'
+        Reemplazo = '(Some(typed.to_string()), entries)'
+        Paquete = "redes-cli"
+        Destino = "lectura_hostil"
+        Prueba = "ca28_hostile_codes_are_not_found_and_case_does_not_matter"
+        Que = "proyecto historial --codigo vl-111 no dice el codigo del objeto (D11, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "ficha-texto-recortado"
+        Archivo = "crates/redes-cli/src/objeto_ver.rs"
+        Patron = 'Some\(CardValue::Text\(t\)\) => json!\(t\),'
+        Reemplazo = 'Some(CardValue::Text(t)) => json!(t.chars().take(4096).collect::<String>()),'
+        Paquete = "redes-cli"
+        Destino = "lectura_hostil"
+        Prueba = "ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened"
+        Que = "la ficha corta una nota larga a un largo fijo (CA-28, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "ficha-control-eliminado"
+        Archivo = "crates/redes-cli/src/objeto_ver.rs"
+        Patron = '"texto": r\.text,'
+        Reemplazo = '"texto": r.text.replace("\u{1b}", ""),'
+        Paquete = "redes-cli"
+        Destino = "lectura_hostil"
+        Prueba = "ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened"
+        Que = "la ficha quita el escape de terminal en vez de escaparlo (CA-28, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "historial-nota-recortada"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"comando": e\.command,'
+        Reemplazo = '"comando": serde_json::from_str::<Json>(&serde_json::to_string(&e.command).unwrap().chars().take(4096).collect::<String>()).unwrap_or(Json::Null),'
+        Paquete = "redes-cli"
+        Destino = "lectura_hostil"
+        Prueba = "ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened"
+        Que = "el historial corta el comando de una nota larga a un largo fijo (CA-28, Paridad CLI-app 11)"
+    },
+    @{
+        Nombre = "historial-control-eliminado"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"usuario": e\.usuario,'
+        Reemplazo = '"usuario": e.usuario.as_deref().map(|u| u.replace("\u{7}", "")),'
+        Paquete = "redes-cli"
+        Destino = "lectura_hostil"
+        Prueba = "ca28_foreign_texts_come_out_escaped_and_whole_and_no_cited_file_is_opened"
+        Que = "el historial quita un caracter de control del usuario en vez de escaparlo (CA-28, Paridad CLI-app 11)"
     },
     @{
         Nombre = "aspecto-dos-ajustes"

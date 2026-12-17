@@ -99,7 +99,7 @@ pub mod inspector {
     pub use crate::cantidades::node_weight_text;
     pub use crate::inspector_values::{
         HISTORY_ROWS, NO_HISTORY, TerrainCounts, flume_function, history_label, history_line,
-        object_history, survey_density_text, terrain_counts,
+        object_history, survey_density_text, terrain_counts, typed_code_history,
     };
     pub use crate::object_card::{
         CardContext, CardElement, CardKind, CardRow, CardSection, CardValue, NO_ELEMENT,

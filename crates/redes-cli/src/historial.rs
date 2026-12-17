@@ -2,10 +2,11 @@
 //! first (Paridad CLI–app). Each entry carries the command exactly as the journal keeps it, so it
 //! can be pasted in a `redes.comandos/1` batch. With `--codigo`, the entries the inspector's
 //! «Historial» lists for that object, by the core's same predicate (`object_history`), which reads
-//! the journal only: an object since deleted keeps its history. A reading: nothing changes and
+//! the journal only: an object since deleted keeps its history. The code is found without regard
+//! to case, like every code of the CLI (D11; `typed_code_history`). A reading: nothing changes and
 //! nothing is written; a path a command cites is emitted as text, never opened.
 
-use redes_core::api::inspector::object_history;
+use redes_core::api::inspector::typed_code_history;
 use redes_core::api::{Envelope, JournalEntry, Project, redes_err};
 use serde_json::{Value as Json, json};
 
@@ -26,9 +27,12 @@ pub fn ejecutar(p: &Project, codigo: Option<&str>, limite: i64) -> Envelope {
             LIMIT_HINT,
         );
     };
-    let matching: Vec<&JournalEntry> = match codigo {
-        Some(code) => object_history(p, code, usize::MAX),
-        None => p.journal.iter().rev().collect(),
+    let (codigo, matching): (Option<String>, Vec<&JournalEntry>) = match codigo {
+        Some(typed) => {
+            let (code, entries) = typed_code_history(p, typed);
+            (Some(code), entries)
+        }
+        None => (None, p.journal.iter().rev().collect()),
     };
     let total = matching.len();
     let listed: Vec<Json> = matching.into_iter().take(limit).map(entry_json).collect();
