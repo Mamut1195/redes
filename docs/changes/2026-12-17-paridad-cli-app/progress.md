@@ -317,3 +317,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   detectadas (`out/paridad-cli-app/mutar-08.log`). `scripts/check.ps1` VERDE
   (`out/paridad-cli-app/check-08.log`).
 - Siguiente: ticket 09.
+- 17/12, orquestador sobre el ticket 08: aceptados la exclusión de `--colector` resuelta en el sobre (no con clap), `red` en orden alfabético del JSON, `--red` sin distinguir mayúsculas y la pista de `perfil` con las tres formas.
