@@ -3172,8 +3172,8 @@ $mutaciones = @(
     @{
         Nombre = "celda-cercana-fuera-del-presupuesto"
         Archivo = "crates/redes-core/src/scene3d.rs"
-        Patron = '\.map\(\|level\| u64::from\(batch\.at\(level\)\.index_count / 3\)\),'
-        Reemplazo = '.map(|level| u64::from(batch.at(level.min(LOD_SIMPLE)).index_count / 3)),'
+        Patron = '\.map\(\|level\| batch\.triangles_at\(level\)\),'
+        Reemplazo = '.map(|level| batch.triangles_at(level.min(LOD_SIMPLE))),'
         Prueba = "ca01_under_a_lowered_budget_the_near_level_gives_way_far_from_the_pivot"
         Destino = "respaldo_visual"
         Que = "la celda no cuenta los triangulos de su malla cercana en el presupuesto (VR-04, CA-01)"

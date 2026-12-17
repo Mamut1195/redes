@@ -15,9 +15,9 @@
 //!   ([`scene_lod`]); only the instance list changes.
 //! - **Culling.** Every object, and every cell of a 16 × 16 grid over the static geometry (pipes,
 //!   streets, blocks), has a bounding box; what falls outside the view is not drawn. Each cell
-//!   has the three levels too: its pipes as the painter draws them close up (twelve sides and
-//!   their joints, VR-04), as six-sided prisms, and as triangular prisms for when they are thin
-//!   on screen (F21-12).
+//!   keeps its pipes at the three levels too: as the painter draws them close up (twelve sides
+//!   and their joints, VR-04), as six-sided prisms, and as triangular prisms for when they are
+//!   thin on screen (F21-12). What is not a pipe is kept once and drawn at every level.
 //! - **Budget with a warning.** If the scene does not fit the GPU budget, what fits is drawn and
 //!   [`Scene::warning`] says so; the app shows it in the status bar.
 //!
@@ -223,25 +223,33 @@ impl Object {
     }
 }
 
-/// A cell of static geometry (no instances), culled by its box, at three levels: `near`, with the
-/// pipes as the painter draws them at full detail (twelve sides and their joints, VR-04); `mesh`,
-/// with six-sided pipes; and `coarse`, with the pipes as triangular prisms.
+/// A cell of static geometry (no instances), culled by its box. Its pipes are kept at three
+/// levels: `near`, as the painter draws them at full detail (twelve sides and their joints,
+/// VR-04); `mesh`, six-sided; and `coarse`, as triangular prisms. `rest` is what is not a pipe
+/// (streets, blocks, terrain): it is the same at every level, so it is kept once and drawn beside
+/// the pipes.
 #[derive(Clone, Debug)]
 pub struct Batch {
     pub bounds: Aabb,
+    pub rest: MeshRange,
     pub near: MeshRange,
     pub mesh: MeshRange,
     pub coarse: MeshRange,
 }
 
 impl Batch {
-    /// The mesh drawn at `level`.
-    pub fn at(&self, level: Lod) -> MeshRange {
+    /// The pipes drawn at `level`.
+    pub fn pipes_at(&self, level: Lod) -> MeshRange {
         match level {
             LOD_BOX => self.coarse,
             LOD_SIMPLE => self.mesh,
             _ => self.near,
         }
+    }
+
+    /// Triangles the cell draws at `level`: its pipes at that level and the rest.
+    pub fn triangles_at(&self, level: Lod) -> u64 {
+        u64::from((self.rest.index_count + self.pipes_at(level).index_count) / 3)
     }
 }
 
@@ -326,22 +334,17 @@ impl Scene {
                 .collect()
         };
         let fixed_visible = visible_in(&fixed);
-        let tris: Vec<&Triangulo> = fixed
+        let (six_sided, rest): (Vec<&Triangulo>, Vec<&Triangulo>) = fixed
             .tris
             .iter()
             .filter(|t| fixed_visible[t.familia as usize])
-            .collect();
-        let not_pipes: Vec<&Triangulo> = tris
-            .iter()
-            .copied()
-            .filter(|t| !pipe_families.contains(fixed.familias[t.familia as usize].as_str()))
-            .collect();
-        let [coarse, near] = [&coarse_pipes, &near_pipes].map(|pipes| {
+            .partition(|t| pipe_families.contains(fixed.familias[t.familia as usize].as_str()));
+        let [near, coarse] = [&near_pipes, &coarse_pipes].map(|pipes| {
             let visible = visible_in(pipes);
             let drawn = pipes.tris.iter().filter(|t| visible[t.familia as usize]);
-            not_pipes.iter().copied().chain(drawn).collect::<Vec<_>>()
+            drawn.collect::<Vec<_>>()
         });
-        b.add_batches([&near, &tris, &coarse]);
+        b.add_batches([&rest, &near, &six_sided, &coarse]);
         b.batch_pipe_radius = static_pipe_radius(p, layers, &left_out);
         b.finish(budget)
     }
@@ -362,16 +365,20 @@ impl Scene {
             }
         }
         for batch in &self.batches {
+            out.extend(self.triangles_of(batch.rest));
             out.extend(self.triangles_of(batch.mesh));
         }
         out
     }
 
-    /// The triangles of a cell of static geometry at `level`. For tests and measurements.
+    /// The triangles a cell of static geometry draws at `level`: the rest and its pipes at that
+    /// level. For tests and measurements.
     pub fn batch_triangles(&self, batch: usize, level: Lod) -> Vec<[[f32; 3]; 3]> {
-        self.batches
-            .get(batch)
-            .map_or_else(Vec::new, |b| self.triangles_of(b.at(level)))
+        self.batches.get(batch).map_or_else(Vec::new, |b| {
+            let mut tris = self.triangles_of(b.rest);
+            tris.extend(self.triangles_of(b.pipes_at(level)));
+            tris
+        })
     }
 
     fn triangles_of(&self, m: MeshRange) -> Vec<[[f32; 3]; 3]> {
@@ -925,11 +932,10 @@ impl Builder {
         self.new_prototype(range, Vec::new())
     }
 
-    /// Spreads the static geometry over a 16 × 16 grid by triangle centroid, at each level
-    /// (near, fine and coarse: the same geometry with finer or thinner pipes) over the same grid,
-    /// so each cell has the three.
-    fn add_batches(&mut self, [near, tris, coarse]: [&[&Triangulo]; 3]) {
-        let levels = [near, tris, coarse];
+    /// Spreads the static geometry over a 16 × 16 grid by triangle centroid: what is not a pipe
+    /// and the pipes at each level (near, six-sided and coarse) over the same grid, so each cell
+    /// has the four meshes.
+    fn add_batches(&mut self, levels: [&[&Triangulo]; 4]) {
         if levels.iter().all(|l| l.is_empty()) {
             return;
         }
@@ -955,12 +961,11 @@ impl Builder {
             }
             cells
         };
-        let cells = spread(near)
-            .into_iter()
-            .zip(spread(tris))
-            .zip(spread(coarse))
-            .map(|((near, fine), coarse)| [near, fine, coarse]);
-        for cell in cells {
+        let mut spread_levels = levels.map(|level| spread(level).into_iter());
+        for _ in 0..GRID_SIDE * GRID_SIDE {
+            let cell = spread_levels
+                .each_mut()
+                .map(|l| l.next().unwrap_or_default());
             if cell.iter().all(Vec::is_empty) {
                 continue;
             }
@@ -968,10 +973,11 @@ impl Builder {
             for p in cell.iter().flatten().flat_map(|t| t.pos) {
                 bounds.include(p);
             }
-            let [near, mesh, coarse] = cell
+            let [rest, near, mesh, coarse] = cell
                 .map(|level| self.add_indexed(level.iter().map(|t| (t.pos, t.normal, t.color))));
             self.batches.push(Batch {
                 bounds,
+                rest,
                 near,
                 mesh,
                 coarse,
@@ -1009,7 +1015,7 @@ impl Builder {
             instance_bytes + self.vertices.len() as u64 + (self.indices.len() * INDEX_BYTES) as u64;
 
         let batch_end = |b: &Batch| {
-            [b.near, b.mesh, b.coarse]
+            [b.rest, b.near, b.mesh, b.coarse]
                 .iter()
                 .map(MeshRange::end_bytes)
                 .fold((0, 0), |(v, i), (bv, bi)| (v.max(bv), i.max(bi)))
@@ -1221,8 +1227,9 @@ fn weigh_by_focus(scene: &Scene, visible: &[Visible], candidates: &mut [Candidat
     }
 }
 
-/// Adds `item` at `level` to the plan: a cell's mesh at that level, or an object's instances
-/// (the nearest level its prototypes kept under the GPU budget). Remembers the level.
+/// Adds `item` at `level` to the plan: a cell's pipes at that level and the rest of the cell, or
+/// an object's instances (the nearest level its prototypes kept under the GPU budget). Remembers
+/// the level.
 fn draw_at(
     scene: &Scene,
     item: &Visible,
@@ -1236,15 +1243,17 @@ fn draw_at(
             memory.batches[i] = Some(level);
             plan.coarse_batches += usize::from(level == LOD_BOX);
             plan.near_batches += usize::from(level == LOD_FULL);
-            let mesh = scene.batches[i].at(level);
-            if mesh.index_count > 0 {
-                plan.draws.push(DrawCall {
-                    mesh,
-                    first_instance: 0,
-                    instance_count: 1,
-                });
-                plan.triangles += u64::from(mesh.index_count / 3);
+            let batch = &scene.batches[i];
+            for mesh in [batch.rest, batch.pipes_at(level)] {
+                if mesh.index_count > 0 {
+                    plan.draws.push(DrawCall {
+                        mesh,
+                        first_instance: 0,
+                        instance_count: 1,
+                    });
+                }
             }
+            plan.triangles += batch.triangles_at(level);
         }
         Visible::Object(i) => {
             memory.objects[i] = Some(level);
@@ -1293,8 +1302,7 @@ pub fn plan_with(
         let candidate = Candidate {
             wanted: crate::scene_lod::wanted_level(r, detail, memory.batches[i]),
             priority: f64::from(r.min(f32::MAX)),
-            triangles: [LOD_BOX, LOD_SIMPLE, LOD_FULL]
-                .map(|level| u64::from(batch.at(level).index_count / 3)),
+            triangles: [LOD_BOX, LOD_SIMPLE, LOD_FULL].map(|level| batch.triangles_at(level)),
         };
         wanted_triangles += candidate.triangles[candidate.wanted];
         let item = Visible::Batch(i);
