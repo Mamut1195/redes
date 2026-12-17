@@ -133,7 +133,8 @@ Con rampa, abajo a la izquierda de la vista aparece la **leyenda** (cota ↔ col
 entra en el proyecto como un cambio (`aspecto_terreno`, F15-14c): queda en el journal, **Deshacer**
 lo devuelve y se escribe en el `.redes` (campo `vista_terreno`) al **Guardar**. Para capturas y demos, sin tocar el
 proyecto: `--sombreado si|no`, `--luz 315,45`, `--rampa sin|hipsometrica|verde-ocre|grises`,
-`--rampa-cotas 2400,2600` y `--rampa-opacidad 0.7`.
+`--rampa-cotas 2400,2600` y `--rampa-opacidad 0.7`. Para leerlo o cambiarlo en el proyecto desde la
+CLI, como los chips: `redes terreno aspecto` (§5.2, después de «Varias superficies»).
 
 ### Obras visibles (F21-09)
 
@@ -460,7 +461,7 @@ abrió, se rechaza con `E_PROJ_CAMBIO_EN_DISCO` (salida 5) y no se escribe ning�
 dice que se vuelva a correr la orden, que abrirá la revisión vigente.
 Si el cerrojo no se puede tomar (una carpeta de solo lectura, una ruta de red sin bloqueos), solo
 corre sin él una orden que no escribe nada: `validar`, `proyecto info`, `proyecto historial`, `objeto lista`,
-`objeto ver`, `superficie listar`, y `cantidades`, `perfil` y `acta` sin archivo de salida; responde con el
+`objeto ver`, `superficie listar`, `terreno aspecto` sin cambios, y `cantidades`, `perfil` y `acta` sin archivo de salida; responde con el
 aviso `W_SIN_CERROJO` y el motivo. Una que guardaría el proyecto o escribiría un archivo (`vista`,
 `exportar`, `biblioteca hornear`, `cantidades --csv`, `perfil`/`acta --salida`), aunque sea en otra
 carpeta, falla con ese error antes de escribir nada (C4-R3). Un `.redes` retenido por otro no
@@ -751,6 +752,51 @@ con el mismo comando que `redes superficie referencia` (`elegir_superficie_refer
 el journal y **Deshacer** devuelve la anterior (F15-14c).
 Las superficies visibles se reparten el presupuesto de la GPU de una sola. Redes no compara
 superficies: no calcula diferencias, volúmenes, corte ni relleno (D4).
+
+**Aspecto del terreno: `terreno aspecto`** (Paridad CLI–app, `command` `terreno.aspecto`). Lee y
+cambia el aspecto del terreno que se guarda en el `.redes` (`vista_terreno`), lo mismo que los chips
+de la pestaña Terreno de la app (§3, «Aspecto del terreno» y siguientes). Es solo presentación: no
+cambia ninguna cota (D21).
+
+```powershell
+redes -p obra.redes terreno aspecto                        # lo lee entero; no cambia nada
+redes -p obra.redes terreno aspecto --curvas si            # enciende las curvas, como el chip
+redes -p obra.redes terreno aspecto --rampa grises --rampa-min 2400 --rampa-max auto
+redes -p obra.redes --dry-run terreno aspecto --densidad si --densidad-lado-max 30
+```
+
+```json
+{ "aspecto": { "sombreado": true, "luz_azimut_grados": 315.0, "luz_altura_grados": 45.0,
+               "rampa": "hipsometrica", "rampa_cota_min": "auto", "rampa_cota_max": "auto",
+               "rampa_opacidad": 1.0,
+               "curvas": { "visibles": true, "intervalo_m": 1.0, "maestra_cada": 5, "rotulos": true },
+               "densidad": { "visible": false, "lado_max_m": 50.0 },
+               "ortofoto": { "mostrar": true, "opacidad": 1.0, "sombreado": false },
+               "suavizado": false },
+  "densidad": { "lado_max_m": 50.0, "triangulos_largos": 0 },
+  "cambiado": true, "dry_run": false, "guardado": true }
+```
+
+- `data.aspecto` trae todos los ajustes con los nombres de `vista_terreno`, también los que están por
+  omisión (que el `.redes` no escribe); una cota de la rampa que sigue al terreno es `"auto"`.
+  `data.densidad` es lo que dice la leyenda de la capa Densidad: el umbral y cuántos triángulos del
+  TIN levantado de la superficie de referencia lo superan (`null` sin terreno), esté la capa
+  encendida o no.
+- Opciones, cada una con su campo: `--sombreado si|no`, `--luz-azimut` (grados, de 0 a menos de
+  360), `--luz-altura` (de 5 a 90), `--rampa sin|hipsometrica|verde-ocre|grises`, `--rampa-min` y
+  `--rampa-max` (cota en m, o `auto`), `--rampa-opacidad` (de 0 a 1), `--curvas si|no`,
+  `--curvas-intervalo` (m, 0.1 o más), `--curvas-maestra-cada` (de 1 a 100), `--curvas-rotulos
+  si|no`, `--densidad si|no`, `--densidad-lado-max` (m, mayor que 0), `--ortofoto si|no`,
+  `--ortofoto-opacidad` (de 0 a 1), `--ortofoto-sombreado si|no` y `--suavizado si|no`.
+- Con opciones parte del aspecto vigente y cambia solo lo pedido. Si el resultado difiere, aplica un
+  solo `aspecto_terreno` por el canal de cambios (una entrada del journal, la revisión sube en 1) y
+  lo guarda; si no, `cambiado:false` y no escribe nada. `--dry-run` devuelve el aspecto que quedaría,
+  sin guardar. Para cambiar un ajuste ya no hace falta un lote con el `vista_terreno` entero (§5.3.2).
+- Los rangos son los mismos con que Redes sanea un `vista_terreno` leído del `.redes`, pero aquí lo
+  que queda fuera se **rechaza**, no se recorta: NaN, `--rampa-opacidad 1.5`, `--curvas-intervalo
+  0`, una rampa que no existe o `--rampa-min` mayor que `--rampa-max` dan `E_ARG_INVALID` (código 2)
+  con el rango admitido en la pista, y nada cambia. Un `si|no` mal escrito es un error de uso
+  (código 2, sin sobre). Sin cambios corre sin cerrojo (`W_SIN_CERROJO`); un cambio, no.
 
 **Ortofoto (F21-03).** `redes importar ortofoto foto.png --crs EPSG:32717` (o `foto.jpg`, o un
 GeoTIFF `vuelo.tif`, que trae su georreferencia y a veces su CRS). La georreferencia sale del world

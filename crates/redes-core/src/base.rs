@@ -23,9 +23,11 @@ pub use delivery::{
 };
 pub use observation::{EstadoObservacion, Observacion, nota_vigente};
 pub use terrain_look::{
-    ContourSettings, DEFAULT_ALTITUDE_DEG, DEFAULT_AZIMUTH_DEG, DEFAULT_MAX_EDGE_M,
-    DensitySettings, MAX_STOPS, MIN_ALTITUDE_DEG, MIN_INTERVAL_M, PhotoSettings, Ramp,
-    SINGLE_COLOUR, TerrainLook,
+    CONTOUR_INTERVAL_RANGE, ContourSettings, DEFAULT_ALTITUDE_DEG, DEFAULT_AZIMUTH_DEG,
+    DEFAULT_MAX_EDGE_M, DENSITY_MAX_EDGE_RANGE, DensitySettings, INDEX_EVERY_RANGE,
+    LIGHT_ALTITUDE_RANGE, LIGHT_AZIMUTH_RANGE, LOOK_RANGES, LookOutOfRange, LookRange, MAX_STOPS,
+    MIN_ALTITUDE_DEG, MIN_INTERVAL_M, PHOTO_OPACITY_RANGE, PhotoSettings, RAMP_MAX_RANGE,
+    RAMP_MIN_RANGE, RAMP_OPACITY_RANGE, Ramp, SINGLE_COLOUR, TerrainLook,
 };
 pub use validation_rules::{Rango, ReglasValidacion};
 

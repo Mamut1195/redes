@@ -18,7 +18,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 04 | construido | cambio/paridad-cli-app | (este commit) |
 | 05 | construido | cambio/paridad-cli-app | (este commit) |
 | 06 | construido | cambio/paridad-cli-app | (este commit) |
-| 07 | listo | — | — |
+| 07 | construido | cambio/paridad-cli-app | (este commit) |
 | 08 | listo | — | — |
 | 09 | listo | — | — |
 | 10 | listo | — | — |
@@ -241,3 +241,43 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `scripts/check.ps1` VERDE (`out/paridad-cli-app/check-06.log`).
 - Siguiente: ticket 07.
 - 17/12, orquestador sobre el ticket 06: D154 («las órdenes de lectura no son `op` nuevos») entra en el ticket 12. `proyecto historial --codigo` debe tratar el código como el resto de la CLI, sin distinguir mayúsculas (D11): si el objeto está vivo se usa su código canónico y la igualdad con el inspector se mantiene; si no, se compara sin mayúsculas contra el journal. Lo hace el ticket 11 (entradas), con su prueba.
+- Hecho (ticket 07): `redes terreno aspecto` (grupo nuevo `terreno`, módulo
+  `crates/redes-cli/src/terreno.rs`, `command` `terreno.aspecto`). Sin opciones: `data.aspecto` con
+  todos los campos de `vista_terreno` (también los por omisión; `rampa_cota_min`/`max` como `"auto"`
+  cuando siguen al terreno) y `data.densidad` (`lado_max_m` vigente y `triangulos_largos`, `null` sin
+  terreno). Con opciones (las 17 de la spec) parte de `effective_terrain_look`, cambia solo lo pedido,
+  valida y, si difiere, aplica un `aspecto_terreno` por `api::aplicar`; guarda el único `save` de
+  `run`. Igual → `cambiado:false`, sin revisión ni journal; `--dry-run` da el aspecto resultante.
+  `si|no` es un `ValueEnum` (mal escrito: error de uso de clap, código 2 sin sobre, como CA-11);
+  `--rampa` y `--rampa-min/max` se leen como texto para que una rampa desconocida o una cota ilegible
+  den `E_ARG_INVALID` en el sobre. `writes_files_while_running` nombra `Terreno` como no escritora
+  (sin cambios corre sin cerrojo; un cambio sin cerrojo se rechaza como toda orden que guarda); la
+  pista de `W_SIN_CERROJO` la nombra.
+- Núcleo: una sola tabla de rangos en `base/terrain_look.rs` (`LookRange`, `LOOK_RANGES`, una
+  constante por campo); `sanitised` (saneo al leer, sin cambio de comportamiento) y la nueva
+  `TerrainLook::validated` (estricta: rechaza fuera de rango, NaN/inf y `rampa_cota_min` >
+  `rampa_cota_max`, con `LookOutOfRange { field, value, admitted }`) leen de ella. Exportados en
+  `api::terreno::rangos`. `terrain_quality::long_triangle_count` cuenta con el mismo predicado
+  (`is_long`) que `SparseMask::build` sin armar la máscara (`api::terreno::calidad`).
+- Pruebas nuevas: binario real `crates/redes-cli/tests/terreno_aspecto.rs` (CA-15 con el conteo igual
+  al de `SparseMask` con 50 y 10 m; CA-16 CLI; CA-17 iguales, `--dry-run` y 13 rechazos con su rango
+  en la pista; CA-27 en carpeta de solo lectura), corridas primero en rojo (las 4 fallaban sin la
+  orden); núcleo `base/terrain_look/tests.rs` (archivo nuevo: rechazos y bordes de cada rango, rampa
+  invertida, propiedad «lo saneado lo admite la validación y lo admitido no lo toca el saneo», nombres
+  de la tabla = los del `.redes`) y `ca_15_the_long_triangles_are_the_legend_s` en
+  `terrain_quality/point_density/tests.rs` (archivo del ticket 02); app `cli_equals_app.rs`
+  (`ca_16_the_contours_chip_and_terreno_aspecto_leave_the_same_project`: chip `curvas-si` y guardar =
+  `--curvas si`, mismo comando y documento salvo fechas; el aspecto leído = `terrain_look` del panel; y
+  con Densidad a 10 m, los textos de la leyenda = `lado_max_m` y `triangulos_largos` de la CLI).
+  Ninguna prueba existente cambia (en `cli_equals_app.rs` solo se añade una prueba y dos ayudantes).
+- Golden de `redes esquema`: gana solo `terreno aspecto` con sus 17 opciones (91 líneas).
+- Verificado (ticket 07): `mutar.ps1 -Comprobar` (1283 patrones aplican); `-Solo` de las 12 nuevas
+  (`aspecto-*`: dos ajustes, guarda sin cambio, opacidad recortada, `auto` como 0, otro umbral, escritora,
+  otro command, guardado en `--dry-run`, rango sin opacidad, rampa invertida, saneo con otro rango,
+  todos los triángulos), todas detectadas (`out/paridad-cli-app/mutar-07.log`).
+  `scripts/check.ps1` VERDE (`out/paridad-cli-app/check-07.log`). Una corrida anterior cayó en
+  `atomic_file::tests::a_chain_of_short_project_holds_does_not_time_out` (`E_IO_LOCKED` del mismo
+  dueño, prueba de tiempos ajena a este ticket; sola pasa 3 de 3 y la corrida siguiente salió verde;
+  log en `out/paridad-cli-app/check-07-flaky.log`): candidata a hallazgo de fiabilidad.
+  Tras el check se corrigió la ayuda del grupo `terreno` (un carácter de control en lugar de la v de `vista_terreno`; el golden no lista la ayuda de los grupos): formato, `golden_esquema`, `esquema`, `contrato` y `terreno_aspecto` de nuevo en verde.
+- Siguiente: ticket 08.

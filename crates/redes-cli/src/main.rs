@@ -38,6 +38,7 @@ mod perfil;
 mod reimportar;
 mod superficie;
 mod svg;
+mod terreno;
 mod validar;
 mod vista;
 
@@ -148,6 +149,12 @@ enum Cmd {
     Superficie {
         #[command(subcommand)]
         cmd: superficie::SuperficieCmd,
+    },
+    /// Terreno de referencia: su aspecto en las vistas (`vista_terreno`), como la pestaña Terreno
+    /// de la app. Solo presentación: no cambia ninguna cota (D21).
+    Terreno {
+        #[command(subcommand)]
+        cmd: terreno::TerrenoCmd,
     },
 }
 
@@ -784,7 +791,7 @@ fn refused_without_lock(command: &str, why: &RedesError) -> Envelope {
     Envelope::from_error(command, why, WITHOUT_LOCK_HINT)
 }
 
-const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, proyecto historial, objeto lista, superficie listar; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
+const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, proyecto historial, objeto lista, superficie listar, terreno aspecto sin cambios; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
 
 /// Whether `cmd` writes a file of its own while it runs, besides the `.redes` that `run` saves:
 /// a bake's pieces and manifest, an export, a view, a CSV. Without the `.redes`'s lock such a
@@ -807,7 +814,8 @@ fn writes_files_while_running(cmd: &Cmd) -> bool {
         | Cmd::Aplicar(_)
         | Cmd::Objeto { .. }
         | Cmd::Importar { .. }
-        | Cmd::Superficie { .. } => false,
+        | Cmd::Superficie { .. }
+        | Cmd::Terreno { .. } => false,
         Cmd::Esquema { .. } | Cmd::Capacidades | Cmd::Ficha { .. } => false,
     }
 }
@@ -947,6 +955,7 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         Cmd::Acta(a) => acta::ejecutar(p, &a, dry),
         Cmd::Validar(args) => validar::ejecutar(p, &args, dry),
         Cmd::Superficie { cmd } => superficie::ejecutar(p, &cmd, dry),
+        Cmd::Terreno { cmd } => terreno::ejecutar(p, &cmd, dry),
         // Commands without a project returned in `run_without_project`; reaching here is a
         // dispatch bug (F15-10b).
         other => {
@@ -1648,6 +1657,7 @@ fn command_id(c: &Cmd) -> &'static str {
         Cmd::Vista(_) => "vista",
         Cmd::Validar(_) => "validar",
         Cmd::Superficie { cmd } => superficie::id(cmd),
+        Cmd::Terreno { cmd } => terreno::id(cmd),
         Cmd::Biblioteca { cmd } => match cmd {
             BibliotecaCmd::Revisar { .. } => "biblioteca.revisar",
             BibliotecaCmd::Validar { .. } => element_check::CMD,

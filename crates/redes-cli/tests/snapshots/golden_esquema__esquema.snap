@@ -1953,6 +1953,97 @@ expression: schema
         ],
         "descripcion": "Quita una superficie del proyecto (su archivo de terreno se borra al guardar). Si queda una sola, pasa a ser la de referencia; si quedan varias y se quitó la de referencia, ninguna lo es hasta elegirla",
         "nombre": "superficie quitar"
+      },
+      {
+        "argumentos": [
+          {
+            "ayuda": "Sombreado del relieve, si o no (`sombreado`)",
+            "nombre": "sombreado",
+            "requerido": false
+          },
+          {
+            "ayuda": "De dónde viene la luz, en grados desde el norte en sentido horario, de 0 a menos de 360 (`luz_azimut_grados`)",
+            "nombre": "luz-azimut",
+            "requerido": false
+          },
+          {
+            "ayuda": "Altura de la luz sobre el horizonte, en grados, de 5 a 90 (`luz_altura_grados`)",
+            "nombre": "luz-altura",
+            "requerido": false
+          },
+          {
+            "ayuda": "Rampa de color por cota: sin, hipsometrica, verde-ocre o grises (`rampa`)",
+            "nombre": "rampa",
+            "requerido": false
+          },
+          {
+            "ayuda": "Cota del primer color de la rampa, en m, o `auto` para la más baja del terreno (`rampa_cota_min`)",
+            "nombre": "rampa-min",
+            "requerido": false
+          },
+          {
+            "ayuda": "Cota del último color de la rampa, en m, o `auto` para la más alta del terreno (`rampa_cota_max`)",
+            "nombre": "rampa-max",
+            "requerido": false
+          },
+          {
+            "ayuda": "Cuánto se ve la rampa sobre el color único, de 0 a 1 (`rampa_opacidad`)",
+            "nombre": "rampa-opacidad",
+            "requerido": false
+          },
+          {
+            "ayuda": "Curvas de nivel, si o no (`curvas.visibles`)",
+            "nombre": "curvas",
+            "requerido": false
+          },
+          {
+            "ayuda": "Intervalo de las curvas, en m, 0.1 o más (`curvas.intervalo_m`)",
+            "nombre": "curvas-intervalo",
+            "requerido": false
+          },
+          {
+            "ayuda": "Cada cuántas curvas una maestra, de 1 a 100 (`curvas.maestra_cada`)",
+            "nombre": "curvas-maestra-cada",
+            "requerido": false
+          },
+          {
+            "ayuda": "Rótulos de cota en las maestras, si o no (`curvas.rotulos`)",
+            "nombre": "curvas-rotulos",
+            "requerido": false
+          },
+          {
+            "ayuda": "Capa Densidad, si o no: marca los triángulos con un lado mayor que el umbral (`densidad.visible`)",
+            "nombre": "densidad",
+            "requerido": false
+          },
+          {
+            "ayuda": "Umbral de la capa Densidad: lado máximo de un triángulo, en m, mayor que 0 (`densidad.lado_max_m`)",
+            "nombre": "densidad-lado-max",
+            "requerido": false
+          },
+          {
+            "ayuda": "Ortofoto sobre el terreno, si o no (`ortofoto.mostrar`)",
+            "nombre": "ortofoto",
+            "requerido": false
+          },
+          {
+            "ayuda": "Cuánto cubre la ortofoto el color del terreno, de 0 a 1 (`ortofoto.opacidad`)",
+            "nombre": "ortofoto-opacidad",
+            "requerido": false
+          },
+          {
+            "ayuda": "Sombreado del relieve sobre la ortofoto, si o no (`ortofoto.sombreado`)",
+            "nombre": "ortofoto-sombreado",
+            "requerido": false
+          },
+          {
+            "ayuda": "Vista suavizada de un levantamiento ralo, solo en la vista, si o no (`suavizado`)",
+            "nombre": "suavizado",
+            "requerido": false
+          }
+        ],
+        "descripcion": "El aspecto del terreno (`vista_terreno`): sin opciones lo lee entero, también lo que está por omisión, con lo que dice la leyenda de la capa Densidad; con opciones cambia solo lo pedido, como los chips de la pestaña Terreno de la app, con el `op` `aspecto_terreno`. Si nada cambia, no guarda. Un valor fuera de rango se rechaza (E_ARG_INVALID)",
+        "nombre": "terreno aspecto"
       }
     ],
     "comandos_lote": {

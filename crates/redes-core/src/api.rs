@@ -204,8 +204,15 @@ pub mod terreno {
         pub use crate::terrain_quality::{
             DEFAULT_DENSITY_CELL_M, DEFAULT_MAX_EDGE_M, DEFAULT_SAME_PLACE_M, DEFAULT_SPIKE_M,
             MAX_EDGE_STEPS_M, QualityOptions, SPARSE_COLOUR, SPARSE_MASK_SIDE, SPARSE_OPACITY,
-            SparseMask, SurveyQuality, WARNING_CODES, assess, survey_density_at,
+            SparseMask, SurveyQuality, WARNING_CODES, assess, long_triangle_count,
+            survey_density_at,
         };
+    }
+
+    /// The ranges a `vista_terreno` admits: the saneo of a `.redes` read and the strict check of
+    /// an order share them (Paridad CLI–app).
+    pub mod rangos {
+        pub use crate::base::{INDEX_EVERY_RANGE, LOOK_RANGES, LookOutOfRange, LookRange};
     }
 
     /// Drawn smoothing of the terrain (presentation only).

@@ -162,3 +162,21 @@ fn the_density_at_a_spot_looks_only_at_the_triangles_near_it() {
         t.tris.len()
     );
 }
+
+/// Paridad CLI–app (ticket 07, CA-15): `terreno aspecto` counts the triangles the «Densidad»
+/// layer's legend counts, without building the mask.
+#[test]
+fn ca_15_the_long_triangles_are_the_legend_s() {
+    let t = hectares_without_points();
+    let origin = P2::new(E0, N0);
+    for max_edge in [10.0, 14.0, 15.0, 50.0, 1000.0] {
+        let mask = SparseMask::build(&t, origin, max_edge, SPARSE_MASK_SIDE);
+        assert_eq!(
+            long_triangle_count(&t, max_edge),
+            mask.long_triangles,
+            "{max_edge}"
+        );
+    }
+    assert!(long_triangle_count(&t, 15.0) > 0, "the gap is marked");
+    assert_eq!(long_triangle_count(&t, 1000.0), 0);
+}

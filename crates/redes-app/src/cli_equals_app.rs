@@ -247,6 +247,82 @@ fn the_terrain_look_is_journalled_and_undone() {
     assert_eq!(rt.state.terrain_look, look);
 }
 
+/// The look `redes terreno aspecto` gives, read back as the project keeps it (`auto` is a ramp's
+/// end that follows the terrain, which the `.redes` leaves out).
+fn look_of_the_cli(env: &serde_json::Value) -> api::terreno::TerrainLook {
+    let mut look = env["data"]["aspecto"].clone();
+    for end in ["rampa_cota_min", "rampa_cota_max"] {
+        if look[end] == "auto" {
+            look.as_object_mut().unwrap().remove(end);
+        }
+    }
+    serde_json::from_value(look).unwrap()
+}
+
+/// The text of the element whose text starts with `start`, in the last frame.
+fn text_starting(rt: &Runtime<State>, start: &str) -> String {
+    rt.elements()
+        .into_iter()
+        .filter_map(|e| e.text)
+        .find(|t| t.starts_with(start))
+        .unwrap_or_else(|| panic!("a text starting with {start:?}"))
+}
+
+/// Paridad CLI–app, CA-16: pressing the contours chip and saving leaves the project that
+/// `redes terreno aspecto --curvas si` leaves (the entry's date aside); and, CA-15, the look the
+/// CLI reads is the one the chips of the «Terreno» tab show, and its «Densidad» threshold and
+/// triangles are the legend's.
+#[test]
+fn ca_16_the_contours_chip_and_terreno_aspecto_leave_the_same_project() {
+    let p = api::demos::cadena().unwrap();
+    let (app_dir, cli_dir) = (scratch_dir("aspecto-app"), scratch_dir("aspecto-cli"));
+    let (app_path, cli_path) = (saved_at(&p, &app_dir), saved_at(&p, &cli_dir));
+    let cli = cli_path.to_str().unwrap();
+
+    let opened = api::abrir(&app_path).unwrap();
+    let mut rt = runtime(State::open(opened, Some(app_path.clone()), None));
+    assert_eq!(
+        look_of_the_cli(&redes(&["-p", cli, "terreno", "aspecto"])),
+        rt.state.terrain_look
+    );
+    press(&mut rt, "curvas-si");
+    rt.state.save();
+    rt.state.finish_saving();
+    let env = redes(&["-p", cli, "terreno", "aspecto", "--curvas", "si"]);
+    assert_eq!(env["data"]["cambiado"], true, "{env}");
+    assert_eq!(look_of_the_cli(&env), rt.state.terrain_look);
+    let app_commands = last_commands(&app_path, 1);
+    assert_eq!(app_commands, last_commands(&cli_path, 1));
+    assert!(matches!(app_commands[0], Comando::AspectoTerreno { .. }));
+    assert_eq!(document(&app_path), document(&cli_path));
+
+    press(&mut rt, "densidad-si");
+    while rt.state.terrain_look.density.max_edge_m > 10.0 {
+        press(&mut rt, "densidad-lado-menos");
+    }
+    rt.state.save();
+    rt.state.finish_saving();
+    let app = app_path.to_str().unwrap();
+    let read = redes(&["-p", app, "terreno", "aspecto"]);
+    assert_eq!(look_of_the_cli(&read), rt.state.terrain_look);
+    let legend = &read["data"]["densidad"];
+    let count = legend["triangulos_largos"].as_u64().unwrap();
+    assert!(count > 0, "{read}");
+    assert_eq!(
+        text_starting(&rt, "Pocos puntos"),
+        format!(
+            "Pocos puntos: lado > {} m",
+            legend["lado_max_m"].as_f64().unwrap()
+        )
+    );
+    assert_eq!(
+        text_starting(&rt, &format!("{count} triángulos")),
+        format!("{count} triángulos del TIN levantado; sin rellenar")
+    );
+    let _ = std::fs::remove_dir_all(&app_dir);
+    let _ = std::fs::remove_dir_all(&cli_dir);
+}
+
 /// The copies of the pinned elements beside a project: each file under `biblioteca/elementos/`
 /// with its bytes.
 fn element_copies(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {

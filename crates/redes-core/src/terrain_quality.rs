@@ -745,7 +745,7 @@ impl SparseMask {
             terrain_key: terrain_key(t),
         };
         for tri in &t.tris {
-            if longest_side(t, tri) > max_edge_m {
+            if is_long(t, tri, max_edge_m) {
                 mask.long_triangles += 1;
                 mask.mark_triangle(local_corners(t, tri, origin));
             }
@@ -810,6 +810,20 @@ impl SparseMask {
     pub fn memory_bytes(&self) -> usize {
         self.cells.len() + self.density.counts.len() * 5
     }
+}
+
+/// A triangle the «Densidad» layer marks: a side longer than the user's threshold.
+fn is_long(t: &Terrain, tri: &[u32; 3], max_edge_m: f64) -> bool {
+    longest_side(t, tri) > max_edge_m
+}
+
+/// How many triangles of `t` the «Densidad» layer marks with the threshold `max_edge_m`: the
+/// number its legend shows ([`SparseMask::long_triangles`]), without building the mask.
+pub fn long_triangle_count(t: &Terrain, max_edge_m: f64) -> usize {
+    t.tris
+        .iter()
+        .filter(|tri| is_long(t, tri, max_edge_m))
+        .count()
 }
 
 fn terrain_key(t: &Terrain) -> (u32, usize, usize) {

@@ -11172,6 +11172,119 @@ $1to: end_code(p, l.from),'
         Destino = "historial"
         Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
         Que = "la entrada no trae el comando completo del journal (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "aspecto-dos-ajustes"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'set\(&mut l\.contours\.shown, a\.curvas\);'
+        Reemplazo = 'set(&mut l.contours.shown, a.curvas); set(&mut l.contours.labels, a.curvas.map(|_| SiNo::No));'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca16_curvas_si_applies_one_look_differing_only_in_the_contours"
+        Que = "terreno aspecto --curvas si cambia dos ajustes en vez de uno (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-guarda-sin-cambio"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'let changed = asked != in_force;'
+        Reemplazo = 'let changed = true;'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca17_the_same_values_a_dry_run_and_a_refusal_write_nothing"
+        Que = "terreno aspecto aplica y guarda aunque nada cambie (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-opacidad-recortada"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'number\(&mut l\.ramp_opacity, a\.rampa_opacidad\);'
+        Reemplazo = 'number(&mut l.ramp_opacity, a.rampa_opacidad.map(|v| v.clamp(0.0, 1.0)));'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca17_the_same_values_a_dry_run_and_a_refusal_write_nothing"
+        Que = "terreno aspecto recorta la opacidad fuera de rango en vez de rechazarla (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-auto-como-cero"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'v\.map_or\(json!\("auto"\), \|v\| json!\(v\)\)'
+        Reemplazo = 'json!(v.unwrap_or(0.0))'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca15_without_options_the_whole_look_and_the_density_legend_come_out"
+        Que = "terreno aspecto emite como 0 la cota de la rampa que sigue al terreno (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-leyenda-otro-umbral"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'long_triangle_count\(t, max_edge\)'
+        Reemplazo = 'long_triangle_count(t, 50.0)'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca15_without_options_the_whole_look_and_the_density_legend_come_out"
+        Que = "terreno aspecto cuenta los triangulos largos con otro umbral que el vigente (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-escritora"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\r?\n\s+\| Cmd::Terreno \{ \.\. \} => false,'
+        Reemplazo = ' => false,
+        Cmd::Terreno { .. } => true,'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca27_the_look_reads_without_the_lock_and_a_change_there_writes_nothing"
+        Que = "terreno aspecto se trata como orden que escribe archivos y no lee sin cerrojo (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-otro-command"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = 'pub const ASPECT_COMMAND: &str = "terreno\.aspecto";'
+        Reemplazo = 'pub const ASPECT_COMMAND: &str = "terreno.ver";'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca15_without_options_the_whole_look_and_the_density_legend_come_out"
+        Que = "el sobre de terreno aspecto nombra otro command (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-dry-run-guardado"
+        Archivo = "crates/redes-cli/src/terreno.rs"
+        Patron = '"guardado": changed && !dry,'
+        Reemplazo = '"guardado": changed,'
+        Paquete = "redes-cli"
+        Destino = "terreno_aspecto"
+        Prueba = "ca17_the_same_values_a_dry_run_and_a_refusal_write_nothing"
+        Que = "terreno aspecto --dry-run dice guardado aunque no guarda (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-rango-sin-opacidad"
+        Archivo = "crates/redes-core/src/base/terrain_look.rs"
+        Patron = 'Some\(\(RAMP_OPACITY_RANGE, self\.ramp_opacity\)\),'
+        Reemplazo = 'None,'
+        Prueba = "ca_17_out_of_range_is_refused_naming_the_field_and_its_range"
+        Que = "la validacion estricta del aspecto no mira la opacidad de la rampa (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-rampa-invertida"
+        Archivo = "crates/redes-core/src/base/terrain_look.rs"
+        Patron = '&& min > max'
+        Reemplazo = '&& min > max + 1e9'
+        Prueba = "ca_17_a_ramp_whose_lowest_end_is_above_its_highest_is_refused"
+        Que = "la validacion estricta admite una rampa con la cota minima sobre la maxima (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-saneo-otro-rango"
+        Archivo = "crates/redes-core/src/base/terrain_look.rs"
+        Patron = '\.clamp\(altitude\.min, altitude\.max\)'
+        Reemplazo = '.clamp(altitude.min, 80.0)'
+        Prueba = "the_saneo_brings_a_read_look_into_the_ranges_an_order_is_held_to"
+        Que = "el saneo de la altura de la luz usa otro rango que la validacion estricta (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "aspecto-triangulos-todos"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = '\.filter\(\|tri\| is_long\(t, tri, max_edge_m\)\)'
+        Reemplazo = '.filter(|_| true)'
+        Prueba = "ca_15_the_long_triangles_are_the_legend_s"
+        Que = "terreno aspecto cuenta todos los triangulos, no los que marca la leyenda de Densidad (Paridad CLI-app 07)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
