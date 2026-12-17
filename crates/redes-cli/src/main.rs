@@ -27,6 +27,7 @@ mod exportar_blender;
 mod exportar_ifc;
 mod ficha;
 mod fijar;
+mod historial;
 mod hornear;
 mod layers;
 mod limpiar;
@@ -205,6 +206,18 @@ enum ProyectoCmd {
     },
     /// Resumen del proyecto.
     Info,
+    /// El journal, la entrada más nueva primero: revisión, fecha UTC, usuario (solo si el journal
+    /// lo anotó, D2), `op` y el comando completo, que se pega tal cual en un lote
+    /// `redes.comandos/1`. Solo lee.
+    Historial {
+        /// Solo las entradas de este objeto, las del «Historial» de su ficha en la app; también de
+        /// un código que ya no está en el proyecto.
+        #[arg(long)]
+        codigo: Option<String>,
+        /// Cuántas entradas, las más nuevas; mayor que 0.
+        #[arg(long, default_value_t = historial::DEFAULT_LIMIT, allow_negative_numbers = true)]
+        limite: i64,
+    },
     /// Compara dos entregas: altas, bajas y cambios por objeto (emparejados por código).
     Diff {
         /// Entrega anterior.
@@ -771,7 +784,7 @@ fn refused_without_lock(command: &str, why: &RedesError) -> Envelope {
     Envelope::from_error(command, why, WITHOUT_LOCK_HINT)
 }
 
-const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, objeto lista, superficie listar; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
+const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, proyecto historial, objeto lista, superficie listar; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
 
 /// Whether `cmd` writes a file of its own while it runs, besides the `.redes` that `run` saves:
 /// a bake's pieces and manifest, an export, a view, a CSV. Without the `.redes`'s lock such a
@@ -784,7 +797,10 @@ fn writes_files_while_running(cmd: &Cmd) -> bool {
         Cmd::Vista(_) | Cmd::Exportar { .. } => true,
         // `fijar` writes its copies in the save of `run`, under the lock (D147).
         Cmd::Biblioteca { cmd } => !matches!(cmd, BibliotecaCmd::Fijar { .. }),
-        Cmd::Proyecto { cmd } => !matches!(cmd, ProyectoCmd::Info | ProyectoCmd::Aprobar),
+        Cmd::Proyecto { cmd } => !matches!(
+            cmd,
+            ProyectoCmd::Info | ProyectoCmd::Historial { .. } | ProyectoCmd::Aprobar
+        ),
         // They change the project only through the channel, and `run` alone saves it; an
         // import's terrain or orthophoto files are written by that save (D50).
         Cmd::Validar(_)
@@ -913,6 +929,9 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         Cmd::Proyecto {
             cmd: ProyectoCmd::Aprobar,
         } => approve_project(p, dry),
+        Cmd::Proyecto {
+            cmd: ProyectoCmd::Historial { codigo, limite },
+        } => historial::ejecutar(p, codigo.as_deref(), limite),
         Cmd::Importar { cmd } => importar(p, path, cmd, dry),
         Cmd::Aplicar(a) => aplicar::ejecutar(p, &a, dry),
         Cmd::Objeto { cmd } => objeto(p, path, cmd, dry),
@@ -1605,6 +1624,7 @@ fn command_id(c: &Cmd) -> &'static str {
             ProyectoCmd::CatalogoTotal { .. } => "proyecto.catalogo_total",
             ProyectoCmd::Catalogo { .. } => "proyecto.catalogo",
             ProyectoCmd::Info => "proyecto.info",
+            ProyectoCmd::Historial { .. } => historial::COMMAND,
             ProyectoCmd::Diff { .. } => "proyecto.diff",
             ProyectoCmd::Aprobar => "proyecto.aprobar",
         },

@@ -813,6 +813,22 @@ expression: schema
       {
         "argumentos": [
           {
+            "ayuda": "Solo las entradas de este objeto, las del «Historial» de su ficha en la app; también de un código que ya no está en el proyecto",
+            "nombre": "codigo",
+            "requerido": false
+          },
+          {
+            "ayuda": "Cuántas entradas, las más nuevas; mayor que 0",
+            "nombre": "limite",
+            "requerido": false
+          }
+        ],
+        "descripcion": "El journal, la entrada más nueva primero: revisión, fecha UTC, usuario (solo si el journal lo anotó, D2), `op` y el comando completo, que se pega tal cual en un lote `redes.comandos/1`. Solo lee",
+        "nombre": "proyecto historial"
+      },
+      {
+        "argumentos": [
+          {
             "ayuda": "Entrega anterior",
             "nombre": "a",
             "requerido": true

@@ -459,7 +459,7 @@ si el proceso que lo tenía muere, el siguiente lo toma al instante. Junto al `.
 abrió, se rechaza con `E_PROJ_CAMBIO_EN_DISCO` (salida 5) y no se escribe ningún archivo; la pista
 dice que se vuelva a correr la orden, que abrirá la revisión vigente.
 Si el cerrojo no se puede tomar (una carpeta de solo lectura, una ruta de red sin bloqueos), solo
-corre sin él una orden que no escribe nada: `validar`, `proyecto info`, `objeto lista`,
+corre sin él una orden que no escribe nada: `validar`, `proyecto info`, `proyecto historial`, `objeto lista`,
 `objeto ver`, `superficie listar`, y `cantidades`, `perfil` y `acta` sin archivo de salida; responde con el
 aviso `W_SIN_CERROJO` y el motivo. Una que guardaría el proyecto o escribiría un archivo (`vista`,
 `exportar`, `biblioteca hornear`, `cantidades --csv`, `perfil`/`acta --salida`), aunque sea en otra
@@ -498,11 +498,35 @@ no están en el registro: `E_ARG_INVALID` (código 2); sin la carpeta o sin su `
 redes proyecto nuevo --nombre "Alcantarillado Norte" --crs EPSG:32717 --salida norte.redes
 redes proyecto demo --salida la-esperanza.redes
 redes proyecto info --pretty
+redes proyecto historial --codigo VL-111   # el journal, la más nueva primero (--limite N, 100 por omisión)
 redes proyecto aprobar          # falla si quedan objetos pendientes (E_STATE_PENDING) u observados, con observaciones abiertas (E_STATE_OBSERVED)
 ```
 
 Resolución del proyecto: `--project` / `-p` → `$REDES_PROJECT` → el primer `*.redes` de la
 carpeta o de sus padres.
+
+**Historial del proyecto: `proyecto historial [--codigo X] [--limite N]`** (Paridad CLI–app,
+`command` `proyecto.historial`). Lista las entradas del journal, la más nueva primero, sin cambiar
+nada; corre sin cerrojo (`W_SIN_CERROJO`, D147):
+
+```json
+{ "codigo": "VL-111", "total": 1, "truncado": false,
+  "entradas": [ { "revision": 32, "cuando": "2026-12-17T09:25:15Z", "usuario": null,
+                  "op": "observar",
+                  "comando": { "op": "observar", "codigo": "VL-111", "texto": "Revisar la cota" } } ] }
+```
+
+- `comando` es el comando tal como lo guarda el journal: se pega tal cual en un lote
+  `redes.comandos/1` y `aplicar --comandos` hace lo mismo que la orden que lo anotó (§ Lotes).
+  `usuario` es `null` si el journal no lo anotó (D2); `cuando`, `null` si no trae fecha. Las rutas
+  que cita un comando salen como texto: nunca se abren.
+- `--codigo X`: solo los cambios de revisión de ese objeto (aprobar, observar, cerrar una
+  observación, reabrir, fijar su elemento), los mismos y en el mismo orden que la sección
+  «Historial» de su ficha en la app (que muestra las 6 más nuevas: `--limite 6`). Lee solo el
+  journal: un código que ya no está en el proyecto lista sus entradas; uno sin cambios da la lista
+  vacía con `ok:true`. El código se compara tal cual (distingue mayúsculas), como el inspector.
+- `--limite N` (100 por omisión): las N más nuevas; `total` cuenta todas las que corresponden y
+  `truncado` dice si quedaron fuera. `--limite 0` o negativo: `E_ARG_INVALID` (código 2).
 
 ### 5.2 Importar
 
@@ -1326,7 +1350,8 @@ redes -p la-esperanza.redes aplicar --comandos entrega\lote.json
 - `asignar_elemento` (F25-06) es lo que guarda `biblioteca fijar`: `{"op": "asignar_elemento",
   "elemento": "oficial/valvulas/compuerta-bridada@1.1", "codigos": ["VL-111"]}`, o `familia` (y
   `subtipo`) en vez de `codigos`. Busca el elemento en las capas que dan las variables, con la
-  oficial siempre encendida (el lote no tiene `--sin-oficial`). Una entrada copiada del journal trae
+  oficial siempre encendida (el lote no tiene `--sin-oficial`). Una entrada copiada del journal (el
+  `comando` de `redes proyecto historial`) trae
   `huella`: si los bytes de esa versión cambiaron en la capa, el lote se rechaza
   (`E_BIB_VERSION_PUBLICADA`, con las dos huellas) y nada se escribe.
 

@@ -17,7 +17,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 03 | construido | cambio/paridad-cli-app | (este commit) |
 | 04 | construido | cambio/paridad-cli-app | (este commit) |
 | 05 | construido | cambio/paridad-cli-app | (este commit) |
-| 06 | listo | — | — |
+| 06 | construido | cambio/paridad-cli-app | (este commit) |
 | 07 | listo | — | — |
 | 08 | listo | — | — |
 | 09 | listo | — | — |
@@ -211,3 +211,32 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   (`out/paridad-cli-app/mutar-05.log`). `scripts/check.ps1` VERDE (`out/paridad-cli-app/check-05.log`).
 - Siguiente: ticket 06.
 - 17/12, orquestador sobre el ticket 05: aceptados `data.elemento` (aditivo en la cabecera del nodo), la ficha con la ruta en `valor` y el estado en `texto`, y la densidad publicada siempre que hay terreno (la guardia del 10 compara con la capa Densidad encendida). Los cambios en pruebas del ticket 04 son de esta misma feature.
+- Hecho (ticket 06): `redes proyecto historial [--codigo X] [--limite N]` (módulo
+  `crates/redes-cli/src/historial.rs`, `command` `proyecto.historial`): `data.entradas` del journal,
+  la más nueva primero, cada una con `revision`, `cuando`, `usuario` (`null` si el journal no lo
+  anotó, D2), `op` y `comando` (el `Comando` serializado como lo guarda el journal), más `codigo`,
+  `total` (todas las que corresponden) y `truncado`. `--limite` 100 por omisión; 0 o negativo
+  (`--limite -1` se admite como número) → `E_ARG_INVALID`, código 2. Con `--codigo` usa
+  `api::inspector::object_history` (el predicado del inspector, bajado en el 02) sin tope y recorta
+  con `--limite`; lee solo el journal, así que un código ya borrado lista sus entradas.
+  `writes_files_while_running` nombra `Historial` como de solo lectura y la pista de
+  la orden sin cerrojo la nombra. El error del límite sale de `ErrorCode::ArgInvalid` (guardia
+  `codes_in_their_table`). Ningún cambio en el núcleo.
+- Pruebas nuevas: binario real `crates/redes-cli/tests/historial.rs` (CA-12 con la copia de la cadena
+  observada, cerrada, aprobada y fijada, y el tope de 100 con 120 entradas; CA-13 contra
+  `object_history`, lista vacía, código renombrado fuera del proyecto; CA-14 el `comando` de
+  `asignar_elemento` en un lote sobre otra copia deja el mismo `elemento` del nodo, `elementos` y
+  entrada; CA-27 en carpeta de solo lectura; SEG usuario solo si el journal lo trae, con escape de
+  terminal, y ruta de otra máquina emitida como texto) y app `card_parity_tests.rs`
+  (`the_object_history_of_the_cli_is_the_inspector_s`: el binario con `--codigo VL-111 --limite 6`
+  y el `--tree` del inspector dan las mismas claves `historial-<rev>` en el mismo orden, con 8
+  cambios de VL-111 y uno de TB-112 en medio). Ninguna prueba existente cambia.
+- Golden de `redes esquema`: gana solo `proyecto historial` con `--codigo` y `--limite` (16 líneas).
+- Para el 12/docs/22: D154 (las órdenes de lectura no son `op` nuevos) aún no está en docs/22; el
+  `--codigo` del historial distingue mayúsculas (mismo predicado que el inspector), a diferencia de
+  `objeto ver`.
+- Verificado (ticket 06): `mutar.ps1 -Comprobar` (1271 patrones aplican); `-Solo` de las 10 nuevas
+  (`historial-*`: orden, truncado, límite 0, escritora, command, usuario, total, código ignorado,
+  tope de 100, comando recortado), todas detectadas (`out/paridad-cli-app/mutar-06.log`).
+  `scripts/check.ps1` VERDE (`out/paridad-cli-app/check-06.log`).
+- Siguiente: ticket 07.

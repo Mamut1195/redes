@@ -11072,6 +11072,106 @@ $1to: end_code(p, l.from),'
         Destino = "objeto_ver"
         Prueba = "ca01_the_card_of_a_pipe_names_its_ends"
         Que = "objeto ver responde con el command de objeto lista (contrato, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "historial-orden-viejo-primero"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'None => p\.journal\.iter\(\)\.rev\(\)\.collect\(\),'
+        Reemplazo = 'None => p.journal.iter().collect(),'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "proyecto historial lista la entrada más vieja primero (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-nunca-truncado"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"truncado": total > listed\.len\(\),'
+        Reemplazo = '"truncado": false,'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "truncado es siempre false (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-limite-cero"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '\.filter\(\|&n\| n > 0\)'
+        Reemplazo = '.filter(|&n| n >= 0)'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "--limite 0 se acepta (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-escribe"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'ProyectoCmd::Info \| ProyectoCmd::Historial \{ \.\. \} \| ProyectoCmd::Aprobar'
+        Reemplazo = 'ProyectoCmd::Info | ProyectoCmd::Aprobar'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca27_the_history_reads_without_the_lock_and_writes_nothing"
+        Que = "proyecto historial cuenta como orden que escribe y no corre sin cerrojo (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-otro-command"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'pub const COMMAND: &str = "proyecto\.historial";'
+        Reemplazo = 'pub const COMMAND: &str = "proyecto.info";'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "proyecto historial responde con el command de proyecto info (contrato, Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-usuario-inventado"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"usuario": e\.usuario,'
+        Reemplazo = '"usuario": e.usuario.as_deref().unwrap_or("redes"),'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "el historial pone un usuario que el journal no anotó (D2, Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-total-de-la-pagina"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"total": total,'
+        Reemplazo = '"total": listed.len(),'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "total cuenta solo las entradas listadas (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-codigo-ignorado"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'Some\(code\) => object_history\(p, code, usize::MAX\),'
+        Reemplazo = 'Some(_) => p.journal.iter().rev().collect(),'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca13_by_object_the_entries_of_the_inspector"
+        Que = "--codigo no filtra el journal por objeto (Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-sin-tope-de-cien"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = 'pub const DEFAULT_LIMIT: i64 = 100;'
+        Reemplazo = 'pub const DEFAULT_LIMIT: i64 = 1000;'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_without_a_limit_lists_the_newest_hundred"
+        Que = "sin --limite salen más de 100 entradas (puerta 2, Paridad CLI-app 06)"
+    },
+    @{
+        Nombre = "historial-comando-recortado"
+        Archivo = "crates/redes-cli/src/historial.rs"
+        Patron = '"comando": e\.command,'
+        Reemplazo = '"comando": e.command.op(),'
+        Paquete = "redes-cli"
+        Destino = "historial"
+        Prueba = "ca12_the_journal_newest_first_with_the_whole_command"
+        Que = "la entrada no trae el comando completo del journal (Paridad CLI-app 06)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

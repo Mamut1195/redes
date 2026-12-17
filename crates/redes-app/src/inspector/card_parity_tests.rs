@@ -323,3 +323,87 @@ fn the_card_with_the_density_layer_on_is_its_inspector() {
     let keys = assert_card_is_the_inspector(st);
     assert!(has(&keys, "inspector-densidad"), "{keys:?}");
 }
+
+/// CA-13 (ticket 06): `redes proyecto historial --codigo VL-111 --limite 6` lists the entries the
+/// inspector's «Historial» shows, in its order, on the same project saved to disk: VL-111 with
+/// eight review changes, more than the inspector's six, and TB-112 observed in between.
+#[test]
+fn the_object_history_of_the_cli_is_the_inspector_s() {
+    let dir = crate::scratch::scratch_dir("historial-vl111");
+    let project = dir.join("cadena-completa.redes");
+    let mut chain = api::abrir(&repo().join("demo/cadena-completa.redes")).unwrap();
+    for i in 0..8 {
+        let code = if i == 4 { "TB-112" } else { "VL-111" };
+        api::aplicar(
+            &mut chain,
+            api::Comando::Observar {
+                codigo: code.into(),
+                texto: format!("revisar {i}"),
+                ubicacion: None,
+            },
+        )
+        .unwrap();
+    }
+    api::aplicar(
+        &mut chain,
+        api::Comando::CerrarObservacion {
+            codigo: "VL-111".into(),
+            id: 1,
+            texto: None,
+        },
+    )
+    .unwrap();
+    api::guardar(&chain, &project).unwrap();
+
+    let out = std::process::Command::new(crate::cli_equals_app::redes_binary())
+        .arg("-p")
+        .arg(&project)
+        .args([
+            "proyecto",
+            "historial",
+            "--codigo",
+            "VL-111",
+            "--limite",
+            "6",
+        ])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let env: Json = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(env["ok"], true, "{env}");
+    assert_eq!(env["data"]["truncado"], true, "{env}");
+    let listed: Vec<(String, String)> = env["data"]["entradas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                format!("{HISTORY_ENTRY}-{}", e["revision"]),
+                e["op"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+
+    let mut st = State::open(api::abrir(&project).unwrap(), Some(project), None);
+    st.sel = Some("VL-111".into());
+    st.rebuild();
+    let tree = tree_of(st);
+    let column = find(&tree, "historial").expect("the inspector's history");
+    let shown: Vec<(String, String)> = column["children"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| (e["key"].as_str().unwrap().to_string(), written(e)))
+        .collect();
+    assert_eq!(shown.len(), api::inspector::HISTORY_ROWS, "{shown:?}");
+    let label = |op: &str| match op {
+        "observar" => "Observado",
+        "cerrar_observacion" => "Observación cerrada",
+        other => panic!("{other} is not in this history"),
+    };
+    let expected: Vec<(String, String)> = listed
+        .iter()
+        .map(|(key, op)| (key.clone(), label(op).to_string()))
+        .collect();
+    assert_eq!(shown, expected);
+}
