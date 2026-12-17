@@ -407,3 +407,88 @@ fn the_object_history_of_the_cli_is_the_inspector_s() {
         .collect();
     assert_eq!(shown, expected);
 }
+
+/// CA-25: the keys the inspector's card had in `main` keep their texts. The keys and texts are
+/// those of the `--tree` of `main` (8c2d4fbc) on the chain with VL-111 pinned, for VL-111 and
+/// TB-112 (`ca25_claves_de_main.json`); the change may add keys, never move or reword one. The
+/// history heading of VL-111 carries the date of its pinning, which differs on every run: only its
+/// presence is compared. The pixels are compared by the approval captures (`out/paridad-cli-app/`).
+#[test]
+fn ca25_the_keys_of_main_keep_their_texts() {
+    let fixture: Json = serde_json::from_str(include_str!("ca25_claves_de_main.json")).unwrap();
+    for (code, keys) in fixture["objetos"].as_object().unwrap() {
+        let tree = tree_of(captured_chain_selecting(
+            &format!("tarjeta-ca25-{code}"),
+            code,
+        ));
+        let mut lost = Vec::new();
+        for (key, text) in keys.as_object().unwrap() {
+            match find(&tree, key) {
+                None => lost.push(format!("{key}: gone")),
+                Some(_) if key == "historial" => {}
+                Some(node) if written(node) != text.as_str().unwrap() => {
+                    lost.push(format!("{key}: {text} → {:?}", written(node)))
+                }
+                Some(_) => {}
+            }
+        }
+        assert!(lost.is_empty(), "{code}: {lost:#?}");
+    }
+}
+
+/// The chain as `out/paridad-cli-app/capturas.ps1` captured it: the versioned files with their
+/// baked pieces (`biblioteca.json`, `biblioteca/`) copied to a scratch folder and VL-111 pinned by
+/// the real binary, opened with `code` selected.
+fn captured_chain_selecting(name: &str, code: &str) -> State {
+    fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let path = entry.unwrap().path();
+            let target = to.join(path.file_name().unwrap());
+            if path.is_dir() {
+                copy_tree(&path, &target);
+            } else {
+                std::fs::copy(&path, &target).unwrap();
+            }
+        }
+    }
+    let dir = crate::scratch::scratch_dir(name);
+    let demo = repo().join("demo");
+    for entry in std::fs::read_dir(&demo).unwrap() {
+        let path = entry.unwrap().path();
+        let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        if path.is_file()
+            && !file.contains(".cerrojo")
+            && (file.starts_with("cadena-completa.") || file == "biblioteca.json")
+        {
+            std::fs::copy(&path, dir.join(&file)).unwrap();
+        }
+    }
+    copy_tree(&demo.join("biblioteca"), &dir.join("biblioteca"));
+    let project = dir.join("cadena-completa.redes");
+    let out = std::process::Command::new(crate::cli_equals_app::redes_binary())
+        .arg("-p")
+        .arg(&project)
+        .args(["biblioteca", "fijar", "--elemento"])
+        .arg("oficial/valvulas/valvula-bridada@1.0")
+        .args(["--codigo", "VL-111"])
+        .current_dir(&dir)
+        .env(
+            "REDES_BIBLIOTECA_OFICIAL",
+            repo().join("biblioteca-oficial"),
+        )
+        .env("REDES_BIBLIOTECA", dir.join("empresa-ausente"))
+        .env("REDES_BIBLIOTECA_USUARIO", dir.join("usuario-ausente"))
+        .env_remove("APPDATA")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let mut st = State::open(api::abrir(&project).unwrap(), Some(project), None);
+    st.sel = Some(code.to_string());
+    st.rebuild();
+    st
+}
