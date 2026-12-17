@@ -111,6 +111,18 @@ impl NetworkLayer {
         NetworkLayer::ALL.into_iter().find(|n| n.key() == key)
     }
 
+    /// How many live objects of `p` each layer holds, indexed by `NetworkLayer as usize`: what the
+    /// app's «Capas» list and `proyecto info` (`capas`) say.
+    pub fn counts(p: &Project) -> [usize; 3] {
+        let nodes = p.nodes.iter().filter(|n| !n.deleted).map(|n| &n.family);
+        let links = p.links.iter().filter(|l| !l.deleted).map(|l| &l.family);
+        let mut counts = [0; 3];
+        for family in nodes.chain(links) {
+            counts[NetworkLayer::of(family) as usize] += 1;
+        }
+        counts
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             NetworkLayer::Water => "Agua potable",
@@ -4751,5 +4763,36 @@ mod tests {
             }
         }
         assert!(probados >= 6);
+    }
+
+    /// Paridad CLI–app (ticket 08): the layers count the live objects of the chain, each under
+    /// its family's category, and a deleted object leaves its layer.
+    #[test]
+    fn the_layers_count_only_the_live_objects() {
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        let counts = NetworkLayer::counts(&p);
+        assert_eq!(counts.iter().sum::<usize>(), p.count());
+        assert!(counts.iter().all(|c| *c > 0), "{counts:?}");
+        let pipe = p
+            .links
+            .iter()
+            .position(|l| l.family == "agua.tuberia")
+            .unwrap();
+        p.links[pipe].deleted = true;
+        let manhole = p
+            .nodes
+            .iter()
+            .position(|n| n.family == "saneamiento.pozo")
+            .unwrap();
+        p.nodes[manhole].deleted = true;
+        let water = NetworkLayer::Water as usize;
+        let sewer = NetworkLayer::Sewer as usize;
+        let after = NetworkLayer::counts(&p);
+        assert_eq!(after[water], counts[water] - 1);
+        assert_eq!(after[sewer], counts[sewer] - 1);
+        assert_eq!(
+            after[NetworkLayer::Shared as usize],
+            counts[NetworkLayer::Shared as usize]
+        );
     }
 }

@@ -20,6 +20,8 @@
 mod banco_terreno;
 #[cfg(test)]
 mod cli_equals_app;
+#[cfg(test)]
+mod cli_reads_as_app;
 mod contour_gpu;
 mod detail;
 mod element_picker;
@@ -3077,22 +3079,7 @@ fn performance_section(s: &State) -> El {
 /// Cuenta objetos por red (para la leyenda).
 /// How many objects each network layer holds, indexed by `NetworkLayer as usize`.
 fn network_counts(p: &Project) -> [usize; 3] {
-    let mut counts = [0; 3];
-    let families = p
-        .nodes
-        .iter()
-        .filter(|n| !n.deleted)
-        .map(|n| n.family.as_str())
-        .chain(
-            p.links
-                .iter()
-                .filter(|l| !l.deleted)
-                .map(|l| l.family.as_str()),
-        );
-    for family in families {
-        counts[NetworkLayer::of(family) as usize] += 1;
-    }
-    counts
+    NetworkLayer::counts(p)
 }
 
 fn saving_notice(path: &std::path::Path) -> String {

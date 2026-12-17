@@ -1418,6 +1418,7 @@ const LISTED_NODE: &[(&str, &str)] = &[
     ("familia", "texto"),
     ("n", "número"),
     ("nota", "texto|nulo"),
+    ("red", "texto"),
     ("subtipo", "texto"),
 ];
 
@@ -1431,6 +1432,7 @@ const LISTED_LINK: &[(&str, &str)] = &[
     ("longitud_medida", "texto"),
     ("longitud_planta_m", "número"),
     ("nota", "texto|nulo"),
+    ("red", "texto"),
     ("referencia_z", "texto|nulo"),
     ("subtipo", "texto"),
 ];
@@ -1439,6 +1441,7 @@ const PROJECT_INFO: &[(&str, &str)] = &[
     ("archivo", "texto"),
     ("arcos", "número"),
     ("bbox", "lista"),
+    ("capas", "objeto"),
     ("catalogos", "lista"),
     ("copias_danadas", "lista"),
     ("cota_max", "número"),
@@ -1464,10 +1467,18 @@ const PROJECT_REVIEW: &[(&str, &str)] = &[
     ("pendientes", "número"),
 ];
 
+/// Added by Paridad CLI–app (ticket 08): the objects of each layer, as the app's «Capas» list.
+const PROJECT_LAYERS: &[(&str, &str)] = &[
+    ("agua", "número"),
+    ("comun", "número"),
+    ("saneamiento", "número"),
+];
+
 const PROJECT_TERRAIN: &[(&str, &str)] = &[
     ("contorno", "booleano"),
     ("datum_vertical", "texto"),
     ("huecos", "número"),
+    ("nodos_malla", "número|nulo"),
     ("nombre", "texto"),
     ("puntos", "número"),
     ("puntos_levantamiento", "número|nulo"),
@@ -1530,6 +1541,8 @@ fn ca26_objeto_lista_y_proyecto_info_keep_their_fields() {
     data.holds("proyecto info", PROJECT_INFO);
     data.field("revision_objetos")
         .holds("proyecto info, revision_objetos", PROJECT_REVIEW);
+    data.field("capas")
+        .holds("proyecto info, capas", PROJECT_LAYERS);
     data.field("terreno")
         .holds("proyecto info, terreno", PROJECT_TERRAIN);
     data.field("catalogos")

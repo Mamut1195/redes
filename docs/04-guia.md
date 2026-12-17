@@ -500,6 +500,8 @@ redes proyecto nuevo --nombre "Alcantarillado Norte" --crs EPSG:32717 --salida n
 redes proyecto demo --salida la-esperanza.redes
 redes proyecto info --pretty
 redes proyecto historial --codigo VL-111   # el journal, la más nueva primero (--limite N, 100 por omisión)
+# proyecto info: capas {agua, comun, saneamiento} = la lista «Capas» de la app;
+# terreno.nodos_malla = «de ellos, nodos de malla» del inspector (null si el terreno no viene de una malla)
 redes proyecto aprobar          # falla si quedan objetos pendientes (E_STATE_PENDING) u observados, con observaciones abiertas (E_STATE_OBSERVED)
 ```
 
@@ -1074,6 +1076,10 @@ pierde, y una pieza horneada cuyo parámetro cambió se apunta de nuevo con `bib
 redes objeto lista --estado pendiente
 # cada tramo: longitud_m (la principal de D30), longitud_medida («3D de cuadrícula (CRS del proyecto)»
 # o «en planta de cuadrícula (CRS del proyecto); sin 3D: <motivo>») y longitud_planta_m; el GeoJSON igual
+redes objeto lista --red saneamiento --codigo-prefijo pz   # filtros combinables con --familia y --estado
+# cada objeto trae red: agua | saneamiento | comun (la capa del árbol de la app, por la categoría de su
+# familia; los comun.* son su propia red); --codigo-prefijo no distingue mayúsculas, como la búsqueda;
+# total cuenta lo filtrado; --red otra → E_ARG_INVALID (código 2)
 redes objeto aprobar --codigo PZ-001
 redes objeto observar --codigo CL-014 --texto "Revisar cota de salida en campo" [--ubicacion E,N,Z]
 redes objeto observaciones --codigo CL-014            # historial: abiertas y cerradas
@@ -1556,7 +1562,14 @@ inspeccionarla o convertirla a PNG.
 ```powershell
 redes -p red.redes perfil --desde PZ-001 --hasta PZ-008 --salida perfil.svg
 redes -p red.redes perfil --tramos CL-001,CL-002,CL-003 --exageracion 20 --paso 5
+redes -p red.redes perfil --colector CL-003      # o un pozo: el colector de su primer tramo
 ```
+
+`--colector X` dibuja el colector que contiene el tramo X, o el del primer tramo del pozo X, de la
+cabecera a la descarga: los mismos tramos que la tira de perfil de la app al elegir X, con el sobre
+de `--tramos`. Un código que no existe (o un pozo sin tramos) da `E_STATE_NOT_FOUND` (código 4);
+con `--tramos` o `--desde/--hasta` a la vez, `E_ARG_INVALID` (código 2) con la pista de elegir una
+sola forma. Sin `--salida` no escribe nada y corre sin cerrojo.
 
 Dibuja el perfil de un colector: rasante (cota de terreno de cada pozo y muestreo del TIN entre
 pozos, cada `--paso` m, 10 por defecto; 0 = solo pozos), tubo entre solera y clave, pozos, y una

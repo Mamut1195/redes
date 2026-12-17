@@ -1144,6 +1144,16 @@ expression: schema
             "ayuda": "",
             "nombre": "estado",
             "requerido": false
+          },
+          {
+            "ayuda": "Red, como la pone el árbol de la app por la categoría de la familia: agua, saneamiento o comun (las estructuras que comparten las dos)",
+            "nombre": "red",
+            "requerido": false
+          },
+          {
+            "ayuda": "Comienzo del código, sin distinguir mayúsculas, como la búsqueda de la app (`vl`, `PZ-2`)",
+            "nombre": "codigo-prefijo",
+            "requerido": false
           }
         ],
         "descripcion": "Lista objetos con su estado de revisión",
@@ -1833,6 +1843,11 @@ expression: schema
           {
             "ayuda": "Tramos consecutivos, separados por comas (`T1,T2,T3`)",
             "nombre": "tramos",
+            "requerido": false
+          },
+          {
+            "ayuda": "Código de un tramo o de un pozo: se dibuja el colector que contiene el tramo, o el del primer tramo del pozo, de la cabecera a la descarga, como la tira de perfil de la app",
+            "nombre": "colector",
             "requerido": false
           },
           {

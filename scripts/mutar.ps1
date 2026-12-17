@@ -6627,7 +6627,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "cli-lista-longitud-siempre-en-planta"
-        Archivo = "crates/redes-cli/src/main.rs"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
         Patron = '"longitud_m": round\(longitud, 2\)'
         Reemplazo = '"longitud_m": round(l.length_2d(), 2)'
         Prueba = "the_object_list_says_what_each_length_measures"
@@ -11285,6 +11285,114 @@ $1to: end_code(p, l.from),'
         Reemplazo = '.filter(|_| true)'
         Prueba = "ca_15_the_long_triangles_are_the_legend_s"
         Que = "terreno aspecto cuenta todos los triangulos, no los que marca la leyenda de Densidad (Paridad CLI-app 07)"
+    },
+    @{
+        Nombre = "lista-prefijo-distingue-mayusculas"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
+        Patron = '\.is_none_or\(\|q\| code\.to_lowercase\(\)\.starts_with\(q\)\)'
+        Reemplazo = '.is_none_or(|q| code.starts_with(q))'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca18_each_item_names_its_network_and_the_list_filters_by_it_and_by_the_code"
+        Que = "objeto lista --codigo-prefijo distingue mayusculas, no como la busqueda de la app (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "lista-total-sin-filtrar"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
+        Patron = 'json!\(\{ "total": items\.len\(\), "items": items \}\)'
+        Reemplazo = 'json!({ "total": p.count(), "items": items })'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca18_each_item_names_its_network_and_the_list_filters_by_it_and_by_the_code"
+        Que = "objeto lista cuenta en total todos los objetos y no los filtrados (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "lista-red-reemplaza-nota"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
+        Patron = '"cota_solera": n\.cota_solera\(\)\.map\(\|z\| round\(z, 3\)\), "nota": n\.nota_vigente\(\),'
+        Reemplazo = '"cota_solera": n.cota_solera().map(|z| round(z, 3)),'
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Prueba = "ca26_objeto_lista_y_proyecto_info_keep_their_fields"
+        Que = "objeto lista pierde un campo de antes al ganar red (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "lista-red-otra-posicion"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
+        Patron = '"red": NetworkLayer::of\(&l\.family\)\.key\(\),'
+        Reemplazo = '"zz_red": NetworkLayer::of(&l.family).key(),'
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Prueba = "ca26_objeto_lista_y_proyecto_info_keep_their_fields"
+        Que = "objeto lista pone la red del tramo en otra posicion y con otro nombre (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "lista-red-sin-filtro"
+        Archivo = "crates/redes-cli/src/objeto_lista.rs"
+        Patron = '&& self\.network\.is_none_or\(\|n\| n == NetworkLayer::of\(family\)\)'
+        Reemplazo = '&& self.network.is_none_or(|_| true)'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca18_each_item_names_its_network_and_the_list_filters_by_it_and_by_the_code"
+        Que = "objeto lista --red no filtra (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "info-nodos-malla-cero"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '"nodos_malla": api::inspector::terrain_counts\(t\)\.grid_nodes,'
+        Reemplazo = '"nodos_malla": api::inspector::terrain_counts(t).grid_nodes.or(Some(0)),'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca19_the_info_counts_the_layers_and_the_grid_nodes"
+        Que = "proyecto info da 0 nodos de malla en vez de null sin malla (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "info-capas-cruzadas"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\.map\(\|n\| \(n\.key\(\)\.to_string\(\), json!\(counts\[\*n as usize\]\)\)\)'
+        Reemplazo = '.map(|n| (n.key().to_string(), json!(counts[0])))'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca19_the_info_counts_the_layers_and_the_grid_nodes"
+        Que = "proyecto info pone en cada capa la cuenta de otra (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "capas-cuentan-borrados"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let links = p\.links\.iter\(\)\.filter\(\|l\| !l\.deleted\)\.map\(\|l\| &l\.family\);'
+        Reemplazo = 'let links = p.links.iter().map(|l| &l.family);'
+        Prueba = "the_layers_count_only_the_live_objects"
+        Que = "las capas cuentan los tramos borrados (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "perfil-colector-con-tramos"
+        Archivo = "crates/redes-cli/src/perfil.rs"
+        Patron = '\(Some\(_\), \.\.\) if by_ends \|\| !a\.tramos\.is_empty\(\) =>'
+        Reemplazo = '(Some(_), ..) if by_ends =>'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca20_the_profile_of_the_collector_through_a_link_or_a_manhole"
+        Que = "perfil --colector admite --tramos a la vez (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "perfil-colector-con-desde"
+        Archivo = "crates/redes-cli/src/perfil.rs"
+        Patron = 'let by_ends = a\.desde\.is_some\(\) \|\| a\.hasta\.is_some\(\);'
+        Reemplazo = 'let by_ends = false;'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca20_the_profile_of_the_collector_through_a_link_or_a_manhole"
+        Que = "perfil --colector admite --desde/--hasta a la vez (Paridad CLI-app 08)"
+    },
+    @{
+        Nombre = "perfil-colector-sin-pozo"
+        Archivo = "crates/redes-cli/src/perfil.rs"
+        Patron = '\(Some\(code\), \.\.\) => api::perfil::collector_through\(p, code\)'
+        Reemplazo = '(Some(code), ..) => api::perfil::colector_de(p, code)'
+        Paquete = "redes-cli"
+        Destino = "lista_info_perfil"
+        Prueba = "ca20_the_profile_of_the_collector_through_a_link_or_a_manhole"
+        Que = "perfil --colector no resuelve un pozo por su primer tramo, como la tira de perfil (Paridad CLI-app 08)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

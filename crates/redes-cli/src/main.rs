@@ -32,6 +32,7 @@ mod hornear;
 mod layers;
 mod limpiar;
 mod loose_element;
+mod objeto_lista;
 mod objeto_ver;
 mod observaciones;
 mod perfil;
@@ -46,6 +47,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
+use redes_core::api::escena::NetworkLayer;
 use redes_core::api::familias::caps;
 use redes_core::api::{
     self, Comando, Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, ErrorCode, Project,
@@ -457,12 +459,7 @@ enum ImportarCmd {
 #[derive(Subcommand)]
 enum ObjetoCmd {
     /// Lista objetos con su estado de revisión.
-    Lista {
-        #[arg(long)]
-        familia: Option<String>,
-        #[arg(long)]
-        estado: Option<String>,
-    },
+    Lista(objeto_lista::ListaArgs),
     /// Ficha de un objeto: lo que el inspector de la app muestra de él, por secciones, cada fila
     /// con su clave, su etiqueta, el texto del inspector («—» si falta) y, si es un número, su
     /// valor, unidad y fuente. Solo lee: no cambia el proyecto.
@@ -1646,7 +1643,7 @@ fn command_id(c: &Cmd) -> &'static str {
             ImportarCmd::Reimportar(_) => reimportar::CMD,
         },
         Cmd::Objeto { cmd } => match cmd {
-            ObjetoCmd::Lista { .. } => "objeto.lista",
+            ObjetoCmd::Lista(_) => objeto_lista::CMD,
             ObjetoCmd::Ver { .. } => "objeto.ver",
             ObjetoCmd::Revision(c) => c.id(),
         },
@@ -1996,6 +1993,16 @@ fn approval_hint(code: ErrorCode) -> &'static str {
     }
 }
 
+/// How many objects each network layer holds, by its CLI name (`agua`, `saneamiento`, `comun`): the
+/// counts of the app's «Capas» list.
+fn layer_counts(p: &Project) -> serde_json::Map<String, serde_json::Value> {
+    let counts = NetworkLayer::counts(p);
+    NetworkLayer::ALL
+        .iter()
+        .map(|n| (n.key().to_string(), json!(counts[*n as usize])))
+        .collect()
+}
+
 fn project_info(p: &Project, path: &Path) -> Envelope {
     let (pnd, ok, obs) = p.revision_counts();
     let bbox = p.bbox();
@@ -2010,10 +2017,12 @@ fn project_info(p: &Project, path: &Path) -> Envelope {
         "nodos": p.nodes.iter().filter(|n| !n.deleted).count(),
         "arcos": p.links.iter().filter(|l| !l.deleted).count(),
         "revision_objetos": { "pendientes": pnd, "aprobados": ok, "observados": obs },
+        "capas": layer_counts(p),
         "terreno": p.terrain.as_ref().map(|t| json!({
             "nombre": t.name, "puntos": t.points.len(), "triangulos": t.tris.len(),
             "datum_vertical": t.vertical_datum.key(),
             "puntos_levantamiento": t.survey.as_ref().map(|s| s.points.len()),
+            "nodos_malla": api::inspector::terrain_counts(t).grid_nodes,
             "quiebres": t.survey.as_ref().map(|s| s.breaklines.len()),
             "contorno": t.boundary.is_some(),
             "huecos": t.holes.len(),
@@ -2471,49 +2480,7 @@ fn import_catalogue(p: &mut Project, comando: api::Comando, red: &str, dry: bool
 
 fn objeto(p: &mut Project, path: &Path, cmd: ObjetoCmd, dry: bool) -> Envelope {
     match cmd {
-        ObjetoCmd::Lista { familia, estado } => {
-            let filtro_estado = estado.as_deref().map(|e| e.to_ascii_lowercase());
-            let mut items = Vec::new();
-            for n in p.nodes.iter().filter(|n| !n.deleted) {
-                if let Some(f) = &familia
-                    && !n.family.contains(f.as_str())
-                {
-                    continue;
-                }
-                if let Some(e) = &filtro_estado
-                    && n.estado.key() != e
-                {
-                    continue;
-                }
-                items.push(json!({
-                    "codigo": n.code, "familia": n.family, "subtipo": n.ty,
-                    "estado": n.estado.key(), "e": round(n.pos.x, 3), "n": round(n.pos.y, 3),
-                    "cota_solera": n.cota_solera().map(|z| round(z, 3)), "nota": n.nota_vigente()
-                }));
-            }
-            for l in p.links.iter().filter(|l| !l.deleted) {
-                if let Some(f) = &familia
-                    && !l.family.contains(f.as_str())
-                {
-                    continue;
-                }
-                if let Some(e) = &filtro_estado
-                    && l.estado.key() != e
-                {
-                    continue;
-                }
-                let (medida, longitud) = api::cantidades::LengthMeasure::of(l);
-                items.push(json!({
-                    "codigo": l.code, "familia": l.family, "subtipo": l.ty,
-                    "estado": l.estado.key(), "diametro_mm": l.dn(), "nota": l.nota_vigente(),
-                    "longitud_m": round(longitud, 2), "longitud_medida": medida.label(),
-                    "longitud_planta_m": round(l.length_2d(), 2),
-                    "referencia_z": l.height_reference().map(|r| r.key()),
-                    "dibujo_como_linea": l.line_reason()
-                }));
-            }
-            Envelope::ok("objeto.lista").with_data(json!({ "total": items.len(), "items": items }))
-        }
+        ObjetoCmd::Lista(args) => objeto_lista::ejecutar(p, &args),
         ObjetoCmd::Ver { codigo, fichas } => {
             objeto_ver::ejecutar(p, path, &codigo, fichas.as_deref())
         }
@@ -2535,7 +2502,7 @@ fn slug(s: &str) -> String {
         .to_string()
 }
 
-fn round(v: f64, d: i32) -> f64 {
+pub(crate) fn round(v: f64, d: i32) -> f64 {
     let f = 10f64.powi(d);
     (v * f).round() / f
 }

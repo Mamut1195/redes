@@ -19,7 +19,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 05 | construido | cambio/paridad-cli-app | (este commit) |
 | 06 | construido | cambio/paridad-cli-app | (este commit) |
 | 07 | construido | cambio/paridad-cli-app | (este commit) |
-| 08 | listo | — | — |
+| 08 | construido | cambio/paridad-cli-app | 2c6ddf05 + (este commit) |
 | 09 | listo | — | — |
 | 10 | listo | — | — |
 | 11 | listo | — | — |
@@ -282,3 +282,38 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   Tras el check se corrigió la ayuda del grupo `terreno` (un carácter de control en lugar de la v de `vista_terreno`; el golden no lista la ayuda de los grupos): formato, `golden_esquema`, `esquema`, `contrato` y `terreno_aspecto` de nuevo en verde.
 - Siguiente: ticket 08.
 - 17/12, orquestador sobre el ticket 07: aceptados el error de uso de clap para `si|no` mal escrito (criterio de CA-11) y los campos `densidad.triangulos_largos`, `cambiado`, `guardado`, `dry_run` (el 10 los fija en PARIDAD); azimut [0, 360) al validar. La prueba inestable de `atomic_file` va al registro como preexistente (`…-r0-FIA-01`).
+- Hecho (ticket 08): primer paso, commit 2c6ddf05: `contrato.rs` gana
+  `ca26_objeto_lista_y_proyecto_info_keep_their_fields`, que fija nombres, tipos y orden (el de
+  salida, que es alfabético: serde_json sin `preserve_order`; se leen con un `Ordered` que conserva
+  el orden escrito) de `objeto lista` (nodo y tramo) y `proyecto info` (con `revision_objetos`,
+  `terreno`, `catalogos[0]` y `fuentes[0]`); verde sobre el código de hoy, igual al de `main` en
+  esas dos órdenes. Después se le añadieron los campos nuevos en su sitio (`red` entre `nota` y
+  `subtipo`/`referencia_z`, `capas` entre `bbox` y `catalogos`, `nodos_malla` entre `huecos` y
+  `nombre`) y el contrato de `capas`. Ninguna afirmación existente de `contrato.rs` cambia.
+- `objeto lista` baja a `crates/redes-cli/src/objeto_lista.rs` (mismos campos, más `red` =
+  `NetworkLayer::of(familia).key()`); `--red agua|saneamiento|comun` (sin distinguir mayúsculas;
+  otra → `E_ARG_INVALID`, código 2, la pista nombra las tres) y `--codigo-prefijo` (trim +
+  minúsculas, como `search.rs` de la app), combinables con `--familia` y `--estado`; `total`
+  cuenta lo filtrado. `proyecto info` gana `capas` (`NetworkLayer::counts`, núcleo, nuevo: la app
+  llama a él desde su `network_counts`, que queda como envoltorio y conserva su prueba) y
+  `terreno.nodos_malla` (`terrain_counts(t).grid_nodes`). `perfil --colector X` resuelve con
+  `collector_through` y sigue el camino de `--tramos`; con `--tramos` o `--desde/--hasta` →
+  `E_ARG_INVALID`, código 2, en el sobre (no `conflicts_with` de clap como decía el plan: el ticket
+  pide `ok:false`); la pista de `perfil` nombra ahora las tres formas.
+- Pruebas nuevas: binario real `crates/redes-cli/tests/lista_info_perfil.rs` (CA-18, CA-19 con la
+  cadena y con `proyecto demo`, terreno sin malla → `null`; CA-20 con CL-303 y PZ-304; CA-27 en
+  carpeta de solo lectura), corridas primero en rojo (las 4 fallaban: `out/paridad-cli-app/rojo-08.log`);
+  app `cli_reads_as_app.rs` (códigos por red = árbol, `capas` = `capa-*-cuenta`, `nodos_malla` =
+  fila `terreno-nodos-malla`, `--colector` = tira de perfil al elegir el tramo y el pozo); núcleo
+  `the_layers_count_only_the_live_objects` (añadida al final de `view.rs`, módulo de pruebas).
+- Golden de `redes esquema`: gana solo `--red` y `--codigo-prefijo` de `objeto lista` y
+  `--colector` de `perfil` (15 líneas). Las opciones de antes conservan su ayuda (vacía).
+- Para el 10/12: PZ-202 de la cadena no tiene tramos (`perfil --colector PZ-202` da
+  `E_STATE_NOT_FOUND`, «el nodo no tiene tramos»; la tira de la app no muestra perfil). Con
+  `--colector X --desde P` sin `--hasta` sale el error de uso de clap (`--desde` exige `--hasta`).
+- Verificado (ticket 08): `mutar.ps1 -Comprobar` (1294 patrones aplican; `cli-lista-longitud-siempre-en-planta`
+  reapuntada a `objeto_lista.rs`, el código se movió sin cambiar); `-Solo` de las 11 nuevas
+  (`lista-*`, `info-*`, `capas-cuentan-borrados`, `perfil-colector-*`) y de la reapuntada, todas
+  detectadas (`out/paridad-cli-app/mutar-08.log`). `scripts/check.ps1` VERDE
+  (`out/paridad-cli-app/check-08.log`).
+- Siguiente: ticket 09.
