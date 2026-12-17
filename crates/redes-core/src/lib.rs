@@ -72,6 +72,7 @@ pub mod grid_tin;
 pub mod ifc_scene;
 pub mod implantation;
 pub mod ingest;
+pub mod inspector_values;
 pub mod joint_breakdown;
 pub mod las;
 pub mod library_assembly;

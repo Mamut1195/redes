@@ -242,8 +242,6 @@ impl WorksKey {
 /// The works window's grid has at most this many cells a side: a texture every adapter Rune opens
 /// can hold.
 const WORKS_MASK_SIDE: u32 = 4096;
-/// The «Densidad» layer's grid, likewise.
-const SPARSE_MASK_SIDE: u32 = 4096;
 
 /// Lo que define la malla del pase 3D. La cámara, la selección y los modos de detalle no entran:
 /// la malla se dibuja con su color de material y la exageración vertical va en la matriz.
@@ -764,7 +762,7 @@ impl State {
                     t,
                     origin,
                     settings.max_edge_m,
-                    SPARSE_MASK_SIDE,
+                    api::terreno::calidad::SPARSE_MASK_SIDE,
                 )))
             }
             None => None,
@@ -1433,33 +1431,6 @@ fn drawing_note_rows(p: &Project, n: &redes_core::api::Node) -> Vec<El> {
         .collect()
 }
 
-/// Whether a flume measures or mixes, as the design declares it, or `—` (council of 01/12 on
-/// F20-08, Q3): never inferred from where the unit sits. `None` for any other family.
-fn flume_function_text(n: &redes_core::api::Node) -> Option<String> {
-    Family::FlowGauge
-        .is(&n.family)
-        .then(|| match n.get("funcion") {
-            Some(api::familias::Value::Text(f)) if !f.trim().is_empty() => f.clone(),
-            _ => redes_core::api::SIN_DATO.to_string(),
-        })
-}
-
-/// What the project inspector counts of the terrain: every point that entered the TIN, surveyed
-/// or taken from an elevation grid, and how many of them came from the grid. Counting only the
-/// surveyed points said «0» for a TIN built from a grid alone (F17-14).
-fn terrain_counts(t: &redes_core::api::terreno::Terrain) -> Vec<(&'static str, usize)> {
-    let Some(survey) = &t.survey else {
-        return vec![("puntos de terreno", t.points.len())];
-    };
-    match &survey.grid {
-        Some(grid) => vec![
-            ("puntos de terreno", survey.points.len() + grid.nodes_used),
-            ("de ellos, nodos de malla", grid.nodes_used),
-        ],
-        None => vec![("puntos de terreno", survey.points.len())],
-    }
-}
-
 fn kv(k: &str, v: String) -> El {
     row()
         .w_full()
@@ -1475,18 +1446,6 @@ fn figure(v: String) -> El {
     let style = look::value_style();
     let pad = look::decimal_pad(&v, style);
     text(v).font(style).color(pal::ink()).pr(pad)
-}
-
-/// The weight of a node with a volume (D26): from its declared density, naming its source, or
-/// `—` and why. `None` when there is no volume to weigh.
-fn weight_row(n: &redes_core::api::Node) -> Option<String> {
-    Some(match redes_core::api::cantidades::node_weight(n)? {
-        Ok(w) => format!(
-            "{:.2} t · {:.2} t/m³ · {}",
-            w.tonnes, w.density_t_m3, w.density_source
-        ),
-        Err(why) => format!("{} ({why})", redes_core::api::SIN_DATO),
-    })
 }
 
 /// What the measured lengths are: grid lengths, without a scale factor. Why a link has no 3D
@@ -1610,9 +1569,7 @@ fn crs_label(p: &Project) -> &str {
 /// hectare on its one-hectare grid, or «—» where there is no surface.
 fn survey_density_row(s: &State, at: redes_core::api::P2) -> Option<El> {
     let mask = s.sparse_mask.as_ref()?;
-    let value = mask
-        .points_per_ha(at)
-        .map_or_else(|| "—".to_string(), |d| format!("{d:.0} pts/ha"));
+    let value = api::inspector::survey_density_text(mask.points_per_ha(at));
     Some(kv("densidad levantamiento", value).key("inspector-densidad"))
 }
 
@@ -3707,30 +3664,6 @@ mod tests {
         assert!(super::length_note().contains("de cuadrícula (CRS del proyecto)"));
     }
 
-    /// D26: no weight without a declared density, and the declared one names its source.
-    #[test]
-    fn the_inspector_weighs_only_with_a_declared_density() {
-        let p = redes_core::api::demos::catalogo().unwrap();
-        let mut n = p.nodes[0].clone();
-        n.datos.clear();
-        assert_eq!(super::weight_row(&n), None);
-        let datum = |valor: f64, unidad: &str, fuente: &str| redes_core::api::Dato {
-            valor,
-            unidad: unidad.into(),
-            fuente: fuente.into(),
-        };
-        n.datos
-            .insert("volumen_m3".into(), datum(2.0, "m3", "modelo:pozo"));
-        let missing = super::weight_row(&n).unwrap();
-        assert!(missing.starts_with("— (sin densidad"), "{missing}");
-        n.datos
-            .insert("densidad".into(), datum(2.4, "t/m3", "planos EPMAPS"));
-        assert_eq!(
-            super::weight_row(&n).unwrap(),
-            "4.80 t · 2.40 t/m³ · planos EPMAPS"
-        );
-    }
-
     #[test]
     fn the_terrain_starts_off_only_when_asked_on_the_command_line() {
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
@@ -4082,22 +4015,6 @@ mod tests {
     }
 
     #[test]
-    fn the_inspector_counts_the_grid_nodes_of_the_terrain() {
-        let p = redes_core::api::demos::cadena().unwrap();
-        let terrain = p.terrain.as_ref().expect("the chain lies on its crop");
-        let grid = terrain.survey.as_ref().and_then(|s| s.grid.as_ref());
-        let nodes = grid.expect("the crop is a grid").nodes_used;
-        assert!(nodes > 0);
-        let counts = super::terrain_counts(terrain);
-        assert_eq!(counts[0].0, "puntos de terreno");
-        assert!(
-            counts[0].1 >= nodes,
-            "{counts:?} with {nodes} grid nodes in the TIN"
-        );
-        assert!(counts.contains(&("de ellos, nodos de malla", nodes)));
-    }
-
-    #[test]
     fn the_scenes_show_the_object_named_on_the_command_line() {
         let p = redes_core::api::demos::cadena().unwrap();
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
@@ -4131,31 +4048,6 @@ mod tests {
             n.drawing_diameter_m() > 0.0,
             "the fallback piece still has a size"
         );
-    }
-
-    #[test]
-    fn a_flume_shows_the_function_the_design_declares_or_a_dash() {
-        let mut p = redes_core::api::demos::cadena().unwrap();
-        let flume = p.node_by_code_mut("AF-001").unwrap();
-        flume.attrs.remove("funcion");
-        assert_eq!(
-            super::flume_function_text(flume).as_deref(),
-            Some(redes_core::api::SIN_DATO)
-        );
-        flume.attrs.insert(
-            "funcion".into(),
-            redes_core::api::familias::Value::Text("mezcla".into()),
-        );
-        assert_eq!(super::flume_function_text(flume).as_deref(), Some("mezcla"));
-        let tank = p.node_by_code("TQ-002").unwrap();
-        assert_eq!(super::flume_function_text(tank), None);
-
-        let declared = family("comun.aforador").unwrap().attr("funcion").unwrap();
-        assert!(!declared.required);
-        assert!(matches!(
-            declared.ty,
-            api::familias::AttrType::Enum(options) if options == ["aforo", "mezcla"]
-        ));
     }
 
     use super::*;

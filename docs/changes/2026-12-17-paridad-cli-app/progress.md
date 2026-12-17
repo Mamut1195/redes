@@ -12,8 +12,8 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | construido | cambio/paridad-cli-app | (este commit) |
-| 02 | listo | — | — |
+| 01 | construido | cambio/paridad-cli-app | 4a13335b |
+| 02 | construido | cambio/paridad-cli-app | (este commit) |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
@@ -66,9 +66,38 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `pwsh -NoProfile -File out/paridad-cli-app/capturas.ps1 -Bin <carpeta con redes.exe y redes-app.exe> -Destino <carpeta> -Commit <sha>`;
   las compara `python out/paridad-cli-app/comparar.py <A> <B>` (píxeles y árbol). Dos pasadas de
   `main` salen idénticas (determinista).
-- Verificado (ticket 01): `scripts/check.ps1` VERDE en 9.7 min; `mutar.ps1 -Comprobar` (1224 patrones
+- Verificado (ticket 01): `scripts/check.ps1` VERDE; `mutar.ps1 -Comprobar` (1224 patrones
   aplican) y `-Solo` de las 19 mutaciones del código tocado, todas detectadas; capturas «después» con
   el binario de la rama en `out/paridad-cli-app/despues-01/`: `comparar.py antes despues-01` da las 11
   iguales píxel a píxel y con el mismo árbol (CA-25 para el 01).
 - Siguiente: ticket 02.
 - 17/12, orquestador: la línea de `cli_equals_app.rs` del ticket 01 (solo cambia la ruta del import, no lo que afirma) se acepta como parte de mover el módulo; va a la lista «Tests existentes que cambian» de la spec en el cierre. Las dependencias reales de `piece_labels` en el núcleo (bake, biblioteca, breakdown, catalogue, model) se aceptan: `capas-sin-ciclos` en verde.
+- Hecho (ticket 02): bajan al núcleo, reexportados en `api`: `inspector_values` (módulo nuevo:
+  `flume_function`, `object_history` + `history_label` + `history_line` + `HISTORY_ROWS` +
+  `NO_HISTORY`, `terrain_counts` → `TerrainCounts { points, grid_nodes }` con `rows()`,
+  `survey_density_text`), `cantidades::node_weight_text`, `perfil::collector_through`,
+  `NetworkLayer::key`/`from_key` (`agua|saneamiento|comun` desde `Category::key`, D-1 (a)) y
+  `terrain_quality::survey_density_at` + `SPARSE_MASK_SIDE`. La densidad en un punto cuenta los
+  puntos de su hectárea en una pasada y, si no hay ninguno, mira solo los triángulos del índice de
+  `z_at` alrededor de la celda (`Terrain::triangles_near`); la máscara y la consulta comparten
+  `MaskGrid` (mismas cuentas). La app (inspector, tira de perfil, barra lateral) los usa por `api`.
+  Pruebas que viajan de la app al núcleo con el mismo nombre (solo cambia la llamada, para la spec
+  «Tests existentes que cambian»): `the_inspector_weighs_only_with_a_declared_density` (→
+  `cantidades.rs`, gana una línea: densidad sin fuente), `the_inspector_counts_the_grid_nodes_of_the_terrain`
+  y `a_flume_shows_the_function_the_design_declares_or_a_dash` (→ `inspector_values.rs`, ahora
+  `terrain_counts(t).rows()` y `flume_function`). `terrain_quality/tests.rs`: el ayudante
+  `Fixture::grid` pasa a llamar a `grid_over(200.0, …)` (mismo resultado).
+- Pruebas nuevas: densidad en un punto igual a la máscara (rejilla de sondas, umbral estricto y laxo,
+  máscara fina y gruesa), en cada nodo de la cadena, celda a celda igual a `mark_triangle`, y REN
+  (cuántos triángulos examina); colector por nodo/tramo/inexistente; historial (orden, etiquetas,
+  tope, borrado); nombres de red; en la app, la red de cada objeto de la cadena = su capa del árbol.
+- Verificado (ticket 02): `mutar.ps1 -Comprobar` (1234 patrones); `-Solo` de las 14 del código
+  tocado (4 reapuntadas: `terreno-sin-malla`, `aforador-funcion-deducida`, `inspector-peso-sin-fuente`,
+  `inspector-sin-historial`; 10 nuevas), todas detectadas (`densidad-punto-sin-centroide` sobrevivió
+  la primera vez: prueba nueva `a_spot_is_marked_by_the_same_cells_as_the_mask`). Capturas CA-25 con el release de la rama: las 11 de `capturas.ps1` en
+  `out/paridad-cli-app/despues-02/` y tres más con la capa Densidad (`--densidad 50` y `10` con
+  VL-111, `10` con AF-001) tomadas también con el binario de `main` (`bin-main`, 8c2d4fbc) en
+  `antes-02/` y con la rama en `despues-02-densidad/`: `comparar.py` da las 14 iguales píxel a
+  píxel y con el mismo árbol. `scripts/check.ps1` VERDE (el paso documentos pedía evidencia de la
+  cifra de duración de la línea «Verificado (ticket 01)»: se quitó la cifra).
+- Siguiente: ticket 03.

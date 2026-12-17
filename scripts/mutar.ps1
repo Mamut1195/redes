@@ -118,11 +118,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "terreno-sin-malla"
-        Archivo = "crates/redes-app/src/main.rs"
+        Archivo = "crates/redes-core/src/inspector_values.rs"
         Patron = 'survey\.points\.len\(\) \+ grid\.nodes_used'
         Reemplazo = 'survey.points.len()'
         Prueba = "the_inspector_counts_the_grid_nodes_of_the_terrain"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "contar solo los puntos levantados y no los nodos de la malla (F17-14)"
     },
     @{
@@ -2286,11 +2286,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "aforador-funcion-deducida"
-        Archivo = "crates/redes-app/src/main.rs"
-        Patron = '_ => redes_core::api::SIN_DATO\.to_string\(\),'
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = '_ => SIN_DATO\.to_string\(\),'
         Reemplazo = '_ => "mezcla".to_string(),'
         Prueba = "a_flume_shows_the_function_the_design_declares_or_a_dash"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "dar a la Parshall una funcion que el diseno no declara (consejo 01/12, F20-08, Q3)"
     },
     @{
@@ -5541,11 +5541,11 @@ $mutaciones = @(
     }
     @{
         Nombre = "inspector-peso-sin-fuente"
-        Archivo = "crates/redes-app/src/main.rs"
+        Archivo = "crates/redes-core/src/cantidades.rs"
         Patron = 'w\.tonnes, w\.density_t_m3, w\.density_source'
         Reemplazo = 'w.tonnes, w.density_t_m3, ""'
         Prueba = "the_inspector_weighs_only_with_a_declared_density"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "dar el peso en el inspector sin la fuente de la densidad (F15-11b)"
     }
     @{
@@ -7171,8 +7171,8 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-sin-historial"
-        Archivo = "crates/redes-app/src/inspector.rs"
-        Patron = '\.filter\(\|e\| about\(&e\.command\)\)'
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = '\.filter\(\|e\| is_about\(&e\.command, code\)\)'
         Reemplazo = '.filter(|_| false)'
         Paquete = "redes-app"
         Prueba = "the_card_s_actions_go_to_the_journal_and_its_history"
@@ -10726,6 +10726,87 @@ $mutaciones = @(
         Reemplazo = 'if false {'
         Prueba = "obs4_a_negative_zero_threshold_is_refused"
         Que = "el umbral de apoyo -0.0 se acepta y sale umbral -0.0 (revision de vista de cerca, observacion 4)"
+    },
+    @{
+        Nombre = "historial-sin-invertir"
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = '\.rev\(\)\r?\n\s+\.filter\(\|e\| is_about'
+        Reemplazo = '.filter(|e| is_about'
+        Prueba = "the_history_of_an_object_is_its_review_changes_newest_first"
+        Que = "el historial del objeto sale de la mas vieja a la mas nueva (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "historial-sin-asignar-elemento"
+        Archivo = "crates/redes-core/src/inspector_values.rs"
+        Patron = 'Comando::AsignarElemento \{ codigos, \.\. \} => codigos\.iter\(\)\.any\(\|c\| c == code\),'
+        Reemplazo = 'Comando::AsignarElemento { .. } => false,'
+        Prueba = "the_history_of_an_object_is_its_review_changes_newest_first"
+        Que = "fijar el elemento de un objeto no cuenta en su historial (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "colector-por-ultimo-tramo"
+        Archivo = "crates/redes-core/src/perfil.rs"
+        Patron = '(\.tramos_de\(n\.id\)\s+)\.next\(\)(\s+\.ok_or_else)'
+        Reemplazo = '$1.last()$2'
+        Prueba = "the_collector_through_a_node_is_that_of_its_first_link"
+        Que = "el colector de un nodo sale de su ultimo tramo y no del primero, como la tira de perfil (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "red-comun-es-agua"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'NetworkLayer::Shared => Category::Comun,'
+        Reemplazo = 'NetworkLayer::Shared => Category::Agua,'
+        Prueba = "a_network_layer_is_named_like_the_cli_names_the_networks"
+        Que = "un objeto comun.* se nombra de la red de agua (Paridad CLI-app 02, D-1)"
+    },
+    @{
+        Nombre = "red-del-objeto-distinta-del-arbol"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'NetworkLayer::Sewer => Category::Saneamiento,'
+        Reemplazo = 'NetworkLayer::Sewer => Category::Comun,'
+        Paquete = "redes-app"
+        Prueba = "the_network_the_core_names_is_the_layer_of_the_tree"
+        Que = "la red que nombra el nucleo no es la capa del arbol de la app (Paridad CLI-app 02, D-1)"
+    },
+    @{
+        Nombre = "peso-texto-densidad-sin-fuente"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'if d\.fuente\.trim\(\)\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_inspector_weighs_only_with_a_declared_density"
+        Que = "el inspector da como dato el peso con una densidad sin fuente (Paridad CLI-app 02, D26)"
+    },
+    @{
+        Nombre = "densidad-punto-sin-contar"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'return \(Some\(density\.per_hectare\(count as u32\)\), 0\);'
+        Reemplazo = 'return (Some(density.per_hectare(0)), 0);'
+        Prueba = "the_density_"
+        Que = "la densidad en un punto no cuenta los puntos de su hectarea (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "densidad-punto-sin-umbral"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'longest_side\(t, tri\) > max_edge_m && grid\.marks'
+        Reemplazo = 'grid.marks'
+        Prueba = "the_density_at_a_spot_is_the_masks"
+        Que = "la densidad en un punto toma como largo cualquier triangulo (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "densidad-punto-sin-centroide"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'span\.centroid == \(k, r\)\r?\n\s+\|\| '
+        Reemplazo = 'false || '
+        Prueba = "a_spot_is_marked_by_the_same_cells_as_the_mask"
+        Que = "la densidad en un punto olvida la celda del centroide que marca la mascara (Paridad CLI-app 02)"
+    },
+    @{
+        Nombre = "densidad-punto-recorre-todo"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'let near = t\.triangles_near\(lo, hi\);'
+        Reemplazo = 'let near: Vec<u32> = (0..t.tris.len() as u32).collect();'
+        Prueba = "the_density_at_a_spot_looks_only_at_the_triangles_near_it"
+        Que = "la densidad en un punto recorre todos los triangulos de la superficie (Paridad CLI-app 02, REN)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

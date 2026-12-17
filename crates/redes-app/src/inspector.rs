@@ -7,7 +7,6 @@
 //! reviews; it never edits the design (D12).
 
 use super::*;
-use redes_core::api::Comando;
 use redes_core::api::escena::NetworkLayer;
 use redes_core::api::inspector::SheetRow;
 use redes_core::api::validar::{Hallazgo, Severidad};
@@ -17,8 +16,6 @@ use crate::view_room::{CARD_INSET, CARD_W};
 
 const CARD_PADDING: f32 = 14.0;
 const CARD_RADIUS: f32 = 16.0;
-/// How many review changes of the object the history lists, newest first.
-const HISTORY_ROWS: usize = 6;
 /// The geometry's heading: right under «Aprobar» and «Observar» (F18-17b).
 pub(crate) const GEOMETRY_KEY: &str = "inspector-geometria";
 /// «Acercar», the key a `--script` presses (contract of `--script` and `--tree`).
@@ -496,7 +493,7 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
         .child(observaciones::panel(s, &n.code, &n.observaciones))
         .children(sheet_link::rows(&n.family, &n.ty))
         .children(sheet_link::topic_rows(&n.family, n.attrs.keys()));
-    if let Some(function) = flume_function_text(n) {
+    if let Some(function) = api::inspector::flume_function(n) {
         right = right.child(kv("función", function).key("aforador-funcion"));
     }
     right = right
@@ -513,7 +510,7 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
     right = right.children(piece_source_rows(s, n.modelo.as_deref()));
     if !n.datos.is_empty() {
         right = imported_data_rows(&n.datos, right);
-        if let Some(weight) = weight_row(n) {
+        if let Some(weight) = api::inspector::node_weight_text(n) {
             right = right.child(kv("peso", weight).key("inspector-peso"));
         }
     }
@@ -726,56 +723,22 @@ fn delivery_rows(p: &Project) -> Vec<El> {
         .collect()
 }
 
-/// What a review change did, as the history says it.
-fn history_label(c: &Comando) -> &'static str {
-    match c {
-        Comando::AprobarObjeto { .. } => "Aprobado",
-        Comando::Observar { .. } => "Observado",
-        Comando::CerrarObservacion { .. } => "Observación cerrada",
-        Comando::ReabrirObjeto { .. } => "Reabierto",
-        Comando::AsignarElemento { .. } => "Elemento fijado",
-        other => other.op(),
-    }
-}
-
 /// The object's review changes in the journal, newest first: who and when (D2), or that there
 /// are none.
 fn history_rows(p: &Project, code: &str) -> Vec<El> {
     let lk = look::now();
-    let about = |c: &Comando| match c {
-        Comando::AprobarObjeto { codigo, .. }
-        | Comando::Observar { codigo, .. }
-        | Comando::CerrarObservacion { codigo, .. }
-        | Comando::ReabrirObjeto { codigo } => codigo == code,
-        Comando::AsignarElemento { codigos, .. } => codigos.iter().any(|c| c == code),
-        _ => false,
-    };
-    let entries: Vec<El> = p
-        .journal
-        .iter()
-        .rev()
-        .filter(|e| about(&e.command))
-        .take(HISTORY_ROWS)
+    let entries: Vec<El> = api::inspector::object_history(p, code, api::inspector::HISTORY_ROWS)
+        .into_iter()
         .map(|e| {
-            let who = [e.cuando.as_deref(), e.usuario.as_deref()]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" · ");
-            let what = history_label(&e.command);
-            text(if who.is_empty() {
-                what.to_string()
-            } else {
-                format!("{what} · {who}")
-            })
-            .font(look::sans(11.0, 450.0))
-            .color(lk.muted)
-            .wrap()
+            text(api::inspector::history_line(e))
+                .font(look::sans(11.0, 450.0))
+                .color(lk.muted)
+                .wrap()
         })
         .collect();
     if entries.is_empty() {
         return vec![
-            text("Sin cambios de revisión")
+            text(api::inspector::NO_HISTORY)
                 .font(look::sans(11.0, 450.0))
                 .color(lk.faint),
         ];
@@ -841,7 +804,7 @@ fn project_rows(s: &State, mut right: El) -> El {
             "datum del terreno",
             t.vertical_datum.label().to_string(),
         ));
-        for (label, count) in terrain_counts(t) {
+        for (label, count) in api::inspector::terrain_counts(t).rows() {
             right = right.child(kv(label, count.to_string()));
         }
     }

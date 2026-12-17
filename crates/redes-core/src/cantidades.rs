@@ -221,6 +221,18 @@ pub fn node_weight(n: &Node) -> Option<Result<Weight, &'static str>> {
     Some(volume_m3.and_then(|v| weight_of(v, n.datos.get(DENSITY_KEY))))
 }
 
+/// The weight of a node as the inspector writes it (D26): tonnes, the declared density and its
+/// source, or `—` and why. `None` when there is no volume to weigh.
+pub fn node_weight_text(n: &Node) -> Option<String> {
+    Some(match node_weight(n)? {
+        Ok(w) => format!(
+            "{:.2} t · {:.2} t/m³ · {}",
+            w.tonnes, w.density_t_m3, w.density_source
+        ),
+        Err(why) => format!("{} ({why})", crate::model::SIN_DATO),
+    })
+}
+
 /// A volume (m³) times its declared density, or why it has no weight (D26).
 pub fn weight_of(volume_m3: f64, density: Option<&Dato>) -> Result<Weight, &'static str> {
     let d = density.ok_or(NO_DECLARED_DENSITY)?;
@@ -644,6 +656,31 @@ mod tests {
             .datos
             .insert(DENSITY_KEY.into(), datum(2.4, "t/m3", " "));
         assert_eq!(sin_peso(&p)[0].1, NO_DECLARED_DENSITY);
+    }
+
+    /// D26: no weight without a declared density, and the declared one names its source.
+    #[test]
+    fn the_inspector_weighs_only_with_a_declared_density() {
+        let p = crate::demo_catalog::catalogo().unwrap();
+        let mut n = p.nodes[0].clone();
+        n.datos.clear();
+        assert_eq!(node_weight_text(&n), None);
+        n.datos
+            .insert("volumen_m3".into(), datum(2.0, "m3", "modelo:pozo"));
+        let missing = node_weight_text(&n).unwrap();
+        assert!(missing.starts_with("— (sin densidad"), "{missing}");
+        n.datos
+            .insert("densidad".into(), datum(2.4, "t/m3", "planos EPMAPS"));
+        assert_eq!(
+            node_weight_text(&n).unwrap(),
+            "4.80 t · 2.40 t/m³ · planos EPMAPS"
+        );
+        // Paridad CLI–app (ticket 02, ING): a density without its source is not a datum.
+        n.datos.insert("densidad".into(), datum(2.4, "t/m3", " "));
+        assert_eq!(
+            node_weight_text(&n).unwrap(),
+            format!("— ({NO_DECLARED_DENSITY})")
+        );
     }
 
     /// Audit ING-02: a volume declared in litres is not added as m³ nor weighed; its figure is `—`

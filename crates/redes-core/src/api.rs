@@ -73,8 +73,8 @@ pub mod validar {
 /// Longitudinal profile of a run of pipes, read from the design.
 pub mod perfil {
     pub use crate::perfil::{
-        Perfil, PerfilError, PozoPerfil, SurfaceLine, TramoPerfil, colector_de, desde_pozos,
-        desde_tramos,
+        Perfil, PerfilError, PozoPerfil, SurfaceLine, TramoPerfil, colector_de, collector_through,
+        desde_pozos, desde_tramos,
     };
     pub use crate::surfaces::surface_colour_hex;
 }
@@ -96,6 +96,11 @@ pub mod cantidades {
 /// What the inspector lists of one object: its attributes, fields and lengths with their source
 /// (F18-03, D63), and the lines of its baked piece and of its breakdown (D20, D24).
 pub mod inspector {
+    pub use crate::cantidades::node_weight_text;
+    pub use crate::inspector_values::{
+        HISTORY_ROWS, NO_HISTORY, TerrainCounts, flume_function, history_label, history_line,
+        object_history, survey_density_text, terrain_counts,
+    };
     pub use crate::object_sheet::{
         DECLARED_LENGTH, FROM_DECLARED_VERTICES_3D, FROM_DECLARED_VERTICES_PLAN,
         FROM_DESIGN_ELEVATIONS, FROM_PIECE_MESH, SOME_DELIVERY, SheetRow, delivery_source,
@@ -193,8 +198,8 @@ pub mod terreno {
     pub mod calidad {
         pub use crate::terrain_quality::{
             DEFAULT_DENSITY_CELL_M, DEFAULT_MAX_EDGE_M, DEFAULT_SAME_PLACE_M, DEFAULT_SPIKE_M,
-            MAX_EDGE_STEPS_M, QualityOptions, SPARSE_COLOUR, SPARSE_OPACITY, SparseMask,
-            SurveyQuality, WARNING_CODES, assess,
+            MAX_EDGE_STEPS_M, QualityOptions, SPARSE_COLOUR, SPARSE_MASK_SIDE, SPARSE_OPACITY,
+            SparseMask, SurveyQuality, WARNING_CODES, assess, survey_density_at,
         };
     }
 

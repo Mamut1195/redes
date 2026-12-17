@@ -335,6 +335,26 @@ pub fn colector_de(p: &Project, codigo: &str) -> Result<Vec<String>, PerfilError
     Ok(todos.iter().map(|l| l.code.clone()).collect())
 }
 
+/// The collector or main through `code`, as the app's profile strip takes it: a link's own
+/// ([`colector_de`]), or that of the first link of a node.
+pub fn collector_through(p: &Project, code: &str) -> Result<Vec<String>, PerfilError> {
+    let link = match p.node_by_code(code) {
+        Some(n) => p
+            .tramos_de(n.id)
+            .next()
+            .ok_or_else(|| {
+                PerfilError::new(
+                    ErrorCode::StateNotFound,
+                    format!("el nodo '{code}' no tiene tramos"),
+                )
+            })?
+            .code
+            .clone(),
+        None => code.to_string(),
+    };
+    colector_de(p, &link)
+}
+
 fn construir(p: &Project, links: &[&Link], paso_m: f64) -> Result<Perfil, PerfilError> {
     let paso = if paso_m.is_finite() && paso_m > 0.0 {
         paso_m
@@ -578,6 +598,46 @@ mod tests {
         assert_eq!(
             desde_pozos(&p, "XX", "YY", 0.0).unwrap_err().code,
             ErrorCode::StateNotFound
+        );
+    }
+
+    /// Paridad CLI–app (ticket 02): the collector through a node is that of its first link, as the
+    /// profile strip takes it; through a link, its own; an unknown code is not found.
+    #[test]
+    fn the_collector_through_a_node_is_that_of_its_first_link() {
+        let mut first_and_last_differ = 0;
+        for p in [
+            demo::project().unwrap(),
+            crate::demo_cadena::cadena().unwrap(),
+        ] {
+            for n in p.nodes.iter().filter(|n| !n.deleted) {
+                let links: Vec<&str> = p.tramos_de(n.id).map(|l| l.code.as_str()).collect();
+                let (Some(first), Some(last)) = (links.first(), links.last()) else {
+                    continue;
+                };
+                let expected = colector_de(&p, first).unwrap();
+                assert_eq!(
+                    collector_through(&p, &n.code).unwrap(),
+                    expected,
+                    "{}",
+                    n.code
+                );
+                first_and_last_differ += usize::from(colector_de(&p, last).unwrap() != expected);
+            }
+            for l in p.links.iter().filter(|l| !l.deleted) {
+                assert_eq!(
+                    collector_through(&p, &l.code).unwrap(),
+                    colector_de(&p, &l.code).unwrap()
+                );
+            }
+            assert_eq!(
+                collector_through(&p, "NO-EXISTE").unwrap_err().code,
+                ErrorCode::StateNotFound
+            );
+        }
+        assert!(
+            first_and_last_differ > 0,
+            "a junction tells first from last"
         );
     }
 
