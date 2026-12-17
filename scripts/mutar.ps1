@@ -1033,11 +1033,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-en-ingles"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'match label_of\(param\) \{'
         Reemplazo = 'match None::<(&str, Gender, Shown)> {'
         Prueba = "no_english_parameter_name_leaks_into_the_inspector"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar en el inspector los nombres internos en ingles de la receta (F20-00e)"
     },
     @{
@@ -1119,11 +1119,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "no-publicado-con-guion"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'if shows_nothing \{'
         Reemplazo = 'if false {'
         Prueba = "a_value_the_manufacturer_does_not_publish_says_so_once"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar el valor no publicado como guion con el rotulo generico (F20-00f)"
     },
     @{
@@ -1443,25 +1443,25 @@ $mutaciones = @(
     },
     @{
         Nombre = "despiece-inspector-decimales"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'quantity_text\(Some\(q\)\),'
         Reemplazo = 'q,'
         Prueba = "a_breakdown_line_reads_quantity_material_dn_class_and_source"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar en el inspector 17.0 u en vez de 17 u (F20-11)"
     },
     @{
         Nombre = "inspector-peso-despiece-oculto"
         Archivo = "crates/redes-app/src/main.rs"
-        Patron = 'if let Some\(weight\) = piece_labels::breakdown_weight_line\(&row\) \{'
-        Reemplazo = 'if let Some(weight) = None::<piece_labels::WeightLine> {'
+        Patron = 'if let Some\(weight\) = api::inspector::breakdown_weight_line\(&row\) \{'
+        Reemplazo = 'if let Some(weight) = None::<api::inspector::WeightLine> {'
         Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
         Paquete = "redes-app"
         Que = "no mostrar en el inspector el peso de los componentes del despiece (F15-11d)"
     },
     @{
         Nombre = "inspector-peso-despiece-decimales"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'trimmed\(w\.tonnes, WEIGHT_DECIMALS\)'
         Reemplazo = 'trimmed(w.tonnes, 2)'
         Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
@@ -1470,7 +1470,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-peso-despiece-sin-ambar"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'missing: true,'
         Reemplazo = 'missing: false,'
         Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
@@ -1587,11 +1587,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-forma-sin-ambar"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'generic: !origin_is_sourced\(&origin\),'
         Reemplazo = 'generic: false,'
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar la forma de la receta como si fuera dato del diseno (F20-02)"
     },
     @{
@@ -1605,11 +1605,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-forma-sin-metros"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '\} else if param\.ends_with\("_m"\) \{'
         Reemplazo = '} else if false {'
         Prueba = "an_unsourced_shape_reads_amber_in_metres"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar una forma sin fuente en metros como numero suelto (consejo 30/11, F20-02)"
     },
     @{
@@ -1623,11 +1623,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-junta-pozo-sin-nombre"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '\("connection_seal", "junta tubo[^"]*pozo"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar la junta tubo-pozo con su nombre interno en el inspector (F20-03)"
     },
     @{
@@ -1688,11 +1688,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-boca-bomba-sin-nombre"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '\("pumper_outlet_dn_mm", "[^"]*"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar la boca de bomba del hidrante con su nombre interno (F20-04)"
     },
     @{
@@ -1724,11 +1724,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-cita-en-ambar"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'generic: !origin_is_sourced\(&origin\),'
         Reemplazo = 'generic: true,'
         Prueba = "the_valve_box_depth_and_its_cited_shapes_are_not_amber"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar en ambar la profundidad tapa - solera y las formas con fuente (consejo 01/12, F20-04)"
     },
     @{
@@ -1761,11 +1761,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-tolva-sin-nombre"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '\("hopper_length_m", "[^"]*"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar el largo de la tolva con su nombre interno (F20-06)"
     },
     @{
@@ -1898,11 +1898,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-ventilacion-sin-nombre"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '\("vent_dn_mm", "[^"]*"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar el DN de la ventilacion del tanque con su nombre interno (F20-08)"
     },
     @{
@@ -1925,21 +1925,47 @@ $mutaciones = @(
     },
     @{
         Nombre = "inspector-redondea"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'Shown::Metres => format!\("\{\} m", trimmed\(v, 6\)\),'
         Reemplazo = 'Shown::Metres => format!("{} m", trimmed(v, 2)),'
         Prueba = "small_recipe_values_are_not_rounded_into_others"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "leer 0,005 m como 0.01 m en el inspector (consejo 01/12, F20-05)"
     },
     @{
         Nombre = "despiece-sin-material-callado"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = 'None => format!\("material \{SIN_DATO\}"\),'
         Reemplazo = 'None => String::new(),'
         Prueba = "a_breakdown_line_without_material_says_it_has_none"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "callar el material que falta en una fila del despiece (consejo 01/12, F20-05)"
+    },
+    @{
+        Nombre = "pieza-sin-catalogo-callada"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
+        Patron = 'Some\(rest\) if value == SIN_DATO => rest\.to_string\(\),'
+        Reemplazo = 'Some(_) if value == SIN_DATO => String::new(),'
+        Prueba = "ca06_a_piece_without_catalogue_reads_like_the_inspector"
+        Destino = "lineas_de_pieza"
+        Que = "dejar de decir sin especificacion de fabricante en un valor de una pieza sin catalogo (Paridad CLI-app, CA-06)"
+    },
+    @{
+        Nombre = "medida-adaptable-mm-sin-metros"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
+        Patron = '\|mm\| number\(mm / 1000\.0, shown\)'
+        Reemplazo = '|mm| number(mm, shown)'
+        Prueba = "adaptable_measures_say_whether_the_design_gave_them"
+        Que = "mostrar una medida adaptable en mm sin pasarla a metros: 600 mm se leeria 600000 mm (Paridad CLI-app, CA-06)"
+    },
+    @{
+        Nombre = "despiece-peso-perdido"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
+        Patron = '    Some\(match row\.weight\(\)\? \{'
+        Reemplazo = '    None::<()>?; Some(match row.weight()? {'
+        Prueba = "ca06_a_breakdown_with_its_weight_reads_like_the_inspector"
+        Destino = "lineas_de_pieza"
+        Que = "perder el peso del componente en la linea del despiece del nucleo (Paridad CLI-app, CA-06)"
     },
     @{
         Nombre = "camara-escalones-siempre"
@@ -2231,11 +2257,11 @@ $mutaciones = @(
     },
     @{
         Nombre = "imhoff-etiqueta-ranura"
-        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Archivo = "crates/redes-core/src/piece_labels.rs"
         Patron = '    \("slot_m", "abertura de la ranura del sedimentador"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
-        Paquete = "redes-app"
+        Paquete = "redes-core"
         Que = "mostrar en el inspector el nombre interno slot_m del Imhoff (F20-07b)"
     },
     @{

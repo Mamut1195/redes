@@ -608,7 +608,7 @@ fn the_inspector_weighs_a_component_like_the_bill_of_materials() {
         .unwrap();
     let line = |name: &str| {
         let row = rows.iter().find(|r| r.name == name).unwrap();
-        crate::piece_labels::breakdown_weight_line(row).unwrap()
+        api::inspector::breakdown_weight_line(row).unwrap()
     };
 
     let wall = line("pared");

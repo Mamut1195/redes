@@ -12,7 +12,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | listo | — | — |
+| 01 | construido | cambio/paridad-cli-app | (este commit) |
 | 02 | listo | — | — |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
@@ -53,3 +53,21 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   --tickets docs/changes/2026-12-17-paridad-cli-app/tickets/`; `codegraph impact` de los símbolos
   del núcleo que se tocan (cifras en plan.md, Calidad). Sin compilar.
 - Siguiente: puerta 2.
+- Hecho (ticket 01): `piece_labels` baja entero de la app al núcleo (`crates/redes-core/src/piece_labels.rs`,
+  reexportado en `api::inspector`); la app (pieza horneada, despiece, `cli_equals_app`) lo llama por
+  `api`. Sus 11 pruebas viajan sin cambiar lo que afirman. Prueba nueva `tests/lineas_de_pieza.rs`
+  (CA-06 base: AX-001 con catálogo, TB-112 sin catálogo, AF-001 con peso) contra los textos del
+  `--tree` de la app de `main` (`tests/fixtures/inspector_pieza_main.json`). `mutar.ps1`: 15
+  mutaciones reapuntadas al núcleo, `inspector-peso-despiece-oculto` a `api::inspector` y 3 nuevas.
+- Capturas CA-25 «antes» (binario de `main` 8c2d4fbc, worktree temporal ya quitado) en
+  `out/paridad-cli-app/antes/`, con `.tree.json` y `.commit`: VL-111, TB-112, sin selección
+  (cadena con VL-111 fijada), AX-001 (catálogo PVC importado) y AF-001, y las tres con el inspector
+  bajado 500 y 1000 (la pieza y el despiece quedan bajo el pliegue). Las rehace
+  `pwsh -NoProfile -File out/paridad-cli-app/capturas.ps1 -Bin <carpeta con redes.exe y redes-app.exe> -Destino <carpeta> -Commit <sha>`;
+  las compara `python out/paridad-cli-app/comparar.py <A> <B>` (píxeles y árbol). Dos pasadas de
+  `main` salen idénticas (determinista).
+- Verificado (ticket 01): `scripts/check.ps1` VERDE en 9.7 min; `mutar.ps1 -Comprobar` (1224 patrones
+  aplican) y `-Solo` de las 19 mutaciones del código tocado, todas detectadas; capturas «después» con
+  el binario de la rama en `out/paridad-cli-app/despues-01/`: `comparar.py antes despues-01` da las 11
+  iguales píxel a píxel y con el mismo árbol (CA-25 para el 01).
+- Siguiente: ticket 02.

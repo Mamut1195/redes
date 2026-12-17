@@ -1,14 +1,14 @@
 //! The «Pieza horneada» lines of the inspector in Spanish (D13, F20-00e): each catalogue value of
 //! a baked piece with its label, its value in mm, m or degrees, and where it came from. The
 //! recipe parameters keep their internal English names; only what is shown is translated. The
-//! «Despiece» lines read the breakdown of the piece the same way (D24).
+//! «Despiece» lines read the breakdown of the piece the same way (D24). They live in the core so
+//! that the app and the CLI write the same text (Paridad CLI–app, CA-06).
 
-use redes_core::api::SIN_DATO;
-use redes_core::api::biblioteca::{
-    EXTRAS_PREFIX, Entrada, origin_is_sourced, piece_origins, piece_source,
-};
-use redes_core::api::cantidades::{Component, quantity_text};
-use redes_core::api::catalogo::NO_MANUFACTURER_SPEC;
+use crate::bake::{EXTRAS_PREFIX, origin_is_sourced, piece_origins, piece_source};
+use crate::biblioteca::Entrada;
+use crate::breakdown::{Component, quantity_text};
+use crate::catalogue::NO_MANUFACTURER_SPEC;
+use crate::model::{Project, SIN_DATO};
 use serde_json::Value as Json;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -511,11 +511,7 @@ pub struct WeightLine {
 
 /// What the inspector says of an object whose library piece has no breakdown, with why (a user's
 /// own piece that failed its check, F20-15). Nothing for an object drawn without a library piece.
-pub fn missing_breakdown_line(
-    p: &redes_core::api::Project,
-    code: &str,
-    reason: &str,
-) -> Option<String> {
+pub fn missing_breakdown_line(p: &Project, code: &str, reason: &str) -> Option<String> {
     let node_piece = p
         .nodes
         .iter()
@@ -618,7 +614,7 @@ fn source_text(source: &str, value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use redes_core::api::biblioteca::{LoadedRecipe, ParamSource, SPEC_EXTRA};
+    use crate::bake::{LoadedRecipe, ParamSource, SPEC_EXTRA};
     use std::path::Path;
 
     fn recipes() -> Vec<LoadedRecipe> {
@@ -664,7 +660,7 @@ mod tests {
     /// piece says nothing (F20-15).
     #[test]
     fn a_piece_without_breakdown_says_why_and_an_object_without_piece_says_nothing() {
-        let mut p = redes_core::api::demos::project().unwrap();
+        let mut p = crate::demo::project().unwrap();
         let with_piece = p.nodes[0].code.clone();
         let without = p.nodes[1].code.clone();
         p.nodes[0].modelo = Some("valvula".into());
@@ -815,9 +811,7 @@ mod tests {
     /// its shape, in Spanish; every optional attribute of every recipe has a label.
     #[test]
     fn adaptable_measures_say_whether_the_design_gave_them() {
-        use redes_core::api::biblioteca::{
-            ORIGIN_DESIGN, ORIGIN_NONE, ORIGIN_RECIPE, ORIGINS_EXTRA,
-        };
+        use crate::bake::{ORIGIN_DESIGN, ORIGIN_NONE, ORIGIN_RECIPE, ORIGINS_EXTRA};
         let mut names = Vec::new();
         for r in recipes() {
             for (name, source) in &r.recipe.params {
@@ -888,7 +882,7 @@ mod tests {
     /// and says it has no source.
     #[test]
     fn an_unsourced_shape_reads_amber_in_metres() {
-        use redes_core::api::biblioteca::{ORIGIN_RECIPE_UNSOURCED, ORIGINS_EXTRA};
+        use crate::bake::{ORIGIN_RECIPE_UNSOURCED, ORIGINS_EXTRA};
         let origins = serde_json::json!({
             "frame_seat_m": ORIGIN_RECIPE_UNSOURCED,
             "precast_base_height_m": ORIGIN_RECIPE_UNSOURCED,
@@ -921,7 +915,7 @@ mod tests {
     /// box shapes cite their document, both plain; the guide pipe wall stays amber.
     #[test]
     fn the_valve_box_depth_and_its_cited_shapes_are_not_amber() {
-        use redes_core::api::biblioteca::{
+        use crate::bake::{
             ORIGIN_RECIPE_CITED, ORIGIN_RECIPE_UNSOURCED, ORIGIN_RIM_MINUS_INVERT, ORIGINS_EXTRA,
         };
         let cited = format!("{ORIGIN_RECIPE_CITED}EMCALI NCO-SE-DA-006 §6.2.1");
@@ -1014,9 +1008,9 @@ mod tests {
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../redes-cli/tests/fixtures/pieza_propia");
         let glb = std::fs::read(dir.join("valvula_compuerta_ejemplo.glb")).unwrap();
         let file = std::fs::read(dir.join("valvula_compuerta_ejemplo.despiece.json")).unwrap();
-        let objects = redes_core::api::biblioteca::mesh_objects(&glb).unwrap();
+        let objects = crate::biblioteca::mesh_objects(&glb).unwrap();
         assert!(objects.iter().all(|o| o.part.as_deref() != Some("pernos")));
-        let rows = redes_core::api::biblioteca::check_user_breakdown(&file, &objects, 1.0).unwrap();
+        let rows = crate::user_piece::check_user_breakdown(&file, &objects, 1.0).unwrap();
         let lines: Vec<String> = rows.iter().map(breakdown_line).collect();
         assert!(
             lines.contains(

@@ -91,6 +91,7 @@ pub mod parts;
 pub mod parts_cadena;
 pub mod perfil;
 pub mod piece_inputs;
+pub mod piece_labels;
 pub mod pieces;
 pub mod pinned_element;
 pub mod pipe_layout;

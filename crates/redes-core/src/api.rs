@@ -94,13 +94,17 @@ pub mod cantidades {
 }
 
 /// What the inspector lists of one object: its attributes, fields and lengths with their source
-/// (F18-03, D63).
+/// (F18-03, D63), and the lines of its baked piece and of its breakdown (D20, D24).
 pub mod inspector {
     pub use crate::object_sheet::{
         DECLARED_LENGTH, FROM_DECLARED_VERTICES_3D, FROM_DECLARED_VERTICES_PLAN,
         FROM_DESIGN_ELEVATIONS, FROM_PIECE_MESH, SOME_DELIVERY, SheetRow, delivery_source,
         elevation, imported_data, link_attributes, link_fields, link_lengths, node_attributes,
         node_measures, provenance_rows,
+    };
+    pub use crate::piece_labels::{
+        PieceLine, WeightLine, adaptable_lines, breakdown_line, breakdown_weight_line,
+        missing_breakdown_line, piece_lines,
     };
 }
 

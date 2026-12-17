@@ -33,7 +33,6 @@ mod modelos;
 mod network_tree;
 mod observaciones;
 mod ortho_gpu;
-mod piece_labels;
 mod preferences;
 mod profile_strip;
 mod profile_table;
@@ -1545,8 +1544,10 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
         let (_, bib) = s.bib.as_ref()?;
         bib.piezas.iter().find(|x| x.id == id)
     });
-    let adaptable = piece.map(piece_labels::adaptable_lines).unwrap_or_default();
-    let Some((line, values)) = piece.and_then(piece_labels::piece_lines) else {
+    let adaptable = piece
+        .map(api::inspector::adaptable_lines)
+        .unwrap_or_default();
+    let Some((line, values)) = piece.and_then(api::inspector::piece_lines) else {
         return adaptable_rows(adaptable);
     };
     let generic = |label: &str| label.contains(redes_core::api::catalogo::NO_MANUFACTURER_SPEC);
@@ -1580,7 +1581,7 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
 
 /// The measures adaptable to the site of a piece that reads no catalogue (D20, F20-02): what the
 /// design gave and, in amber, what the recipe drew with its own shape.
-fn adaptable_rows(lines: Vec<piece_labels::PieceLine>) -> Vec<El> {
+fn adaptable_rows(lines: Vec<api::inspector::PieceLine>) -> Vec<El> {
     if lines.is_empty() {
         return Vec::new();
     }
@@ -1647,7 +1648,8 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
     let rows = match redes_core::api::cantidades::object_breakdown(&s.project, bib, code) {
         Some(Ok(rows)) => rows,
         Some(Err(reason)) => {
-            let Some(line) = piece_labels::missing_breakdown_line(&s.project, code, &reason) else {
+            let Some(line) = api::inspector::missing_breakdown_line(&s.project, code, &reason)
+            else {
                 return Vec::new();
             };
             out.push(
@@ -1664,7 +1666,7 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
     for row in rows {
         let missing = row.quantity.is_none();
         out.push(
-            text(piece_labels::breakdown_line(&row))
+            text(api::inspector::breakdown_line(&row))
                 .key(format!("despiece-{}", row.name))
                 .font(type_::LABEL)
                 .color(if missing {
@@ -1674,7 +1676,7 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
                 })
                 .wrap(),
         );
-        if let Some(weight) = piece_labels::breakdown_weight_line(&row) {
+        if let Some(weight) = api::inspector::breakdown_weight_line(&row) {
             out.push(
                 text(weight.text)
                     .key(format!("despiece-peso-{}", row.name))
