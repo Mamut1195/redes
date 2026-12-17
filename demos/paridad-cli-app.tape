@@ -81,7 +81,7 @@ Type `$orig = [IO.File]::ReadAllBytes("$PWD\cadena-completa.redes"); $base = (Ge
 Enter
 Type `$cambiado = [IO.File]::ReadAllText("$PWD\cadena-completa.redes"); [IO.File]::WriteAllText("$PWD\cadena-completa.redes.rescate", ('{{"schema": "redes.rescate/1", "revision_base": {0}, "proyecto": {1}}}' -f $base, $cambiado)); [IO.File]::WriteAllBytes("$PWD\cadena-completa.redes", $orig)`
 Enter
-Type `$hr = (Get-FileHash cadena-completa.redes).Hash; $hs = (Get-FileHash cadena-completa.redes.rescate).Hash; Clear-Host`
+Type `function Huella($f) { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes("$PWD\$f"))) }; $hr = Huella cadena-completa.redes; $hs = Huella cadena-completa.redes.rescate; Clear-Host`
 Enter
 Sleep 2s
 Show
@@ -95,6 +95,6 @@ Enter
 Sleep 5s
 Type "# Ni el .redes ni el rescate cambiaron"
 Enter
-Type "((Get-FileHash cadena-completa.redes).Hash -eq $hr) -and ((Get-FileHash cadena-completa.redes.rescate).Hash -eq $hs)"
+Type "((Huella cadena-completa.redes) -eq $hr) -and ((Huella cadena-completa.redes.rescate) -eq $hs)"
 Enter
 Sleep 4s
