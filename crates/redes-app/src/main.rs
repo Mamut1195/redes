@@ -1448,11 +1448,9 @@ fn figure(v: String) -> El {
     text(v).font(style).color(pal::ink()).pr(pad)
 }
 
-/// What the measured lengths are: grid lengths, without a scale factor. Why a link has no 3D
-/// length goes on that row's source line.
+/// What the measured lengths are, as the core writes it for the inspector and `objeto ver`.
 fn length_note() -> String {
-    let grid = redes_core::api::cantidades::GRID_OF_PROJECT_CRS;
-    format!("longitudes medidas {grid}, sin factor de escala")
+    redes_core::api::inspector::length_note()
 }
 
 fn section(t: &str) -> El {

@@ -15,7 +15,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 01 | construido | cambio/paridad-cli-app | 4a13335b |
 | 02 | construido | cambio/paridad-cli-app | (este commit) |
 | 03 | construido | cambio/paridad-cli-app | (este commit) |
-| 04 | listo | — | — |
+| 04 | construido | cambio/paridad-cli-app | (este commit) |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
 | 07 | listo | — | — |
@@ -142,3 +142,33 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `mediciones` en orden tras escribir esta bitácora.
 - Siguiente: ticket 04.
 - 17/12, orquestador sobre el ticket 03: las capturas con sello «df468d61+ticket03» valen como evidencia del ticket; las de aprobación se rehacen en el ticket 12 con el commit que se revisa. Para el 10: la ficha de la CLI numera las líneas de pieza igual que `pieza-valor-<i>`/`pieza-forma-<i>`, y la guardia compara `inspector-atributos` sin distinguir mayúsculas.
+- Hecho (ticket 04): `redes objeto ver --codigo X` (módulo `crates/redes-cli/src/objeto_ver.rs`,
+  `command` `objeto.ver`) publica la ficha de D-0 que arma el núcleo (`object_card`, módulo nuevo,
+  reexportado en `api::inspector`): cabecera (`codigo`, `tipo`, `familia`, `subtipo` por clave como
+  `objeto lista`, `estado`, `red` `agua|saneamiento|comun`, y `desde`/`hasta` en un tramo) y las
+  secciones `geometria`, `funcion`, `datos_importados`, `peso`, `atributos` y `sin_dato`, con la clave
+  del inspector en cada fila. Las filas salen de las funciones del inspector (`node_measures`,
+  `link_lengths`, `link_fields`, `node_attributes`, `imported_data`, `node_weight_text`,
+  `flume_function`, `latitude_longitude`); detrás de cada texto, el número que guarda el modelo con
+  su unidad y su fuente (Este, Norte, cotas, DN y diámetro interior citan la entrega de la red, como
+  los atributos, D63; latitud y longitud, «Este y Norte en <CRS> llevados a <datum>»; el peso, la
+  fuente de la densidad). `height_reference_row` y el texto de `length_note` bajan de la app a
+  `object_sheet` y la app los llama por `api` (mismo texto). Pruebas: binario real
+  `crates/redes-cli/tests/objeto_ver.rs` (CA-01, 02, 03, 08, 11, 27, más ING y `ok:false` ⇔ salida
+  ≠ 0 en cada llamada), núcleo `object_card/tests.rs` (en memoria: «—», sin CRS, orden de atributos,
+  peso, función) y app `inspector/card_parity_tests.rs` (cada fila de la ficha de TB-112, TB-112 sin
+  DN ni referencia, PZ-201, VL-111 y AF-001 con datos, peso y sin `funcion` es igual, texto a texto,
+  al `--tree` del inspector bajo la misma clave). Ninguna prueba existente cambia. Golden de
+  `redes esquema`: gana solo `objeto ver` con `--codigo` (11 líneas). `mutar.ps1`:
+  `inspector-referencia-sin-fuente` se reapunta a `object_sheet.rs` (el código bajó) y 10 nuevas
+  (`ficha-*`, `objeto-ver-otro-command`).
+- Para la spec y el 10: sin `--codigo` la orden no corre con código 2 y el error de clap en stderr,
+  sin sobre (como toda opción requerida de la CLI); CA-11 dice «ok:false con código 2» (duda al
+  orquestador). La marca `attr-sin-dato` («sin dato en el origen» entre los atributos) no va en la
+  ficha: es un rótulo; los atributos sin valor llevan `valor:null`. La cabecera (`inspector-codigo`,
+  `-familia`, `-subtipo`, `-estado`) va en los campos de `data`, no como filas.
+- Verificado (ticket 04): `mutar.ps1 -Comprobar` (1248 patrones aplican); `-Solo` de las 11 del
+  código tocado, todas detectadas (`out/paridad-cli-app/mutar-04.log`). `scripts/check.ps1` VERDE
+  (`out/paridad-cli-app/check-04.log`). Ejemplo de sobre de docs/04 tomado del binario sobre una
+  copia de la cadena (TB-112: VL-111 → VL-112, DN 150).
+- Siguiente: ticket 05.

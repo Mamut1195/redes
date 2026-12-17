@@ -5516,7 +5516,7 @@ $mutaciones = @(
     }
     @{
         Nombre = "inspector-referencia-sin-fuente"
-        Archivo = "crates/redes-app/src/inspector.rs"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
         Patron = 'source: l\.height_reference\.as_ref\(\)\.map\(\|r\| r\.source\.clone\(\)\),'
         Reemplazo = 'source: None,'
         Prueba = "the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli"
@@ -10843,6 +10843,107 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "ca24_every_value_of_the_project_has_a_key_and_its_text"
         Que = "los conteos del terreno del inspector pierden su clave (Paridad CLI-app 03)"
+    },
+    @{
+        Nombre = "ficha-desde-hasta-cruzados"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'from: end_code\(p, l\.from\),\r?\n(\s+)to: end_code\(p, l\.to\),'
+        Reemplazo = 'from: end_code(p, l.to),
+$1to: end_code(p, l.from),'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca01_the_card_of_a_pipe_names_its_ends"
+        Que = "la ficha de objeto ver da Desde y Hasta cruzados (Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-desde-perdido"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'text_row\("inspector-desde", "Desde", end_code\(p, l\.from\)\)'
+        Reemplazo = 'text_row("inspector-desde", "Desde", None)'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca01_the_card_of_a_pipe_names_its_ends"
+        Que = "la fila Desde de la ficha pierde su código (Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-guion-con-cero"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'value: x\.map\(\|v\| figure\(v, decimals, unit\)\.0\),'
+        Reemplazo = 'value: Some(figure(x.unwrap_or(0.0), decimals, unit).0),'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "una cota que falta sale en la ficha como 0 en vez de null y «—» (D4, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-dn-con-cero"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'value: dn\.map\(\|d\| CardValue::Number\(f64::from\(d\)\)\),'
+        Reemplazo = 'value: Some(CardValue::Number(f64::from(dn.unwrap_or(0)))),'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca02_the_pipe_geometry_with_its_figures_and_sources"
+        Que = "un tramo sin DN declarado sale en la ficha con DN 0 (D4, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-latitud-sin-crs"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'latitude_longitude\(&p\.crs, n\.pos\.x, n\.pos\.y\) else'
+        Reemplazo = 'latitude_longitude(&p.crs, n.pos.x, n.pos.y).or(Some((0.0, 0.0, String::from("WGS 84")))) else'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca03_the_manhole_geometry_and_no_latitude_without_a_crs"
+        Que = "la ficha da latitud y longitud supuestas sin un CRS que las dé (D25, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-atributos-al-reves"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = '\.map\(\|r\| sheet_row\(ATTRIBUTE_KEY, r, &figure_of\)\)'
+        Reemplazo = '.rev().map(|r| sheet_row(ATTRIBUTE_KEY, r, &figure_of))'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "la ficha lista los atributos no declarados antes que los declarados (Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-sin-dato-con-valor"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'None => \(None, None\),'
+        Reemplazo = 'None => (Some(CardValue::Text(SIN_DATO.to_string())), None),'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "un atributo no declarado sale en la ficha con valor en vez de null (D4, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-peso-sin-fuente"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'source: weight\.map\(\|w\| w\.density_source\),'
+        Reemplazo = 'source: None,'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "el peso de la ficha sale sin la fuente de su densidad (D26, Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "ficha-funcion-guion-con-valor"
+        Archivo = "crates/redes-core/src/object_card.rs"
+        Patron = 'let declared = Some\(function\)\.filter\(\|f\| f != SIN_DATO\);'
+        Reemplazo = 'let declared = Some(function);'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca08_data_weight_attributes_and_what_the_origin_did_not_bring"
+        Que = "un aforador sin funcion declarada da en la ficha el texto «—» como valor (Paridad CLI-app 04)"
+    },
+    @{
+        Nombre = "objeto-ver-otro-command"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'ObjetoCmd::Ver \{ \.\. \} => "objeto\.ver",'
+        Reemplazo = 'ObjetoCmd::Ver { .. } => "objeto.lista",'
+        Paquete = "redes-cli"
+        Destino = "objeto_ver"
+        Prueba = "ca01_the_card_of_a_pipe_names_its_ends"
+        Que = "objeto ver responde con el command de objeto lista (contrato, Paridad CLI-app 04)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

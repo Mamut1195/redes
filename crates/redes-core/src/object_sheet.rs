@@ -8,7 +8,9 @@ use std::path::Path;
 
 use crate::biblioteca::Entrada;
 use crate::families::{AttrDef, Unit, Value, family};
-use crate::model::{DECLARED_LENGTH_KEY, Dato, LENGTH_KEY, Link, Node, Project, SIN_DATO};
+use crate::model::{
+    DECLARED_LENGTH_KEY, Dato, GRID_OF_PROJECT_CRS, LENGTH_KEY, Link, Node, Project, SIN_DATO,
+};
 use crate::recipe_params::EXTRAS_PREFIX;
 
 /// One line of the sheet. `value` carries its unit; `None` when the delivery did not bring it.
@@ -150,7 +152,7 @@ pub fn link_attributes(p: &Project, l: &Link) -> Vec<SheetRow> {
 }
 
 /// The attributes the model stores in a field of its own and not in `attrs`.
-fn node_field(n: &Node, key: &str) -> Option<Option<f64>> {
+pub(crate) fn node_field(n: &Node, key: &str) -> Option<Option<f64>> {
     match key {
         "cota_terreno" => Some(n.cota_terreno()),
         "cota_tapa" => Some(n.cota_tapa()),
@@ -159,7 +161,7 @@ fn node_field(n: &Node, key: &str) -> Option<Option<f64>> {
     }
 }
 
-fn link_field(l: &Link, key: &str) -> Option<Option<f64>> {
+pub(crate) fn link_field(l: &Link, key: &str) -> Option<Option<f64>> {
     (key == "diametro_nominal").then(|| l.dn().map(f64::from))
 }
 
@@ -298,6 +300,26 @@ pub fn link_fields(p: &Project, l: &Link) -> Vec<SheetRow> {
     .into_iter()
     .map(|(key, label, value)| row(key, label, value, &source))
     .collect()
+}
+
+/// What the heights of the path are (D27), with its source on a line of its own like the other
+/// rows: a long source no longer cuts the value (F18-03c).
+pub fn height_reference_row(l: &Link) -> SheetRow {
+    SheetRow {
+        key: "referencia_z".into(),
+        label: "referencia de Z".into(),
+        value: l
+            .height_reference
+            .as_ref()
+            .map(|r| r.value.key().to_string()),
+        source: l.height_reference.as_ref().map(|r| r.source.clone()),
+    }
+}
+
+/// What the measured lengths are: grid lengths, without a scale factor. Why a link has no 3D
+/// length goes on that row's source line.
+pub fn length_note() -> String {
+    format!("longitudes medidas {GRID_OF_PROJECT_CRS}, sin factor de escala")
 }
 
 /// The link's lengths (D30, F18-03): the 3D one along the declared vertices when their heights

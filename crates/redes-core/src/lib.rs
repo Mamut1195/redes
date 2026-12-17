@@ -84,6 +84,7 @@ pub mod library_placement;
 pub mod library_ref;
 pub mod mallas;
 pub mod model;
+pub mod object_card;
 pub mod object_sheet;
 pub mod ortho_file;
 pub mod ortho_lod;

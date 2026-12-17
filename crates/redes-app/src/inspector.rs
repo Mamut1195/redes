@@ -682,7 +682,10 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
                 .color(pal::muted())
                 .wrap(),
         )
-        .children(sheet_rows(&[height_reference_row(l)], LINK_FIELD))
+        .children(sheet_rows(
+            &[api::inspector::height_reference_row(l)],
+            LINK_FIELD,
+        ))
         .children(sheet_rows(
             &api::inspector::link_fields(&s.project, l),
             LINK_FIELD,
@@ -703,20 +706,6 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
     }
     right = attribute_rows(api::inspector::link_attributes(&s.project, l), right);
     object_provenance(s, &l.code, &l.sin_dato, right)
-}
-
-/// What the heights of the path are (D27), with its source on a line of its own like the other
-/// rows: a long source no longer cuts the value (F18-03c).
-fn height_reference_row(l: &api::Link) -> SheetRow {
-    SheetRow {
-        key: "referencia_z".into(),
-        label: "referencia de Z".into(),
-        value: l
-            .height_reference
-            .as_ref()
-            .map(|r| r.value.key().to_string()),
-        source: l.height_reference.as_ref().map(|r| r.source.clone()),
-    }
 }
 
 /// The files the project was read from, each under its app, format and date.
@@ -848,6 +837,8 @@ fn project_rows(s: &State, mut right: El) -> El {
     right
 }
 
+#[cfg(test)]
+mod card_parity_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

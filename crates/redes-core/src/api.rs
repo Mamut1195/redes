@@ -101,11 +101,14 @@ pub mod inspector {
         HISTORY_ROWS, NO_HISTORY, TerrainCounts, flume_function, history_label, history_line,
         object_history, survey_density_text, terrain_counts,
     };
+    pub use crate::object_card::{
+        CardKind, CardRow, CardSection, CardValue, ObjectCard, object_card,
+    };
     pub use crate::object_sheet::{
         DECLARED_LENGTH, FROM_DECLARED_VERTICES_3D, FROM_DECLARED_VERTICES_PLAN,
         FROM_DESIGN_ELEVATIONS, FROM_PIECE_MESH, SOME_DELIVERY, SheetRow, delivery_source,
-        elevation, imported_data, link_attributes, link_fields, link_lengths, node_attributes,
-        node_measures, provenance_rows,
+        elevation, height_reference_row, imported_data, length_note, link_attributes, link_fields,
+        link_lengths, node_attributes, node_measures, provenance_rows,
     };
     pub use crate::piece_labels::{
         PieceLine, WeightLine, adaptable_lines, breakdown_line, breakdown_weight_line,

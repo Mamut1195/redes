@@ -31,6 +31,7 @@ mod hornear;
 mod layers;
 mod limpiar;
 mod loose_element;
+mod objeto_ver;
 mod observaciones;
 mod perfil;
 mod reimportar;
@@ -441,6 +442,14 @@ enum ObjetoCmd {
         familia: Option<String>,
         #[arg(long)]
         estado: Option<String>,
+    },
+    /// Ficha de un objeto: lo que el inspector de la app muestra de él, por secciones, cada fila
+    /// con su clave, su etiqueta, el texto del inspector («—» si falta) y, si es un número, su
+    /// valor, unidad y fuente. Solo lee: no cambia el proyecto.
+    Ver {
+        /// Código del nodo o tramo (`redes objeto lista`); sin distinguir mayúsculas.
+        #[arg(long)]
+        codigo: String,
     },
     /// Revisión: aprobar, observar, cerrar observaciones, historial, reabrir (F13-03).
     #[command(flatten)]
@@ -902,7 +911,7 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         } => approve_project(p, dry),
         Cmd::Importar { cmd } => importar(p, path, cmd, dry),
         Cmd::Aplicar(a) => aplicar::ejecutar(p, &a, dry),
-        Cmd::Objeto { cmd } => objeto(p, cmd, dry),
+        Cmd::Objeto { cmd } => objeto(p, path, cmd, dry),
         Cmd::Exportar {
             cmd: exportar::ExportarCmd::Blender(args),
         } => exportar_blender::run(p, path, &args, dry),
@@ -1605,6 +1614,7 @@ fn command_id(c: &Cmd) -> &'static str {
         },
         Cmd::Objeto { cmd } => match cmd {
             ObjetoCmd::Lista { .. } => "objeto.lista",
+            ObjetoCmd::Ver { .. } => "objeto.ver",
             ObjetoCmd::Revision(c) => c.id(),
         },
         Cmd::Exportar { cmd } => cmd.id(),
@@ -2425,7 +2435,7 @@ fn import_catalogue(p: &mut Project, comando: api::Comando, red: &str, dry: bool
     }
 }
 
-fn objeto(p: &mut Project, cmd: ObjetoCmd, dry: bool) -> Envelope {
+fn objeto(p: &mut Project, path: &Path, cmd: ObjetoCmd, dry: bool) -> Envelope {
     match cmd {
         ObjetoCmd::Lista { familia, estado } => {
             let filtro_estado = estado.as_deref().map(|e| e.to_ascii_lowercase());
@@ -2470,6 +2480,7 @@ fn objeto(p: &mut Project, cmd: ObjetoCmd, dry: bool) -> Envelope {
             }
             Envelope::ok("objeto.lista").with_data(json!({ "total": items.len(), "items": items }))
         }
+        ObjetoCmd::Ver { codigo } => objeto_ver::ejecutar(p, path, &codigo),
         ObjetoCmd::Revision(c) => observaciones::ejecutar(p, c, dry),
     }
 }

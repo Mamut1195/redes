@@ -460,7 +460,7 @@ abrió, se rechaza con `E_PROJ_CAMBIO_EN_DISCO` (salida 5) y no se escribe ning�
 dice que se vuelva a correr la orden, que abrirá la revisión vigente.
 Si el cerrojo no se puede tomar (una carpeta de solo lectura, una ruta de red sin bloqueos), solo
 corre sin él una orden que no escribe nada: `validar`, `proyecto info`, `objeto lista`,
-`superficie listar`, y `cantidades`, `perfil` y `acta` sin archivo de salida; responde con el
+`objeto ver`, `superficie listar`, y `cantidades`, `perfil` y `acta` sin archivo de salida; responde con el
 aviso `W_SIN_CERROJO` y el motivo. Una que guardaría el proyecto o escribiría un archivo (`vista`,
 `exportar`, `biblioteca hornear`, `cantidades --csv`, `perfil`/`acta --salida`), aunque sea en otra
 carpeta, falla con ese error antes de escribir nada (C4-R3). Un `.redes` retenido por otro no
@@ -1010,7 +1010,46 @@ redes objeto observaciones --codigo CL-014            # historial: abiertas y ce
 redes objeto cerrar-observacion --codigo CL-014 --id 1 --texto "Corregida en Civil 3D"
 redes objeto aprobar --codigo CL-014 --cerrar-todas "Corregido en origen"
 redes objeto reabrir --codigo PZ-001                  # aprobado → pendiente
+redes objeto ver --codigo TB-112                      # la ficha: lo que muestra el inspector
 ```
+
+**Ficha del objeto: `objeto ver --codigo X`** (Paridad CLI–app). Devuelve, sin cambiar nada, lo que
+el inspector de la app muestra de un nodo o un tramo, armado por el núcleo con las mismas funciones
+(`command` `objeto.ver`). El código no distingue mayúsculas; uno que no existe da
+`E_STATE_NOT_FOUND` (código 4) con la pista `redes objeto lista`, y sin `--codigo` la orden no corre
+(código 2, el error de clap en stderr). Corre sin cerrojo (`W_SIN_CERROJO`, D147). La forma (D-0):
+
+```json
+{ "codigo": "TB-112", "tipo": "tramo", "familia": "agua.tuberia",
+  "subtipo": "distribucion_secundaria", "estado": "pendiente", "red": "agua",
+  "desde": "VL-111", "hasta": "VL-112",
+  "secciones": [ { "clave": "geometria", "titulo": "Geometría", "filas": [
+      { "clave": "inspector-desde", "etiqueta": "Desde", "texto": "VL-111",
+        "valor": "VL-111", "unidad": null, "fuente": null },
+      { "clave": "inspector-dn", "etiqueta": "Diámetro nominal", "texto": "DN 150",
+        "valor": 150.0, "unidad": "mm", "fuente": "Redes (cadena-demo.json)" },
+      { "clave": "longitud-longitud_3d", "etiqueta": "longitud 3D", "texto": "120.06 m",
+        "valor": 120.06, "unidad": "m", "fuente": "3D de los vértices declarados" } ] },
+    { "clave": "atributos", "titulo": "Atributos (N de M declarados)", "filas": [ … ] } ] }
+```
+
+- `red` es `agua|saneamiento|comun` (la capa del árbol de la app, D-1); `desde` y `hasta` solo en un
+  tramo (los códigos de sus nodos, `null` si falta uno).
+- Cada fila: `clave` es la del elemento del inspector (la del `--tree`, lista abajo en «Claves de los
+  valores del inspector»), `texto` lo que escribe el inspector («—» si falta) y, detrás, `valor`
+  (número si es una cantidad, texto si no, `null` si la entrega no lo trajo, nunca rellenado: D4),
+  `unidad` y `fuente` (de dónde sale; en una longitud 3D que falta, el porqué). Lo que falta lleva
+  `valor`, `unidad` y `fuente` en `null`.
+- Secciones en el orden del inspector: `geometria` (nodo: Este, Norte, latitud y longitud en el datum
+  del proyecto solo si su CRS las da, D25, cotas, medidas con su fuente, diámetro interior; tramo:
+  Desde, Hasta, DN, cotas inicial y final, longitudes con su fuente, qué son, referencia de Z, campos
+  del tramo y por qué se dibuja como línea), `funcion` (aforador; «—» sin `funcion` declarada),
+  `datos_importados`, `peso` (toneladas con la fuente de la densidad declarada, o «— (motivo)»),
+  `atributos` (`inspector-atributos` «Atributos (N de M declarados)» y cada atributo, los declarados
+  primero) y `sin_dato` (`procedencia-sin-dato`, lo que el origen no trajo). Este, Norte, cotas, DN
+  y diámetro interior citan la entrega de la red (como los atributos, D63).
+- No trae el hallazgo de la última validación (`validar`) ni las observaciones (`objeto
+  observaciones`). Elemento, pieza, catálogo, fichas, densidad e historial: ticket 05.
 
 `--codigo` no distingue nodo de tramo: **un código vivo es de un solo objeto** (D11). Dar de alta un
 nodo o un tramo con un código que ya usa otro objeto vivo, sea nodo o tramo, falla con
