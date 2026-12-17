@@ -141,6 +141,19 @@ fn saved_rules_without_the_key_read_the_reference_and_a_bad_one_is_refused() {
     }
 }
 
+/// Observation 4 of the review (r1-adv-7): `-0.0` is no threshold ≥ 0 either: it is refused, so
+/// no report says `"umbral": -0.0`; `0.0` is a threshold.
+#[test]
+fn obs4_a_negative_zero_threshold_is_refused() {
+    let rules = |tolerance: f64| ReglasValidacion {
+        elemento_apoyo_tolerancia_m: tolerance,
+        ..ReglasValidacion::default()
+    };
+    let refused = rules(-0.0).comprobar().unwrap_err();
+    assert!(refused.contains(SUPPORT_TOLERANCE), "{refused}");
+    assert!(rules(0.0).comprobar().is_ok());
+}
+
 /// CA-04 (core): the notes of a pinned element say where it sits and, over the threshold, the
 /// discrepancy of its support; never those of the fallback piece.
 #[test]

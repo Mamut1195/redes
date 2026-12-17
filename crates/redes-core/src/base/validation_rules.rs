@@ -134,6 +134,11 @@ impl ReglasValidacion {
                 return Err(format!("{k} debe ser un número ≥ 0 (vale {v})"));
             }
         }
+        // `-0.0` passes `< 0.0` and would be reported as an «umbral» of -0 (observation 4 of
+        // Vista de cerca's review).
+        if self.elemento_apoyo_tolerancia_m.is_sign_negative() {
+            return Err("elemento_apoyo_tolerancia_m debe ser un número ≥ 0 (vale -0)".to_string());
+        }
         for (k, r) in [
             ("pendiente_sanitario", self.pendiente_sanitario),
             ("pendiente_pluvial", self.pendiente_pluvial),

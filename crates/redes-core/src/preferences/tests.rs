@@ -115,3 +115,77 @@ fn ca19_what_is_written_reads_back_with_only_schema_and_halo() {
     }
     assert_eq!(storage.paths(), [file()], "one file, nothing else");
 }
+
+/// B1 of Vista de cerca's review (`dat/proyecto-danado`, r1-adv-3): nothing is written over a
+/// file that does not read as `redes.preferencias/1`: it keeps every byte and the write is an
+/// `E_FMT_PARSE` naming it. An absent or empty file is the first launch, written.
+#[test]
+fn b1_nothing_is_written_over_a_file_not_read_as_preferences() {
+    let foreign: [Vec<u8>; 5] = [
+        format!(
+            "{{\"schema\":\"redes.proyecto/9\",\"nodos\":[{}]}}",
+            "1,".repeat(70_000) + "1"
+        )
+        .into_bytes(),
+        format!(
+            "{{\"schema\":\"otra.cosa/1\",\"datos\":\"{}\"}}",
+            "x".repeat(6000)
+        )
+        .into_bytes(),
+        b"{\"schema\":\"otra.app/3\",\"usuario\":\"ana\"}".to_vec(),
+        b"esto no es json".to_vec(),
+        b"{\"schema\": \"redes.preferencias/1\", \"halo\": \"no\"}".to_vec(),
+    ];
+    for bytes in foreign {
+        let storage = MemoryStorage::new().with(file(), bytes.clone());
+        let err = write_preferences(&storage, &file(), &AppPreferences { halo: false })
+            .expect_err("a foreign file is not written");
+        assert_eq!(err.code(), ErrorCode::FormatParse);
+        assert!(
+            err.message().contains("preferencias.json"),
+            "{}",
+            err.message()
+        );
+        assert_eq!(
+            storage.get(&file()),
+            Some(bytes),
+            "the file keeps every byte"
+        );
+    }
+    for start in [None, Some(Vec::new())] {
+        let storage = match start {
+            None => MemoryStorage::new(),
+            Some(empty) => MemoryStorage::new().with(file(), empty),
+        };
+        write_preferences(&storage, &file(), &AppPreferences { halo: false }).unwrap();
+        assert_eq!(
+            read_preferences(&storage, &file()).unwrap(),
+            AppPreferences { halo: false }
+        );
+    }
+}
+
+/// Observation 1 of the review (r1-adv-5): the cause is said in Spanish, with the line and the
+/// column of a JSON that does not read, and never copies a value of the file (a U+202E in it
+/// turned the status bar's text around).
+#[test]
+fn obs1_the_cause_is_in_spanish_and_copies_nothing_of_the_file() {
+    let err = read_preferences(&held("esto no es json"), &file()).unwrap_err();
+    let message = err.message();
+    assert!(message.contains("línea 1, columna 1"), "{message}");
+    assert!(!message.contains("expected"), "in Spanish: {message}");
+
+    let hostile = format!(
+        "{{\"schema\": \"{PREFERENCES_SCHEMA}\", \"halo\": \"ABC{}XYZ\"}}",
+        "\u{202e}".repeat(1300)
+    );
+    let message = read_preferences(&held(&hostile), &file())
+        .unwrap_err()
+        .message()
+        .to_string();
+    assert!(message.contains("halo"), "{message}");
+    assert!(
+        !message.contains('\u{202e}') && !message.contains("ABC"),
+        "copies nothing of the file: {message:?}"
+    );
+}

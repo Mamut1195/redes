@@ -65,30 +65,50 @@ foreach ($n in $nombres) {
 $reloj.Stop()
 Write-Host ("Horneado en {0:N1} s." -f $reloj.Elapsed.TotalSeconds) -ForegroundColor Cyan
 
+# Every piece the baked chain cites, its .glb and its breakdown, must be in the cache: demo/ only
+# gets a chain whose pieces are all beside it (B5 of Vista de cerca's review).
+$manifiesto = Get-Content (Join-Path $trabajo "biblioteca.json") -Raw | ConvertFrom-Json
+$citadas = @($manifiesto.piezas | ForEach-Object { Split-Path -Leaf $_.archivo })
+$archivosCitados = @($citadas | ForEach-Object {
+    $clave = [IO.Path]::GetFileNameWithoutExtension($_)
+    "$clave.glb"
+    "$clave.despiece.json"
+})
+$faltan = @($archivosCitados | Where-Object { -not (Test-Path -LiteralPath (Join-Path $cache $_)) })
+if ($faltan.Count -gt 0) {
+    Write-Host ("La cadena horneada cita piezas que no están en {0}: {1}. demo/ no cambia." -f $cache, ($faltan -join ", ")) -ForegroundColor Red
+    exit 1
+}
+
 # A bake that only differs in the time of its journal entries changes nothing: demo/ stays as it is,
-# so running the script again leaves no diff to commit.
+# so running the script again leaves no diff to commit. demo/ must also hold every cited piece as
+# baked: one missing or different is not the same chain.
 $sinHora = { param($archivo) (Get-Content $archivo -Raw) -replace '"cuando":\s*"[^"]*"', '' }
+$piezasIguales = {
+    foreach ($archivo in $archivosCitados) {
+        $versionada = Join-Path "demo/biblioteca/horneado" $archivo
+        if (-not (Test-Path -LiteralPath $versionada)) { return $false }
+        if ((Get-FileHash -LiteralPath $versionada).Hash -ne (Get-FileHash -LiteralPath (Join-Path $cache $archivo)).Hash) { return $false }
+    }
+    $true
+}
 $mismaCadena = (Test-Path "demo/cadena-completa.redes") -and
     ((& $sinHora "demo/cadena-completa.redes") -eq (& $sinHora (Join-Path $trabajo "cadena-completa.redes"))) -and
     (Test-Path "demo/biblioteca.json") -and
-    ((Get-FileHash "demo/biblioteca.json").Hash -eq (Get-FileHash (Join-Path $trabajo "biblioteca.json")).Hash)
+    ((Get-FileHash "demo/biblioteca.json").Hash -eq (Get-FileHash (Join-Path $trabajo "biblioteca.json")).Hash) -and
+    (& $piezasIguales)
 if ($mismaCadena) {
     Write-Host "La cadena horneada es la misma que la versionada: demo/ no cambia." -ForegroundColor Cyan
     exit 0
 }
 
 # Into demo/: the chain with its terrain and lock, the manifest, and only the pieces it lists.
-$manifiesto = Get-Content (Join-Path $trabajo "biblioteca.json") -Raw | ConvertFrom-Json
-$citadas = @($manifiesto.piezas | ForEach-Object { Split-Path -Leaf $_.archivo })
 Get-ChildItem "demo" -File -Filter "cadena-completa.*" | Remove-Item
 Get-ChildItem $trabajo -File | Copy-Item -Destination "demo"
 if (Test-Path "demo/biblioteca/horneado") { Remove-Item -Recurse -Force "demo/biblioteca/horneado" }
 New-Item -ItemType Directory -Force "demo/biblioteca/horneado" | Out-Null
-foreach ($glb in $citadas) {
-    $clave = [IO.Path]::GetFileNameWithoutExtension($glb)
-    foreach ($archivo in @("$clave.glb", "$clave.despiece.json")) {
-        Copy-Item (Join-Path $cache $archivo) "demo/biblioteca/horneado" -ErrorAction SilentlyContinue
-    }
+foreach ($archivo in $archivosCitados) {
+    Copy-Item -LiteralPath (Join-Path $cache $archivo) "demo/biblioteca/horneado"
 }
 $bytes = (Get-ChildItem "demo/biblioteca/horneado" -File | Measure-Object Length -Sum).Sum
 Write-Host ("demo/biblioteca/horneado: {0} archivos, {1:N2} MB." -f (Get-ChildItem "demo/biblioteca/horneado" -File).Count, ($bytes / 1MB)) -ForegroundColor Cyan

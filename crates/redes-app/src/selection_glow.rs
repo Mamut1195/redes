@@ -3,7 +3,6 @@
 //! The halo is the anchor of the warm light the frame hangs over it ([`crate::lighting`]); with
 //! the light off (the «Bajo» detail) the halo alone says where the selection is.
 
-use redes_core::api::preferencias::AppPreferences;
 use redes_core::api::validar::Severidad;
 use redes_core::api::{P2, P3, Project, closest_on_segment};
 use rune::{El, Shadow, el};
@@ -16,31 +15,6 @@ pub const LAMP_KEY: &str = "luz-seleccion";
 
 /// The key of the ribbon's button that turns the halo on and off (Vista › Capas, VR-08).
 pub const HALO_BUTTON_KEY: &str = "cinta-halo";
-
-/// Whether the halo is on at launch: on, unless `--sin-halo` turns it off for a capture
-/// (`--snap`, `--video`, `--script`) as for the window.
-pub fn halo_at_launch(args: &[String]) -> bool {
-    !args.iter().any(|a| a == "--sin-halo")
-}
-
-/// The halo at launch: the remembered one (CA-19), off with `--sin-halo` (CA-18).
-pub fn launch_halo(args: &[String], remembered: AppPreferences) -> bool {
-    halo_at_launch(args) && remembered.halo
-}
-
-/// The ribbon's «Halo»: turns the halo and its warm light on or off. Presentation only: the
-/// project, its revision and its journal stay as they are (no `Comando`). The window remembers it
-/// for the next launch (CA-19); a capture keeps nothing (CA-18), and a preference that cannot be
-/// kept is told in the status bar.
-pub fn toggle_halo(s: &mut State) {
-    s.halo = !s.halo;
-    let storage = redes_core::api::DiskStorage;
-    if let Some(notice) =
-        crate::preferences::remember_halo(&storage, s.preferences.as_deref(), s.halo)
-    {
-        s.aviso = Some(notice);
-    }
-}
 
 /// The halo's diameter, in points: as in the approved prototype.
 pub const HALO_PX: f32 = 120.0;

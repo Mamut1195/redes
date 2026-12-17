@@ -1,4 +1,5 @@
 use super::*;
+use crate::preferences::{Remembered, halo_at_launch};
 use redes_core::api::DiskStorage;
 use redes_core::api::preferencias::AppPreferences;
 use redes_core::api::validar::{Hallazgo, Informe};
@@ -324,10 +325,21 @@ fn ca19_the_halo_at_launch_is_the_remembered_one() {
         AppPreferences { halo: true },
         AppPreferences { halo: false },
     );
-    assert!(launch_halo(&[], on));
-    assert!(!launch_halo(&[], off), "remembered off, starts off");
-    assert!(!launch_halo(&args(&["--sin-halo"]), on));
-    assert!(!launch_halo(&args(&["--sin-halo"]), off));
+    let launch = |args: &[&str], halo: AppPreferences| {
+        let mut st = tb_112_near_vl_111();
+        st.halo = halo_at_launch(&self::args(args));
+        Remembered {
+            file: None,
+            preferences: halo,
+            notice: None,
+        }
+        .apply(&mut st);
+        st.halo
+    };
+    assert!(launch(&[], on));
+    assert!(!launch(&[], off), "remembered off, starts off");
+    assert!(!launch(&["--sin-halo"], on));
+    assert!(!launch(&["--sin-halo"], off));
 }
 
 /// The bytes and the time of `file`, to see that nothing touched it.
@@ -344,11 +356,10 @@ fn ca19_turning_the_halo_off_is_remembered_at_the_next_launch() {
         .join("Redes")
         .join("preferencias.json");
     let launch = || {
-        let found = crate::preferences::Remembered::read(&DiskStorage, Some(file.clone()));
+        let found = Remembered::read(&DiskStorage, Some(file.clone()));
         assert_eq!(found.notice, None);
         let mut st = tb_112_near_vl_111();
-        st.halo = launch_halo(&[], found.preferences);
-        st.preferences = found.file;
+        found.apply(&mut st);
         st
     };
     let first = launch();
@@ -387,10 +398,9 @@ fn ca19_an_unreadable_preference_is_told_in_the_status_bar() {
     )
     .unwrap();
     let before = stamp(&file);
-    let found = crate::preferences::Remembered::read(&DiskStorage, Some(file.clone()));
+    let found = Remembered::read(&DiskStorage, Some(file.clone()));
     let mut st = tb_112_near_vl_111();
-    st.halo = launch_halo(&[], found.preferences);
-    st.aviso = found.notice;
+    found.apply(&mut st);
     let rt = window_over(st);
     assert!(
         rt.state.halo && rt.find(LAMP_KEY).is_some(),
@@ -404,6 +414,56 @@ fn ca19_an_unreadable_preference_is_told_in_the_status_bar() {
         .unwrap_or_default();
     assert!(shown.contains("ilegible"), "{shown}");
     assert_eq!(stamp(&file), before, "the file is left as it was");
+}
+
+/// B1 of the review (`dat/proyecto-danado`, r1-adv-3): a file not read as `redes.preferencias/1`
+/// (a `.redes`, another app's JSON, a large one) is never written: «Halo» and `H` turn the halo
+/// off and on, the file keeps every byte, and the status bar says this session keeps nothing.
+#[test]
+fn b1_a_file_not_read_as_preferences_is_never_written() {
+    let dir = crate::scratch::scratch_dir("halo-archivo-ajeno");
+    let redes =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demo/cadena-completa.redes");
+    let foreign = [
+        ("victima.redes", std::fs::read(redes).unwrap()),
+        (
+            "grande.json",
+            format!(
+                "{{\"schema\":\"otra.cosa/1\",\"datos\":\"{}\"}}",
+                "x".repeat(6000)
+            )
+            .into_bytes(),
+        ),
+        (
+            "otro-schema.json",
+            b"{\"schema\":\"otra.app/3\",\"usuario\":\"ana\",\"tema\":\"oscuro\"}".to_vec(),
+        ),
+        ("roto.json", b"esto no es json".to_vec()),
+    ];
+    for (name, bytes) in foreign {
+        let file = dir.join(name);
+        std::fs::write(&file, &bytes).unwrap();
+        let found = Remembered::read(&DiskStorage, Some(file.clone()));
+        let mut st = tb_112_near_vl_111();
+        found.apply(&mut st);
+        let mut rt = window_over(st);
+        let notice = rt.state.aviso.clone().unwrap_or_default();
+        assert!(notice.contains("no se guarda"), "{name}: {notice}");
+        click_key(&mut rt, "pestana-vista");
+        click_key(&mut rt, HALO_BUTTON_KEY);
+        assert!(!rt.state.halo, "{name}: the halo still turns off");
+        rt.key(rune::KeyEvent {
+            key: rune::Key::Text(crate::keyboard::HALO_KEY.into()),
+            mods: rune::Mods::default(),
+        });
+        rt.frame(1.0 / 60.0);
+        assert!(rt.state.halo, "{name}: and back on with H");
+        assert_eq!(
+            std::fs::read(&file).unwrap(),
+            bytes,
+            "{name} keeps every byte"
+        );
+    }
 }
 
 /// FIA: a preference that cannot be written is told in the status bar with its cause, and the

@@ -489,7 +489,7 @@ fn layer_and_theme_actions() -> Vec<Action> {
             group: "Capas",
             label: Label::Fixed("Halo"),
             lit: |s| s.halo,
-            run: Run::Plain(crate::selection_glow::toggle_halo),
+            run: Run::Plain(crate::preferences::toggle_halo),
         },
         Action {
             key: "btn-tema-oscuro",
@@ -572,7 +572,9 @@ fn rich_groups(tab: Tab) -> Vec<(&'static str, Rich)> {
 /// their two choices so every tab fits a window of 1280 points (F18-14b).
 fn line_width(group: &str) -> f32 {
     match group {
-        "Capas" | "Tema" => 96.0,
+        // «Capas» holds three: «Nodos» and «Edificios» on a row, «Halo» below (B4).
+        "Capas" => 120.0,
+        "Tema" => 96.0,
         "Objeto" | "Archivo" => 220.0,
         "Cámara" => 236.0,
         "Inspección" => 290.0,
@@ -1169,6 +1171,37 @@ mod tests {
             "folded, the view takes the panel's height: {folded} against {}",
             view_heights[0]
         );
+    }
+
+    /// B4 of Vista de cerca's review (CA-17): at 1280 × 800 what each group of each tab draws, its
+    /// buttons and its caption, lies inside the ribbon's panel (the group «Capas» with «Halo»
+    /// left its caption below the panel).
+    #[test]
+    fn b4_every_button_and_caption_of_every_group_lies_inside_the_panel() {
+        let mut rt = runtime(chain());
+        let mut outside = Vec::new();
+        for tab in Tab::ALL {
+            rt.state.ribbon = Ribbon::showing(tab);
+            rt.invalidate();
+            rt.frame(1.0 / 60.0);
+            rt.frame(1.0);
+            let panel = rect(&rt, "cinta-panel");
+            for e in rt.elements() {
+                let [x, y, w, h] = e.rect;
+                let in_a_group = e.path.contains("cinta-panel/grupo-");
+                if !in_a_group || e.exiting || w <= 0.0 || h <= 0.0 {
+                    continue;
+                }
+                let inside = x >= panel[0] - 0.5
+                    && y >= panel[1] - 0.5
+                    && x + w <= panel[0] + panel[2] + 0.5
+                    && y + h <= panel[1] + panel[3] + 0.5;
+                if !inside {
+                    outside.push(format!("{tab:?} › {} at {:?} in {panel:?}", e.path, e.rect));
+                }
+            }
+        }
+        assert!(outside.is_empty(), "{outside:#?}");
     }
 
     /// The captions of `tab`'s groups, buttons and rich ones.

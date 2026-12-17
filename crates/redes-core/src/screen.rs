@@ -3,7 +3,7 @@
 //! lines take the camera without naming [`crate::view`], which builds the painter's scene.
 
 /// Cámara orbital alrededor de un objetivo.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Camera {
     pub target: [f64; 3],
     /// Grados, sentido antihorario desde el este.
@@ -290,18 +290,58 @@ impl Proyector {
         da: f64,
         db: f64,
     ) -> Option<([f32; 2], [f32; 2])> {
-        let (a, b) = if da <= 0.05 && db <= 0.05 {
+        let (a, b) = if da <= NEAR_CUT_M && db <= NEAR_CUT_M {
             return None;
-        } else if da <= 0.05 {
-            (lerp3(a, b, (0.06 - da) / (db - da)), b)
-        } else if db <= 0.05 {
-            (a, lerp3(a, b, (0.06 - da) / (db - da)))
+        } else if da <= NEAR_CUT_M {
+            (lerp3(a, b, (NEAR_KEPT_M - da) / (db - da)), b)
+        } else if db <= NEAR_CUT_M {
+            (a, lerp3(a, b, (NEAR_KEPT_M - da) / (db - da)))
         } else {
             (a, b)
         };
         Some((self.project(a)?, self.project(b)?))
     }
+
+    /// Whether anything inside the local box `lo`–`hi` can land on screen within `margin_px` of
+    /// the viewport: false only when the whole box is behind the near cut or beyond one side of
+    /// the view widened by the margin (each side is a plane through the eye). A cheap test before
+    /// the work of projecting what the box holds.
+    pub(crate) fn may_see_box(&self, lo: [f64; 3], hi: [f64; 3], margin_px: f32) -> bool {
+        let half_w = (self.viewport[0] * 0.5 + margin_px) as f64;
+        let half_h = (self.viewport[1] * 0.5 + margin_px) as f64;
+        // Per corner: depth, and how far past each side plane (right, left, top, bottom) it is.
+        let mut all_behind = true;
+        let mut all_past = [true; 4];
+        for i in 0..8 {
+            let c = [
+                if i & 1 == 0 { lo[0] } else { hi[0] },
+                if i & 2 == 0 { lo[1] } else { hi[1] },
+                if i & 4 == 0 { lo[2] } else { hi[2] },
+            ];
+            let v = [c[0] - self.eye[0], c[1] - self.eye[1], c[2] - self.eye[2]];
+            let (z, x, y) = (
+                dot(v, self.forward),
+                dot(v, self.right) * self.focal,
+                dot(v, self.up) * self.focal,
+            );
+            all_behind &= z <= NEAR_CUT_M;
+            for (past, beyond) in all_past.iter_mut().zip([
+                x - half_w * z,
+                -x - half_w * z,
+                y - half_h * z,
+                -y - half_h * z,
+            ]) {
+                *past &= beyond > 0.0;
+            }
+        }
+        !all_behind && !all_past.contains(&true)
+    }
 }
+
+/// A segment end this near the camera, or behind it, is cut ([`Proyector::segmento`]) (m)...
+pub(crate) const NEAR_CUT_M: f64 = 0.05;
+/// ...at this depth (m).
+pub(crate) const NEAR_KEPT_M: f64 = 0.06;
 
 pub(crate) fn lerp3(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
     [

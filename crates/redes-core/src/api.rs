@@ -65,8 +65,8 @@ pub mod lote {
 /// The project's own checks against the rules the user brings (D4: nothing is computed).
 pub mod validar {
     pub use crate::validar::{
-        Hallazgo, Informe, REDES_REFERENCE, REGLAS, SUPPORT_TOLERANCE, Severidad,
-        regla_desconocida, rules_file_label, validar,
+        Hallazgo, Informe, REDES_REFERENCE, REGLAS, Severidad, regla_desconocida, rules_file_label,
+        validar,
     };
 }
 
@@ -252,10 +252,7 @@ pub mod reimportar {
 /// The app's own preferences, kept in the user's Redes folder and never in the `.redes` (VR-08,
 /// D-2 (a)).
 pub mod preferencias {
-    pub use crate::preferences::{
-        AppPreferences, PREFERENCES_ENV, PREFERENCES_MAX_BYTES, PREFERENCES_SCHEMA,
-        read_preferences, write_preferences,
-    };
+    pub use crate::preferences::{AppPreferences, read_preferences, write_preferences};
 }
 
 /// Differences between two projects.
@@ -320,8 +317,8 @@ pub mod biblioteca {
         altered_elements,
     };
     pub use crate::library_placement::{
-        ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, PlacedBy, damaged_copies,
-        drawn_piece_id, draws_element, element_pieces, element_placement, pinned_element_of,
+        ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, damaged_copies, drawn_piece_id,
+        draws_element, element_pieces, element_placement, pinned_element_of,
     };
     pub use crate::library_ref::REFERENCE_FORM;
     pub use crate::pinned_element::{

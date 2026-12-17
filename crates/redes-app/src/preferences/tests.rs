@@ -27,7 +27,7 @@ fn ca18_captures_never_reach_the_saved_preference() {
     ] {
         assert_eq!(
             file_at_launch(&args(capture), &[], both_set),
-            None,
+            Ok(None),
             "{capture:?}"
         );
         let mut by_hand = args(capture);
@@ -35,7 +35,7 @@ fn ca18_captures_never_reach_the_saved_preference() {
         let extra = args(&[PREFERENCES_OPTION, "rota.json"]);
         assert_eq!(
             file_at_launch(&by_hand, &extra, both_set),
-            Some(PathBuf::from("rota.json")),
+            Ok(Some(PathBuf::from("rota.json"))),
             "{by_hand:?}"
         );
     }
@@ -47,7 +47,7 @@ fn ca18_captures_never_reach_the_saved_preference() {
 fn ca19_the_window_finds_the_file_from_the_variable_else_under_appdata() {
     assert_eq!(
         file_at_launch(&[], &[], both_set),
-        Some(PathBuf::from("D:/prueba/preferencias.json"))
+        Ok(Some(PathBuf::from("D:/prueba/preferencias.json")))
     );
     let appdata_only = |key: &str| match key {
         PREFERENCES_ENV => Some(OsString::new()),
@@ -55,17 +55,50 @@ fn ca19_the_window_finds_the_file_from_the_variable_else_under_appdata() {
     };
     assert_eq!(
         file_at_launch(&[], &[], appdata_only),
-        Some(
+        Ok(Some(
             PathBuf::from("C:/Users/x/AppData/Roaming")
                 .join("Redes")
                 .join("preferencias.json")
-        )
+        ))
     );
-    assert_eq!(file_at_launch(&[], &[], |_| None), None);
+    assert_eq!(file_at_launch(&[], &[], |_| None), Ok(None));
+}
+
+/// B1 of the review (r1-adv-6): `--preferencias` needs a file that is not another option; without
+/// one, the launch says how to use it instead of taking the next option as a file.
+#[test]
+fn b1_preferencias_needs_a_file_that_is_not_another_option() {
+    for extra in [
+        &[PREFERENCES_OPTION][..],
+        &[PREFERENCES_OPTION, "--sin-halo"][..],
+        &[PREFERENCES_OPTION, ""][..],
+        &["cadena.redes", PREFERENCES_OPTION, "--snap", "x.png"][..],
+    ] {
+        let said = file_at_launch(&[], &args(extra), both_set).expect_err("refused");
+        assert!(
+            said.contains("--preferencias <archivo.json>"),
+            "{extra:?}: {said}"
+        );
+    }
+}
+
+/// B1 of the review (r1-adv-3): the file of `--preferencias` is never opened as the project, even
+/// a `.redes`; the project is still the loose `.redes`, before or after the option.
+#[test]
+fn b1_the_file_of_preferencias_is_never_the_project() {
+    let project = |extra: &[&str]| crate::requested_project(&args(extra));
     assert_eq!(
-        file_at_launch(&[], &args(&[PREFERENCES_OPTION]), both_set),
-        None,
-        "the option without its file names none"
+        project(&["cadena.redes", PREFERENCES_OPTION, "victima.redes"]),
+        Some(PathBuf::from("cadena.redes"))
+    );
+    assert_eq!(
+        project(&[PREFERENCES_OPTION, "victima.redes", "cadena.redes"]),
+        Some(PathBuf::from("cadena.redes"))
+    );
+    assert_eq!(project(&[PREFERENCES_OPTION, "victima.redes"]), None);
+    assert_eq!(
+        project(&["-p", "a.redes", PREFERENCES_OPTION, "b.redes"]),
+        Some(PathBuf::from("a.redes"))
     );
 }
 
@@ -93,6 +126,8 @@ fn ca19_an_unreadable_file_starts_with_the_halo_and_says_so() {
     assert!(notice.contains("ilegible"), "{notice}");
     assert!(notice.contains("preferencias.json"), "{notice}");
     assert!(notice.contains("JSON"), "the cause: {notice}");
+    assert!(notice.contains("no se guarda"), "{notice}");
+    assert_eq!(unreadable.file, None, "B1: the session keeps nothing in it");
     assert_eq!(
         storage.get(&file),
         Some(garbage),
@@ -128,4 +163,62 @@ fn notices_at_launch_are_joined() {
         joined(Some("a".into()), Some("b".into())).as_deref(),
         Some("a · b")
     );
+}
+
+/// Observation 1 of the review (r1-adv-5): the notice is in Spanish, gives the line and column of
+/// a JSON that does not read, ends with the file (the end the status bar keeps whole) and copies
+/// no value of it.
+#[test]
+fn obs1_the_notice_is_in_spanish_ends_with_the_file_and_copies_nothing() {
+    let file = PathBuf::from("C:/Users/alguien/AppData/Roaming/Redes/preferencias.json");
+    let broken = MemoryStorage::new().with(file.clone(), b"esto no es json".to_vec());
+    let notice = Remembered::read(&broken, Some(file.clone()))
+        .notice
+        .unwrap();
+    assert!(notice.contains("línea 1, columna 1"), "{notice}");
+    assert!(!notice.contains("expected"), "{notice}");
+    assert!(notice.ends_with(&file.display().to_string()), "{notice}");
+    let shown = crate::status_notice(&notice);
+    assert!(shown.starts_with("Preferencias ilegibles"), "{shown}");
+    assert!(
+        shown.ends_with("Redes/preferencias.json"),
+        "the bar shows the file: {shown}"
+    );
+
+    let hostile = format!(
+        "{{\"schema\": \"redes.preferencias/1\", \"halo\": \"ABC{}XYZ\"}}",
+        "\u{202e}".repeat(1300)
+    );
+    let storage = MemoryStorage::new().with(file.clone(), hostile.into_bytes());
+    let notice = Remembered::read(&storage, Some(file)).notice.unwrap();
+    assert!(
+        !notice.contains('\u{202e}') && !notice.contains("ABC"),
+        "{notice:?}"
+    );
+}
+
+/// The launch's preferences on a window: the remembered halo and its file; `--sin-halo` still
+/// wins; the notice goes after the window's own.
+#[test]
+fn ca19_the_launch_applies_the_remembered_halo_after_the_window_s_notice() {
+    let mut st = crate::State::open(redes_core::api::demos::cadena().unwrap(), None, None);
+    st.aviso = Some("del proyecto".into());
+    let file = PathBuf::from("Redes/preferencias.json");
+    Remembered {
+        file: Some(file.clone()),
+        preferences: AppPreferences { halo: false },
+        notice: Some("de las preferencias".into()),
+    }
+    .apply(&mut st);
+    assert!(!st.halo);
+    assert_eq!(st.preferences, Some(file));
+    assert_eq!(
+        st.aviso.as_deref(),
+        Some("del proyecto · de las preferencias")
+    );
+
+    let mut off = crate::State::open(redes_core::api::demos::cadena().unwrap(), None, None);
+    off.halo = false;
+    Remembered::read(&MemoryStorage::new(), None).apply(&mut off);
+    assert!(!off.halo, "--sin-halo still wins over the halo on");
 }

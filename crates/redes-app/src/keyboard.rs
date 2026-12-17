@@ -43,7 +43,7 @@ pub(crate) fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
         return true;
     }
     if is_halo_key(&ev.key) {
-        crate::selection_glow::toggle_halo(s);
+        crate::preferences::toggle_halo(s);
         return true;
     }
     let Some((d_azimuth, d_elevation)) = arrow_turn(&ev.key) else {

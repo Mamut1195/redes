@@ -671,13 +671,13 @@ fn the_focus_key_does_what_acercar_does() {
 /// picked.
 #[test]
 fn ca09_in_iso_the_app_picks_cl403_on_its_run_and_pz403_on_its_mark() {
-    // In a 1280 × 800 window the 40 m of CL-403 are 7 pt from 3.3 km and its middle falls on the
-    // far diamond of TF-001, which wins as the node's drawn mark (CA-09); on a 1920 × 1080 screen
-    // the middle of the run is clear of both ends.
+    // B2 of the review: in the launch's 1280 × 800 window the 40 m of CL-403 are 7 pt from 3.3 km
+    // and its middle falls on the far diamond of TF-001, a symbol, not its drawn piece: the run
+    // under the click wins.
     let iso = || {
         let mut st = versioned_chain();
         crate::camara_iso(&mut st);
-        window_sized(st, (1920.0, 1080.0))
+        window_sized(st, crate::WINDOW_SIZE)
     };
     let mut rt = iso();
     let p = rt.state.project.clone();
@@ -699,15 +699,16 @@ fn ca09_in_iso_the_app_picks_cl403_on_its_run_and_pz403_on_its_mark() {
         at
     };
     let on_run = in_window(&rt, middle);
-    for n in p.nodes.iter().filter(|n| !n.deleted) {
-        let rim = in_window(&rt, [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_rim]);
-        assert!(
-            // A far node is a diamond 3.6 pt from its centre.
-            (rim.0 - on_run.0).hypot(rim.1 - on_run.1) > 4.0,
-            "the middle of CL-403 is clear of {}'s mark",
-            n.code
-        );
-    }
+    let tf = p.node_by_code("TF-001").unwrap();
+    let tf_mark = in_window(
+        &rt,
+        [tf.pos.x - p.origin.x, tf.pos.y - p.origin.y, tf.z_rim],
+    );
+    assert!(
+        // A far node is a diamond 3.6 pt from its centre.
+        (tf_mark.0 - on_run.0).hypot(tf_mark.1 - on_run.1) < 6.0,
+        "the case of the review: the middle of CL-403 lies by TF-001's far diamond"
+    );
     click_at(&mut rt, on_run);
     assert_eq!(rt.state.sel.as_deref(), Some("CL-403"));
     assert_eq!(inspector_code(&rt).as_deref(), Some("CL-403"));
@@ -747,4 +748,74 @@ fn ca09_in_iso_the_app_picks_cl403_on_its_run_and_pz403_on_its_mark() {
         Some("CL-403"),
         "the filter hides it"
     );
+}
+
+/// B3 of the review (REN, D153): the selection grid is built once per camera at the first click;
+/// a click, which changes only the selection, keeps it for the next one, and it is built again
+/// only after the camera moves.
+#[test]
+fn b3_a_click_keeps_the_selection_grid_and_a_moved_camera_builds_it_again() {
+    let mut rt = window_over(chain_near_vl_111());
+    let point = on_the_pipe_from(&rt.state.project, "TB-112", "VL-111", 1.0);
+    let at = in_window(&rt, point);
+    click_at(&mut rt, at);
+    assert_eq!(rt.state.sel.as_deref(), Some("TB-112"));
+    let built = rt.state.rejilla.as_ref().map(|g| g.built_for.clone());
+    assert!(built.is_some(), "the click keeps the grid");
+
+    // The kept grid is swapped for one of a network with nothing: a click that used a grid built
+    // again would still pick TB-112.
+    let mut nothing = (*rt.state.project).clone();
+    nothing.nodes.iter_mut().for_each(|n| n.deleted = true);
+    nothing.links.iter_mut().for_each(|l| l.deleted = true);
+    let empty = api::escena::RejillaSeleccion::nueva(&nothing, &rt.state.cam);
+    rt.state.rejilla.as_mut().unwrap().grid = empty;
+    click_at(&mut rt, at);
+    assert_eq!(rt.state.sel, None, "the second click used the kept grid");
+    assert_eq!(
+        rt.state.rejilla.as_ref().map(|g| g.built_for.clone()),
+        built
+    );
+
+    rt.state.cam.orbit(0.001, 0.0);
+    rt.state.rebuild();
+    let at = in_window(&rt, point);
+    click_at(&mut rt, at);
+    assert_eq!(
+        rt.state.sel.as_deref(),
+        Some("TB-112"),
+        "a moved camera builds the grid again"
+    );
+    let grid = rt.state.rejilla.as_ref().expect("built at the click");
+    assert_eq!(grid.built_for, crate::GridKey::of(&rt.state));
+}
+/// CA-14 (app): the versioned chain opens in the app without Blender: its library reads, every
+/// link draws its baked segment and every node with a piece has it; nothing is told missing.
+#[test]
+fn ca14_the_app_opens_the_versioned_chain_with_every_baked_piece() {
+    let mut st = versioned_chain();
+    st.rebuild();
+    assert!(st.bib.is_some(), "the chain's library reads");
+    assert_eq!(st.aviso_modelos, None);
+    let pipes = st.tuberias();
+    let p = st.project.clone();
+    let without: Vec<&str> = p
+        .links
+        .iter()
+        .filter(|l| !l.deleted && !pipes.by_link.contains_key(&l.id))
+        .map(|l| l.code.as_str())
+        .collect();
+    assert!(
+        without.is_empty(),
+        "links drawn without their baked segment: {without:?}"
+    );
+    let (folder, library) = st.bib.clone().unwrap();
+    let placed = crate::modelos::instancias(&p, &folder, &library, &mut st.modelos);
+    let with_piece = p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted && n.modelo.is_some())
+        .count();
+    assert!(with_piece > 0);
+    assert_eq!(placed.len(), with_piece, "every node with a piece draws it");
 }

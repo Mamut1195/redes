@@ -124,15 +124,28 @@ fn banco_escena() {
 #[ignore]
 fn banco_rejilla_seleccion() {
     let red = red_sintetica(20_000);
-    for (nombre, cam) in [
-        ("rejilla 20k encuadrada", encuadre(&red)),
-        ("rejilla 20k de cerca", de_cerca(&red, 60.0)),
+    // B3 of Vista de cerca's review: the same network with 20 vertices a link, each run a
+    // candidate of its own.
+    let quebrada = with_vertices(red_sintetica(20_000), 20);
+    for (nombre, red, cam) in [
+        ("rejilla 20k encuadrada", &red, encuadre(&red)),
+        ("rejilla 20k de cerca", &red, de_cerca(&red, 60.0)),
+        (
+            "rejilla 20k encuadrada, 20 vértices",
+            &quebrada,
+            encuadre(&quebrada),
+        ),
+        (
+            "rejilla 20k de cerca, 20 vértices",
+            &quebrada,
+            de_cerca(&quebrada, 60.0),
+        ),
     ] {
         let mut ms = f64::INFINITY;
-        let mut rejilla = RejillaSeleccion::nueva(&red, &cam);
+        let mut rejilla = RejillaSeleccion::nueva(red, &cam);
         for _ in 0..15 {
             let t0 = Instant::now();
-            rejilla = std::hint::black_box(RejillaSeleccion::nueva(&red, &cam));
+            rejilla = std::hint::black_box(RejillaSeleccion::nueva(red, &cam));
             ms = ms.min(t0.elapsed().as_secs_f64() * 1000.0);
         }
         let mut peor = 0;
@@ -146,6 +159,28 @@ fn banco_rejilla_seleccion() {
             rejilla.len()
         );
     }
+}
+
+/// `p` with every link drawn through `vertices` vertices, zigzagging half a metre off its chord in
+/// plan: the drawn run is as many segments, each a candidate of the selection grid.
+fn with_vertices(mut p: Project, vertices: usize) -> Project {
+    for l in p.links.iter_mut().filter(|l| l.path.len() >= 2) {
+        let (a, b) = (l.path[0], *l.path.last().expect("two vertices"));
+        let length = a.p2().dist(b.p2()).max(1e-9);
+        let normal = [-(b.y - a.y) / length, (b.x - a.x) / length];
+        l.path = (0..vertices)
+            .map(|i| {
+                let mut q = a.lerp(b, i as f64 / (vertices - 1) as f64);
+                if i > 0 && i + 1 < vertices {
+                    let side = if i % 2 == 0 { 0.5 } else { -0.5 };
+                    q.x += normal[0] * side;
+                    q.y += normal[1] * side;
+                }
+                q
+            })
+            .collect();
+    }
+    p
 }
 
 /// De cerca, casi toda la red de 20k tramos cae fuera de pantalla: no se tesela ni se ordena.
@@ -208,6 +243,45 @@ fn la_rejilla_elige_como_el_recorrido_lineal_mirando_poco() {
         }
     }
     assert!(peor < 50, "de cerca un clic mira {peor} objetos");
+}
+
+/// CA-12 with links of 20 vertices (B3 of Vista de cerca's review): framed and close, every click
+/// of the test mesh picks what the linear walk picks without leaving anything out, and close up
+/// the grid measures only the links that can reach the view (the rest is left out before their
+/// drawn axis is made).
+#[test]
+fn ca12_with_20_vertices_a_link_the_grid_picks_as_the_whole_walk_and_measures_what_it_sees() {
+    let red = with_vertices(red_sintetica(2_000), 20);
+    let links = red.links.iter().filter(|l| !l.deleted).count();
+    for (name, cam) in [
+        ("encuadrada", encuadre(&red)),
+        ("de cerca", de_cerca(&red, 60.0)),
+    ] {
+        let rejilla = RejillaSeleccion::nueva(&red, &cam);
+        let mut aciertos = 0;
+        for y in (3..600).step_by(41) {
+            for x in (5..900).step_by(53) {
+                let at = [x as f32, y as f32];
+                let lineal = elegir_lineal(&red, &cam, at);
+                aciertos += lineal.is_some() as usize;
+                assert_eq!(
+                    rejilla.elegir(at).map(str::to_string),
+                    lineal,
+                    "{name}, clic en {at:?}"
+                );
+            }
+        }
+        assert!(aciertos > 0, "{name}: ningún clic sobre la red");
+        if name == "encuadrada" {
+            assert_eq!(rejilla.tramos_medidos(), links, "encuadrada, todo se ve");
+        } else {
+            assert!(
+                rejilla.tramos_medidos() * 10 < links,
+                "de cerca se miden {} de {links} tramos",
+                rejilla.tramos_medidos()
+            );
+        }
+    }
 }
 
 // Vista de cerca (VR-02): a click is measured against the run the painter draws, segment by

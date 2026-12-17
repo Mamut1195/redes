@@ -727,3 +727,129 @@ fn rules_saved_without_the_support_tolerance_read_its_reference() {
     assert_eq!(h["umbral"], 0.01, "{h}");
     assert_eq!(h["fuente_umbral"], "referencia de Redes, no norma", "{h}");
 }
+
+/// B5 of the review (`dat/proyecto-danado`): every piece `demo/biblioteca.json` cites is versioned
+/// beside the chain, its `.glb` and its breakdown.
+#[test]
+fn b5_every_piece_the_versioned_manifest_cites_is_beside_the_chain() {
+    let demo = repo().join("demo");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(demo.join("biblioteca.json")).unwrap()).unwrap();
+    let mut missing = Vec::new();
+    for piece in manifest["piezas"].as_array().unwrap() {
+        let glb = demo.join(piece["archivo"].as_str().unwrap());
+        let breakdown = glb.with_extension("despiece.json");
+        for file in [glb, breakdown] {
+            if !file.is_file() {
+                missing.push(file.display().to_string());
+            }
+        }
+    }
+    assert!(missing.is_empty(), "{REBAKE}: missing {missing:?}");
+}
+
+/// A copy of what `scripts/hornear-cadena.ps1` reads (the script, the recipes, the official layer
+/// and the chain in `demo/`) in a scratch folder, and a stand-in for `redes` that runs the real
+/// binary and then does `after` (PowerShell) once the last recipe is baked.
+fn script_bench(name: &str, after: &str) -> (PathBuf, PathBuf) {
+    let root = scratch_dir(name);
+    std::fs::create_dir_all(root.join("scripts")).unwrap();
+    std::fs::copy(
+        repo().join("scripts/hornear-cadena.ps1"),
+        root.join("scripts/hornear-cadena.ps1"),
+    )
+    .unwrap();
+    copy_tree(&repo().join("tools/blender"), &root.join("tools/blender"));
+    copy_tree(
+        &repo().join("biblioteca-oficial"),
+        &root.join("biblioteca-oficial"),
+    );
+    let chain = copy_the_chain(&format!("{name}-demo"));
+    copy_tree(chain.parent().unwrap(), &root.join("demo"));
+    let stand_in = root.join("redes-de-prueba.ps1");
+    std::fs::write(
+        &stand_in,
+        format!(
+            "$salida = & $env:REDES_REAL @args\n$codigo = $LASTEXITCODE\nif ($args -contains 'build_pipe') {{ {after} }}\n$salida\nexit $codigo\n"
+        ),
+    )
+    .unwrap();
+    (root, stand_in)
+}
+
+/// Runs the copied `hornear-cadena.ps1` with the stand-in for `redes`, without Blender.
+fn run_the_script(root: &Path, stand_in: &Path) -> (i32, String) {
+    let out = Command::new("pwsh")
+        .args(["-NoProfile", "-File"])
+        .arg(root.join("scripts/hornear-cadena.ps1"))
+        .arg("-Redes")
+        .arg(stand_in)
+        .current_dir(root)
+        .env("REDES_REAL", env!("CARGO_BIN_EXE_redes"))
+        .env("REDES_BLENDER", NO_BLENDER)
+        .env("REDES_BIBLIOTECA", root.join("compartida-ausente"))
+        .env_remove("REDES_RECETAS")
+        .output()
+        .expect("runs pwsh");
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (out.status.code().unwrap_or(-1), said)
+}
+
+/// The first piece `demo/biblioteca.json` cites, by its file name.
+fn first_cited_piece(demo: &Path) -> String {
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(demo.join("biblioteca.json")).unwrap()).unwrap();
+    let file = manifest["piezas"][0]["archivo"].as_str().unwrap();
+    Path::new(file)
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// B5 of the review (r1-adv-7): when a piece the baked chain cites is not among what the script
+/// copies to `demo/`, it fails (exit ≠ 0), says which, and leaves `demo/` as it was.
+#[test]
+fn b5_hornear_cadena_fails_and_leaves_demo_when_a_cited_piece_is_not_copied() {
+    let piece = first_cited_piece(&repo().join("demo"));
+    let (root, stand_in) = script_bench(
+        "vista-cerca-b5-falta",
+        &format!("Remove-Item -LiteralPath 'out/hornear-cadena/biblioteca/horneado/{piece}'"),
+    );
+    let before = files_of(&root.join("demo"));
+    let (code, said) = run_the_script(&root, &stand_in);
+    assert_ne!(code, 0, "{said}");
+    assert!(said.contains(&piece), "it names the piece: {said}");
+    assert_eq!(files_of(&root.join("demo")), before, "demo/ as it was");
+}
+
+/// B5 of the review (r1-adv-7, case B): a `demo/` without a piece its manifest cites is not «the
+/// same chain»: once the bake has the piece, the script puts it back in `demo/`.
+#[test]
+fn b5_hornear_cadena_puts_back_a_piece_demo_lacks() {
+    let piece = first_cited_piece(&repo().join("demo"));
+    let (root, stand_in) = script_bench("vista-cerca-b5-repone", "");
+    let versioned = root.join("demo/biblioteca/horneado").join(&piece);
+    let kept = root.join(&piece);
+    std::fs::rename(&versioned, &kept).unwrap();
+    // The stand-in for Blender: the bake finds the piece in its cache.
+    let stand_in_text = std::fs::read_to_string(&stand_in).unwrap().replace(
+        "$salida = ",
+        &format!(
+            "Copy-Item -LiteralPath '{}' 'out/hornear-cadena/biblioteca/horneado/' -ErrorAction SilentlyContinue\n$salida = ",
+            kept.display()
+        ),
+    );
+    std::fs::write(&stand_in, stand_in_text).unwrap();
+    let (code, said) = run_the_script(&root, &stand_in);
+    assert_eq!(code, 0, "{said}");
+    assert_eq!(
+        std::fs::read(&versioned).ok(),
+        Some(std::fs::read(&kept).unwrap()),
+        "the piece is back in demo/: {said}"
+    );
+}

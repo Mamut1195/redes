@@ -1,0 +1,48 @@
+cargo test -p redes-app -- b4_ ca09_in_iso b3_ b1_a_file ca14_the_app   (antes del arreglo; B3 en su primera forma: is_some tras el clic)
+
+     Running unittests src\main.rs (target\debug\deps\redes_app-d4ac3581ba5a543b.exe)
+
+running 5 tests
+test ribbon::tests::b4_every_button_and_caption_of_every_group_lies_inside_the_panel ... FAILED
+test selection_glow::tests::b1_a_file_not_read_as_preferences_is_never_written ... FAILED
+test inspector::tests::b3_a_click_keeps_the_selection_grid_and_a_moved_camera_builds_it_again ... FAILED
+test inspector::tests::ca09_in_iso_the_app_picks_cl403_on_its_run_and_pz403_on_its_mark ... FAILED
+test inspector::tests::ca14_the_app_opens_the_versioned_chain_with_every_baked_piece ... ok
+
+failures:
+
+---- ribbon::tests::b4_every_button_and_caption_of_every_group_lies_inside_the_panel stdout ----
+
+thread 'ribbon::tests::b4_every_button_and_caption_of_every_group_lies_inside_the_panel' (11644) panicked at crates\redes-app\src\ribbon.rs:1202:9:
+[
+    "View › kit-root/#0/#1/#1/marco/cinta/cinta-panel/grupo-Capas/#2 at [780.15625, 195.0, 58.953125, 13.125] in [296.0, 96.0, 976.0, 94.0]",
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- selection_glow::tests::b1_a_file_not_read_as_preferences_is_never_written stdout ----
+
+thread 'selection_glow::tests::b1_a_file_not_read_as_preferences_is_never_written' (35088) panicked at crates\redes-app\src\selection_glow\tests.rs:443:9:
+victima.redes: Preferencias ilegibles, el halo arranca encendido: <tmp>\redes-halo-archivo-ajeno-3380-0\victima.redes: pasa de 4096 bytes: no es un archivo de preferencias
+
+---- inspector::tests::b3_a_click_keeps_the_selection_grid_and_a_moved_camera_builds_it_again stdout ----
+
+thread 'inspector::tests::b3_a_click_keeps_the_selection_grid_and_a_moved_camera_builds_it_again' (23836) panicked at crates\redes-app\src\inspector\tests.rs:765:5:
+the click keeps the grid
+
+---- inspector::tests::ca09_in_iso_the_app_picks_cl403_on_its_run_and_pz403_on_its_mark stdout ----
+
+thread 'inspector::tests::ca09_in_iso_the_app_picks_cl403_on_its_run_and_pz403_on_its_mark' (15716) panicked at crates\redes-app\src\inspector\tests.rs:713:5:
+assertion `left == right` failed
+  left: Some("TF-001")
+ right: Some("CL-403")
+
+
+failures:
+    inspector::tests::b3_a_click_keeps_the_selection_grid_and_a_moved_camera_builds_it_again
+    inspector::tests::ca09_in_iso_the_app_picks_cl403_on_its_run_and_pz403_on_its_mark
+    ribbon::tests::b4_every_button_and_caption_of_every_group_lies_inside_the_panel
+    selection_glow::tests::b1_a_file_not_read_as_preferences_is_never_written
+
+test result: FAILED. 1 passed; 4 failed; 0 ignored; 0 measured; 309 filtered out; finished in 1.42s
+
+error: test failed, to rerun pass `-p redes-app --bin redes-app`

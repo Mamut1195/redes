@@ -1,7 +1,7 @@
 # Progreso: Vista de cerca (VR-01, VR-02, VR-03, VR-08)
 
 Rama de integración: `cambio/vista-de-cerca` (sale de `fabrica/retro-2026-12-16`; se entregan juntas)
-Estación actual: revisar, ronda 1: CAMBIOS REQUERIDOS (verify.md: B1–B5)
+Estación actual: revisar, arreglo de la ronda 2 en curso (verify.md: B1–B5 y observaciones 1–4)
 Siguiente paso: arreglo de la ronda 2 (B1–B5 y observaciones 1–4) · lanza: agente · puerta pendiente: ninguna hasta la 3
 Ronda de revisión: —
 
@@ -138,3 +138,25 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - 16/12, respuestas del orquestador a las dudas del ticket 08: (1) `--tree` tampoco lee la preferencia guardada: aceptado; (2) con `--preferencias <archivo>` la captura puede escribir ese archivo si un guion pulsa Halo: aceptado, es el archivo que se pasó; (3) el aviso de preferencias ilegibles se acorta y lo reemplaza el siguiente mensaje: ticket aparte en el cierre (con la observación UX-03 de la auditoría, barra que no pierde avisos); (4) de acuerdo.
 - 09 (16/12): la demo de la app (`demos/vista-de-cerca.app.json`) abre en el hallazgo `elemento_apoyo` de VL-111 (CA-03, CA-05), busca VL-111 (notas de CA-04), elige TB-112 con un clic (CA-06), apaga y enciende el halo (CA-17), pulsa **Acercar** (CA-11) y en isométrica deselecciona y elige CL-403 con clics (CA-09); CA-16 va en un segundo video. La vista de revisión tras una búsqueda queda más cerca en `--video` que en la prueba (3 m frente a 4,5 m en VL-111; 12 m frente a 18 m en CL-403; la prueba dibuja con el pintor, el video con la GPU; sin verificar por qué): los clics tras una búsqueda están donde los dos eligen lo mismo, comprobado con `--snap --tree` del guion recortado. Por eso el guion no hace clic en la marca de PZ-403 (CA-09 de nodo sigue en `inspector/tests.rs`).
 - 16/12, traspaso antes de reiniciar la PC: revisar ronda 1 en curso. Revisores de spec, ARQ/REN/DAT y UX/ING/SEG terminados (posibles bloqueantes: CA-09 a 1280 × 800, rejilla rehecha en cada clic, preferencias que sobrescriben un archivo ajeno; observaciones: grupo Capas desbordado, aviso en inglés, copias del pintor en seleccion, api con reexportaciones sin uso, dos dueños de la preferencia). Compuerta parcial en evidencia/r1-compuerta-parcial.txt: faltan 9 mutaciones, -Comprobar, regresion.py comparar y el release. Después: adversario, juez Sonnet, verify.md y arreglo de la ronda 2.
+- 16/12, arreglo de la ronda 2 (implementador nuevo), código y pruebas: rojo de cada prueba nueva en
+  `evidencia/r2-rojo-*.txt` (núcleo, app y `hornear-cadena`). B1: el núcleo no escribe sobre un archivo
+  que no se lee como `redes.preferencias/1` (`write_preferences` lo lee antes); la app no guarda en un
+  archivo ilegible (la sesión queda sin archivo y la barra dice «no se guarda»); `--preferencias` exige
+  un archivo que no sea otra opción (si no, sale con 2 y dice cómo usarla) y su valor nunca es el
+  proyecto (`requested_project`). Un solo dueño de la preferencia en la app (`preferences.rs`:
+  `PREFERENCES_ENV`, `--sin-halo`, `toggle_halo`, `Remembered::apply`); sin `cfg!(test)`: solo el
+  binario (`State::launch`, el `init` de `app_spec`) lee la preferencia, las pruebas abren con
+  `State::new`/`open`. Recuperar un rescate conserva el halo y su archivo. Observación 1: causa en
+  español con línea y columna, sin copiar el valor ajeno, y la ruta al final del aviso (el final es lo
+  que la barra deja entero). B2: el símbolo lejano de un nodo (`r_px < SYMBOL_BELOW_PX`, el mismo
+  umbral del pintor) cede al tramo más cercano al clic; la prueba de la app de CA-09 pasa a
+  `WINDOW_SIZE`. B3: la rejilla guarda la cámara y el proyecto para los que se armó (`GridKey`) y
+  `rebuild` ya no la tira; `candidates` descarta con la caja del tramo (`Proyector::may_see_box`)
+  antes de `drawn_axis`; `elegir_lineal` no descarta nada (la referencia). Observación 2: `seleccion`
+  usa `exaggerated_local`, `pipe_px`, `nodo_en_pantalla`/`node_radius_px`, `SYMBOL_BELOW_PX` y
+  `NEAR_CUT_M`/`NEAR_KEPT_M` del pintor (`pub(crate)`). Observación 3: fuera de `api` las
+  reexportaciones sin uso (`codegraph impact`). Observación 4: `-0.0` como umbral de apoyo se rechaza.
+  B4: «Capas» corre 120 pt antes de partir la fila (Nodos y Edificios arriba, Halo abajo). B5:
+  `hornear-cadena.ps1` comprueba que cada pieza citada (`.glb` y despiece) esté en la caché antes de
+  tocar `demo/` y que `demo/` las tenga iguales para decir «no cambia». Mutaciones reapuntadas y 19
+  nuevas en `scripts/mutar.ps1` (1221 patrones aplican). `check` rápido VERDE en 19,3 min.

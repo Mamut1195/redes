@@ -5287,8 +5287,8 @@ $mutaciones = @(
     @{
         Nombre = "filtro-lejos-sin-nombre"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'if r_px < 3\.0 && top_px\.is_some\(\) && !filtered \{'
-        Reemplazo = 'if r_px < 3.0 && top_px.is_some() {'
+        Patron = 'if r_px < SYMBOL_BELOW_PX && top_px\.is_some\(\) && !filtered \{'
+        Reemplazo = 'if r_px < SYMBOL_BELOW_PX && top_px.is_some() {'
         Prueba = "what_a_filter_leaves_is_named_from_afar"
         Paquete = "redes-app"
         Que = "callar de lejos el nombre de lo que el filtro deja a la vista (F18-21b)"
@@ -10289,7 +10289,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "clic-sin-exageracion"
-        Archivo = "crates/redes-core/src/seleccion.rs"
+        Archivo = "crates/redes-core/src/view.rs"
         Patron = '\(q\.z - zr\) \* k \+ zr\]'
         Reemplazo = '(q.z - zr) * k.min(1.0) + zr]'
         Destino = "escena"
@@ -10299,8 +10299,8 @@ $mutaciones = @(
     @{
         Nombre = "clic-nodo-gana-siempre"
         Archivo = "crates/redes-core/src/seleccion.rs"
-        Patron = 'on_mark\.or\(run\)\.or\(near_node\)'
-        Reemplazo = 'on_mark.or(near_node).or(run)'
+        Patron = 'on_piece\.or\(symbol_or_run\)\.or\(near_node\)'
+        Reemplazo = 'on_piece.or(near_node).or(symbol_or_run)'
         Destino = "escena"
         Prueba = "ca09_in_iso"
         Que = "el nodo a su alcance gana al tramo aunque el clic no caiga en su marca (vista de cerca, CA-09)"
@@ -10308,17 +10308,16 @@ $mutaciones = @(
     @{
         Nombre = "clic-tramo-gana-a-la-marca"
         Archivo = "crates/redes-core/src/seleccion.rs"
-        Patron = 'on_mark\.or\(run\)'
-        Reemplazo = 'run.or(on_mark)'
-        Destino = "escena"
-        Prueba = "ca09_in_iso"
+        Patron = 'on_piece\.or\(symbol_or_run\)'
+        Reemplazo = 'symbol_or_run.or(on_piece)'
+        Prueba = "b2_a_far_node_s_symbol_yields_to_the_run_under_the_click"
         Que = "el tramo gana aunque el clic caiga en la marca dibujada del nodo (vista de cerca, CA-09)"
     },
     @{
         Nombre = "clic-marca-sin-ancho"
         Archivo = "crates/redes-core/src/seleccion.rs"
-        Patron = '\.fold\(FAR_NODE_PX, f32::max\)'
-        Reemplazo = '.fold(FAR_NODE_PX, f32::min)'
+        Patron = 'let mark_px = top_radius\.max\(bottom_radius\)\.max\(FAR_NODE_PX\);'
+        Reemplazo = 'let mark_px = FAR_NODE_PX;'
         Destino = "escena"
         Prueba = "ca09_a_click_on_the_drawn_body"
         Que = "el nodo es un punto y no la pieza que se dibuja (vista de cerca, CA-09)"
@@ -10326,8 +10325,8 @@ $mutaciones = @(
     @{
         Nombre = "clic-marca-solo-tapa"
         Archivo = "crates/redes-core/src/seleccion.rs"
-        Patron = 'let bottom = if invert\[2\]\.is_finite\(\) \{ invert \} else \{ top \};'
-        Reemplazo = 'let bottom = top;'
+        Patron = 'let \(bottom, bottom_radius\) = if invert\[2\]\.is_finite\(\) \{'
+        Reemplazo = 'let (bottom, bottom_radius) = if false {'
         Destino = "escena"
         Prueba = "ca09_a_click_on_the_drawn_body"
         Que = "la marca del nodo es solo su tapa y no baja hasta la solera (vista de cerca, CA-09)"
@@ -10335,7 +10334,7 @@ $mutaciones = @(
     @{
         Nombre = "clic-sin-radio-del-tubo"
         Archivo = "crates/redes-core/src/seleccion.rs"
-        Patron = 'ALCANCE_TRAMO \+ pipe_radius_px\(radius_px_at_1_m, ia \+ \(ib - ia\) \* t\)'
+        Patron = 'ALCANCE_TRAMO \+ drawn_radius_px\(diameter_m, ia \+ \(ib - ia\) \* t, focal\)'
         Reemplazo = 'ALCANCE_TRAMO'
         Destino = "escena"
         Prueba = "ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe"
@@ -10344,7 +10343,7 @@ $mutaciones = @(
     @{
         Nombre = "clic-rejilla-sin-radio-del-tubo"
         Archivo = "crates/redes-core/src/seleccion.rs"
-        Patron = 'ALCANCE_TRAMO \+ pipe_radius_px\(radius_px_at_1_m, ia\.max\(ib\)\)'
+        Patron = 'ALCANCE_TRAMO \+ drawn_radius_px\(diameter_m, ia\.max\(ib\), focal\)'
         Reemplazo = 'ALCANCE_TRAMO'
         Destino = "escena"
         Prueba = "ca08_up_close_the_reach_starts_at_the_edge_of_the_drawn_pipe"
@@ -10406,7 +10405,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "halo-boton-no-cambia"
-        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Archivo = "crates/redes-app/src/preferences.rs"
         Patron = 's\.halo = !s\.halo;'
         Reemplazo = ''
         Prueba = "ca17_the_halo_button_turns_the_halo_and_its_light_off_and_back_on"
@@ -10433,8 +10432,8 @@ $mutaciones = @(
     },
     @{
         Nombre = "sin-halo-ignorado"
-        Archivo = "crates/redes-app/src/selection_glow.rs"
-        Patron = '!args\.iter\(\)\.any\(\|a\| a == "--sin-halo"\)'
+        Archivo = "crates/redes-app/src/preferences.rs"
+        Patron = '!args\.iter\(\)\.any\(\|a\| a == HALO_OFF_OPTION\)'
         Reemplazo = 'true'
         Prueba = "ca18_sin_halo_starts_without_the_halo"
         Paquete = "redes-app"
@@ -10483,8 +10482,8 @@ $mutaciones = @(
     @{
         Nombre = "preferencia-ilegible-apaga-el-halo"
         Archivo = "crates/redes-app/src/preferences.rs"
-        Patron = 'Some\(Err\(e\)\) => \(\s*AppPreferences::default\(\),'
-        Reemplazo = 'Some(Err(e)) => (AppPreferences { halo: false },'
+        Patron = 'Some\(Err\(e\)\) => Remembered \{\s*file: None,\s*preferences: AppPreferences::default\(\),'
+        Reemplazo = 'Some(Err(e)) => Remembered { file: None, preferences: AppPreferences { halo: false },'
         Prueba = "ca19_an_unreadable"
         Paquete = "redes-app"
         Que = "un archivo de preferencias ilegible arranca sin halo (vista de cerca, CA-19)"
@@ -10509,18 +10508,18 @@ $mutaciones = @(
     },
     @{
         Nombre = "preferencia-recordada-ignorada"
-        Archivo = "crates/redes-app/src/selection_glow.rs"
-        Patron = 'halo_at_launch\(args\) && remembered\.halo'
-        Reemplazo = 'halo_at_launch(args)'
+        Archivo = "crates/redes-app/src/preferences.rs"
+        Patron = 's\.halo = s\.halo && self\.preferences\.halo;'
+        Reemplazo = ''
         Prueba = "ca19_the_halo_at_launch_is_the_remembered_one"
         Paquete = "redes-app"
         Que = "el halo recordado no cuenta al arrancar (vista de cerca, CA-19)"
     },
     @{
         Nombre = "preferencia-no-se-guarda"
-        Archivo = "crates/redes-app/src/selection_glow.rs"
-        Patron = 'crate::preferences::remember_halo\(&storage, s\.preferences\.as_deref\(\), s\.halo\)'
-        Reemplazo = 'crate::preferences::remember_halo(&storage, None, s.halo)'
+        Archivo = "crates/redes-app/src/preferences.rs"
+        Patron = 'remember_halo\(&storage, s\.preferences\.as_deref\(\), s\.halo\)'
+        Reemplazo = 'remember_halo(&storage, None, s.halo)'
         Prueba = "ca19_turning_the_halo_off_is_remembered"
         Paquete = "redes-app"
         Que = "pulsar Halo no lo recuerda para el siguiente arranque (vista de cerca, CA-19)"
@@ -10533,6 +10532,174 @@ $mutaciones = @(
         Prueba = "fia_a_preference_that_cannot_be_written"
         Paquete = "redes-app"
         Que = "no poder guardar la preferencia no se avisa (vista de cerca, FIA)"
+    },
+    @{
+        Nombre = "preferencias-escribe-sobre-un-archivo-ajeno"
+        Archivo = "crates/redes-core/src/preferences.rs"
+        Patron = '\) -> Result<\(\), RedesError> \{\s*read_preferences\(storage, path\)\?;'
+        Reemplazo = ') -> Result<(), RedesError> {'
+        Prueba = "b1_nothing_is_written_over_a_file_not_read_as_preferences"
+        Que = "escribir las preferencias sobre un archivo que no se leyo como redes.preferencias/1 (revision de vista de cerca, B1)"
+    },
+    @{
+        Nombre = "preferencias-copia-el-valor-ajeno"
+        Archivo = "crates/redes-core/src/preferences.rs"
+        Patron = '\.ok_or_else\(\|\| "\\"halo\\" no es true ni false"\.to_string\(\)\)'
+        Reemplazo = '.ok_or_else(|| format!("\"halo\" no es true ni false: {halo}"))'
+        Prueba = "obs1_the_cause_is_in_spanish_and_copies_nothing_of_the_file"
+        Que = "el aviso de preferencias ilegibles copia el valor del archivo (revision de vista de cerca, observacion 1)"
+    },
+    @{
+        Nombre = "preferencias-causa-de-serde"
+        Archivo = "crates/redes-core/src/preferences.rs"
+        Patron = '\.map_err\(\|e\| format!\("no es JSON \(línea \{\}, columna \{\}\)", e\.line\(\), e\.column\(\)\)\)'
+        Reemplazo = '.map_err(|e| format!("no es JSON: {e}"))'
+        Prueba = "obs1_the_cause_is_in_spanish_and_copies_nothing_of_the_file"
+        Que = "la causa de un JSON roto sale en ingles, sin linea ni columna (revision de vista de cerca, observacion 1)"
+    },
+    @{
+        Nombre = "preferencia-ilegible-se-guarda"
+        Archivo = "crates/redes-app/src/preferences.rs"
+        Patron = 'Some\(Err\(e\)\) => Remembered \{\s*file: None,'
+        Reemplazo = 'Some(Err(e)) => Remembered { file: file.clone(),'
+        Prueba = "ca19_an_unreadable_file_starts_with_the_halo_and_says_so"
+        Paquete = "redes-app"
+        Que = "la sesion guarda en un archivo de preferencias que no se leyo (revision de vista de cerca, B1)"
+    },
+    @{
+        Nombre = "preferencias-toma-otra-opcion-por-archivo"
+        Archivo = "crates/redes-app/src/preferences.rs"
+        Patron = 'Some\(file\) if !file\.is_empty\(\) && !file\.starts_with\("--"\) =>'
+        Reemplazo = 'Some(file) if !file.is_empty() =>'
+        Prueba = "b1_preferencias_needs_a_file_that_is_not_another_option"
+        Paquete = "redes-app"
+        Que = "--preferencias --sin-halo crea un archivo llamado --sin-halo (revision de vista de cerca, B1)"
+    },
+    @{
+        Nombre = "preferencias-archivo-abierto-como-proyecto"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'else if a\.ends_with\("\.redes"\) && !preferences::is_preferences_value\(extra, i\) \{'
+        Reemplazo = 'else if a.ends_with(".redes") {'
+        Prueba = "b1_the_file_of_preferencias_is_never_the_project"
+        Paquete = "redes-app"
+        Que = "el archivo de --preferencias se abre como proyecto si termina en .redes (revision de vista de cerca, B1)"
+    },
+    @{
+        Nombre = "preferencia-aviso-pisa-el-del-proyecto"
+        Archivo = "crates/redes-app/src/preferences.rs"
+        Patron = 's\.aviso = joined\(s\.aviso\.take\(\), self\.notice\);'
+        Reemplazo = 's.aviso = self.notice;'
+        Prueba = "ca19_the_launch_applies_the_remembered_halo"
+        Paquete = "redes-app"
+        Que = "el aviso de preferencias borra el del proyecto al arrancar (revision de vista de cerca, B1)"
+    },
+    @{
+        Nombre = "rescate-pierde-el-halo"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'std::mem::swap\(&mut window\.halo, &mut self\.halo\);'
+        Reemplazo = ''
+        Prueba = "recover_keeps_the_halo_and_its_file"
+        Paquete = "redes-app"
+        Que = "Recuperar el rescate vuelve a encender el halo que el revisor apago (revision de vista de cerca, B1)"
+    },
+    @{
+        Nombre = "rejilla-en-cada-clic"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if self\.rejilla\.as_ref\(\)\.is_none_or\(\|g\| g\.built_for != key\) \{'
+        Reemplazo = 'if true {'
+        Prueba = "b3_a_click_keeps_the_selection_grid"
+        Paquete = "redes-app"
+        Que = "la rejilla de seleccion se arma en cada clic (revision de vista de cerca, B3)"
+    },
+    @{
+        Nombre = "rejilla-sobrevive-a-la-camara"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if self\.rejilla\.as_ref\(\)\.is_none_or\(\|g\| g\.built_for != key\) \{'
+        Reemplazo = 'if self.rejilla.is_none() {'
+        Prueba = "b3_a_click_keeps_the_selection_grid"
+        Paquete = "redes-app"
+        Que = "la rejilla de seleccion no se rehace al mover la camara (revision de vista de cerca, B3)"
+    },
+    @{
+        Nombre = "rejilla-no-descarta-nada"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'if cull && !may_be_seen\(l, &pr, &local, diameter_m\) \{'
+        Reemplazo = 'if cull && false {'
+        Destino = "escena"
+        Prueba = "ca12_with_20_vertices"
+        Que = "la rejilla mide el eje dibujado de todos los tramos, tambien los que no alcanzan la vista (revision de vista de cerca, B3)"
+    },
+    @{
+        Nombre = "rejilla-descarta-lo-que-se-ve"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'pr\.may_see_box\(lo, hi, ALCANCE_NODO\.max\(ALCANCE_TRAMO\) \+ 1\.0\)'
+        Reemplazo = 'pr.may_see_box(lo, hi, -300.0)'
+        Destino = "escena"
+        Prueba = "ca12_with_20_vertices"
+        Que = "la rejilla descarta tramos que un clic del lienzo podria elegir (revision de vista de cerca, B3)"
+    },
+    @{
+        Nombre = "caja-visible-sin-lados"
+        Archivo = "crates/redes-core/src/screen.rs"
+        Patron = '!all_behind && !all_past\.contains\(&true\)'
+        Reemplazo = '!all_behind'
+        Destino = "escena"
+        Prueba = "ca12_with_20_vertices"
+        Que = "la caja de un tramo fuera de un lado de la vista cuenta como visible (revision de vista de cerca, B3)"
+    },
+    @{
+        Nombre = "clic-simbolo-gana-al-tramo"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'Some\(if dr < ds \{ \(dr, r\) \} else \{ \(ds, s\) \}\)'
+        Reemplazo = 'Some((ds, s))'
+        Prueba = "b2_a_far_node_s_symbol_yields_to_the_run_under_the_click"
+        Que = "el simbolo lejano de un nodo gana al tramo bajo el clic (revision de vista de cerca, B2, CA-09)"
+    },
+    @{
+        Nombre = "clic-simbolo-como-pieza"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'symbol: top_radius < SYMBOL_BELOW_PX,'
+        Reemplazo = 'symbol: false,'
+        Prueba = "ca09_in_iso_the_app_picks_cl403"
+        Paquete = "redes-app"
+        Que = "el simbolo lejano de un nodo cuenta como su pieza dibujada (revision de vista de cerca, B2, CA-09 a 1280 x 800)"
+    },
+    @{
+        Nombre = "capas-no-cabe"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = '"Capas" => 120\.0,'
+        Reemplazo = '"Capas" => 96.0,'
+        Prueba = "b4_every_button_and_caption_of_every_group_lies_inside_the_panel"
+        Paquete = "redes-app"
+        Que = "el grupo Capas con Halo se sale de la cinta (revision de vista de cerca, B4)"
+    },
+    @{
+        Nombre = "hornear-cadena-sin-mirar-las-piezas"
+        Archivo = "scripts/hornear-cadena.ps1"
+        Patron = 'if \(\$faltan\.Count -gt 0\) \{'
+        Reemplazo = 'if ($false) {'
+        Prueba = "b5_hornear_cadena_fails_and_leaves_demo"
+        Paquete = "redes-cli"
+        Destino = "vista_de_cerca"
+        Que = "hornear-cadena sale con 0 aunque una pieza citada no este en lo que copia (revision de vista de cerca, B5)"
+    },
+    @{
+        Nombre = "hornear-cadena-atajo-sin-piezas"
+        Archivo = "scripts/hornear-cadena.ps1"
+        Patron = ' -and\s*\(& \$piezasIguales\)'
+        Reemplazo = ''
+        Prueba = "b5_hornear_cadena_puts_back_a_piece_demo_lacks"
+        Paquete = "redes-cli"
+        Destino = "vista_de_cerca"
+        Que = "hornear-cadena dice que demo/ no cambia aunque le falte una pieza que cita (revision de vista de cerca, B5)"
+    },
+    @{
+        Nombre = "umbral-apoyo-menos-cero"
+        Archivo = "crates/redes-core/src/base/validation_rules.rs"
+        Patron = 'if self\.elemento_apoyo_tolerancia_m\.is_sign_negative\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "obs4_a_negative_zero_threshold_is_refused"
+        Que = "el umbral de apoyo -0.0 se acepta y sale umbral -0.0 (revision de vista de cerca, observacion 4)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
