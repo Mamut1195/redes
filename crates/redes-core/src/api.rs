@@ -174,7 +174,7 @@ pub mod escena {
         pub use crate::scene_lod::{Focus, SceneDetail, reduced_model};
         pub use crate::scene3d::{
             DrawPlan, GPU_BUDGET, INSTANCE_BYTES, LOD_BOX, LOD_FULL, LOD_SIMPLE, LodMemory,
-            PlacedModel, PlanOptions, Scene, VERTEX_BYTES, plan_with, px_per_metre,
+            NearMesh, PlacedModel, PlanOptions, Scene, VERTEX_BYTES, plan_with, px_per_metre,
         };
     }
 }

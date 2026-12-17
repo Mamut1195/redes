@@ -7,6 +7,7 @@
 //! raíz lleva la rotación de Z-arriba (modelo) a Y-arriba (glTF).
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::geom::{P2, P3};
 use crate::glb::{GlbDocument, GlbNode, GlbPrimitive, Source, normal_de};
@@ -160,21 +161,56 @@ pub fn coarse_static_pipes(
     out
 }
 
-/// The links of [`coarse_static_pipes`] as the painter draws them close up: twelve sides and a
-/// joint every [`parts::separacion_juntas`] of their material (level 2, VR-04). The GPU scene
-/// draws them in the cells that are near on screen; no export reads them (D21).
-pub fn near_static_pipes(
+/// The level of a pipe the painter draws close up: twelve sides and a joint every
+/// [`parts::separacion_juntas`] of its material (see [`parts::tuberia_de_material`]).
+pub const NEAR_PIPE_LOD: u8 = 2;
+
+/// A straight stretch of a link the static geometry draws, in local coordinates (the origin is
+/// subtracted in `f64`, docs/15), with what [`parts::tuberia_de_material`] needs to draw it at any
+/// level.
+#[derive(Clone, Debug)]
+pub struct PipeRun {
+    pub from: P3,
+    pub to: P3,
+    pub outer_diameter_m: f32,
+    pub colour: parts::Material,
+    /// `attrs.material` of its link: it sets the spacing of the joints.
+    pub material: Arc<str>,
+}
+
+impl PipeRun {
+    /// Its pipe at `lod` ([`NEAR_PIPE_LOD`]: twelve sides and joints; 1: six sides; 0: three).
+    pub fn mesh(&self, lod: u8) -> parts::Mesh {
+        parts::tuberia_de_material(
+            self.from,
+            self.to,
+            self.outer_diameter_m,
+            lod,
+            self.colour,
+            &self.material,
+        )
+    }
+}
+
+/// The straight stretches of the links of [`coarse_static_pipes`] whose family is `visible`, for
+/// the cells the 3D view draws close up (VR-04): the GPU scene keeps them and builds the pipes of
+/// a cell at [`NEAR_PIPE_LOD`] only when a camera comes near. No export reads them (D21).
+pub fn near_pipe_runs(
     p: &Project,
     drawn_elsewhere: &std::collections::HashSet<crate::model::ElementId>,
     anchors: &crate::pipe_layout::NodeAnchors,
-) -> Malla {
-    let mut out = Malla::default();
+    visible: impl Fn(&str) -> bool,
+) -> Vec<PipeRun> {
     let pipes = StaticPipes {
         drawn_elsewhere,
         anchors,
     };
-    push_static_pipes(p, &mut out, &mut FamilyTable::default(), &pipes, 2);
-    out
+    let mut axis = Vec::new();
+    let mut runs = Vec::new();
+    for l in static_links(p, &pipes).filter(|l| visible(&l.family)) {
+        runs.extend(runs_of(p, l, anchors, &mut axis));
+    }
+    runs
 }
 
 fn push_static_triangles(
@@ -189,8 +225,48 @@ fn push_static_triangles(
     push_surroundings(p, con_terreno, out, families, &a_local);
 }
 
-/// The links the static geometry draws, at `lod` (2: twelve sides and joints; 1: six sides; 0:
-/// three, see [`parts::tuberia_de_material`]).
+/// The links the static geometry draws: alive, with a path, and not drawn elsewhere.
+fn static_links<'a>(
+    p: &'a Project,
+    pipes: &'a StaticPipes,
+) -> impl Iterator<Item = &'a crate::model::Link> {
+    p.links
+        .iter()
+        .filter(|l| !l.deleted && l.path.len() >= 2 && !pipes.drawn_elsewhere.contains(&l.id))
+}
+
+/// The straight stretches of `l` along its drawn axis (left in `axis`), which stops at the node
+/// walls as the painter draws it instead of crossing the manhole.
+fn runs_of<'a>(
+    p: &Project,
+    l: &crate::model::Link,
+    anchors: &crate::pipe_layout::NodeAnchors,
+    axis: &'a mut Vec<P3>,
+) -> impl Iterator<Item = PipeRun> + 'a {
+    let es_agua = l.family.starts_with("agua");
+    let colour = if es_agua {
+        parts::Material::new(0.34, 0.55, 0.82)
+    } else {
+        parts::Material::new(0.78, 0.62, 0.44)
+    };
+    // Eje = solera + DI/2; sección = diámetro exterior (F12-02).
+    let outer_diameter_m = l.diametro_exterior_m() as f32;
+    let material: Arc<str> = Arc::from(l.get("material").and_then(|v| v.as_str()).unwrap_or(""));
+    crate::pipe_layout::drawn_axis(p, l, anchors, axis);
+    let origin = p.origin;
+    // En local: construir tubos con coordenadas UTM en f32 los colapsa. `tuberia` devuelve esas
+    // mismas coordenadas locales (x, y) y la z absoluta: no hay que volver a restar el origen.
+    axis.windows(2).map(move |w| PipeRun {
+        from: P3::new(w[0].x - origin.x, w[0].y - origin.y, w[0].z),
+        to: P3::new(w[1].x - origin.x, w[1].y - origin.y, w[1].z),
+        outer_diameter_m,
+        colour,
+        material: Arc::clone(&material),
+    })
+}
+
+/// The links the static geometry draws, at `lod` ([`NEAR_PIPE_LOD`]: twelve sides and joints; 1:
+/// six sides; 0: three, see [`parts::tuberia_de_material`]).
 fn push_static_pipes(
     p: &Project,
     out: &mut Malla,
@@ -199,38 +275,16 @@ fn push_static_pipes(
     lod: u8,
 ) {
     let mut axis = Vec::new();
-    for l in p.links.iter().filter(|l| !l.deleted) {
-        if l.path.len() < 2 || pipes.drawn_elsewhere.contains(&l.id) {
-            continue;
-        }
-        let es_agua = l.family.starts_with("agua");
-        let mat = if es_agua {
-            parts::Material::new(0.34, 0.55, 0.82)
-        } else {
-            parts::Material::new(0.78, 0.62, 0.44)
-        };
-        // Eje = solera + DI/2; sección = diámetro exterior (F12-02).
-        let d_ext = l.diametro_exterior_m() as f32;
-        let material = l.get("material").and_then(|v| v.as_str()).unwrap_or("");
+    for l in static_links(p, pipes) {
         let family = families.id(out, &l.family);
-        // Stops at the node walls, as the painter draws it, instead of crossing the manhole.
-        crate::pipe_layout::drawn_axis(p, l, pipes.anchors, &mut axis);
-        for w in axis.windows(2) {
-            // En local: construir tubos con coordendas UTM en f32 los colapsa.
-            let wa = P3::new(w[0].x - p.origin.x, w[0].y - p.origin.y, w[0].z);
-            let wb = P3::new(w[1].x - p.origin.x, w[1].y - p.origin.y, w[1].z);
-            let malla = parts::tuberia_de_material(wa, wb, d_ext, lod, mat, material);
-            for tri in &malla.tris {
-                // `tuberia` ya devuelve coordenadas locales (x,y) y z absoluta: no hay que
-                // volver a restar el origen.
-                let pos = tri.p.map(|v| [v[0], v[1], v[2]]);
-                out.tris.push(Triangulo {
-                    pos,
-                    normal: normal_de(pos),
+        for run in runs_of(p, l, pipes.anchors, &mut axis) {
+            out.tris
+                .extend(run.mesh(lod).tris.iter().map(|tri| Triangulo {
+                    pos: tri.p,
+                    normal: normal_de(tri.p),
                     color: [tri.color[0], tri.color[1], tri.color[2]],
                     familia: family,
-                });
-            }
+                }));
         }
     }
 }

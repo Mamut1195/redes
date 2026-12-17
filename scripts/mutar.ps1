@@ -3154,8 +3154,8 @@ $mutaciones = @(
     @{
         Nombre = "celda-cercana-de-seis-caras"
         Archivo = "crates/redes-core/src/scene3d.rs"
-        Patron = '_ => self\.near,'
-        Reemplazo = '_ => self.mesh,'
+        Patron = 'if level == LOD_FULL && batch\.near_triangles > 0 \{'
+        Reemplazo = 'if level > LOD_FULL && batch.near_triangles > 0 {'
         Prueba = "ca01_the_cells_of_vl110_draw_the_painters_full_pipe_close_up"
         Destino = "respaldo_visual"
         Que = "el nivel cercano de la celda vuelve a dar la malla de seis caras (VR-04, CA-01)"
@@ -3163,8 +3163,8 @@ $mutaciones = @(
     @{
         Nombre = "celda-cercana-sin-juntas"
         Archivo = "crates/redes-core/src/gltf.rs"
-        Patron = 'push_static_pipes\(p, &mut out, &mut FamilyTable::default\(\), &pipes, 2\);'
-        Reemplazo = 'push_static_pipes(p, &mut out, &mut FamilyTable::default(), &pipes, 1);'
+        Patron = 'pub const NEAR_PIPE_LOD: u8 = 2;'
+        Reemplazo = 'pub const NEAR_PIPE_LOD: u8 = 1;'
         Prueba = "ca01_the_cells_of_vl110_draw_the_painters_full_pipe_close_up"
         Destino = "respaldo_visual"
         Que = "armar los tubos cercanos de la escena a nivel 1, sin juntas ni doce caras (VR-04, CA-01)"
@@ -3181,11 +3181,109 @@ $mutaciones = @(
     @{
         Nombre = "celdas-cercanas-sin-contar"
         Archivo = "crates/redes-core/src/scene3d.rs"
-        Patron = 'plan\.near_batches \+= usize::from\(level == LOD_FULL\);'
-        Reemplazo = 'plan.near_batches += usize::from(false);'
+        Patron = 'plan\.near_batches \+= 1;'
+        Reemplazo = 'plan.near_batches += 0;'
         Prueba = "ca01_under_a_lowered_budget_the_near_level_gives_way_far_from_the_pivot"
         Destino = "respaldo_visual"
         Que = "el plan no cuenta las celdas dibujadas en el nivel cercano (VR-04)"
+    }
+    @{
+        Nombre = "celda-cercana-armada-al-cargar"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'if !mesh\.is_empty\(\) \{\r?\n(\s+)self\.near_runs\.push\(run\);'
+        Reemplazo = 'if !mesh.is_empty() {
+$1self.add_indexed(mesh.tris.iter().map(|t| (t.p, normal_of(t.p), [t.color[0], t.color[1], t.color[2]])));
+$1self.near_runs.push(run);'
+        Prueba = "ca04_a_new_scene_holds_no_near_mesh"
+        Destino = "respaldo_visual"
+        Que = "la malla cercana de toda la red se arma y se guarda en la escena al cargar (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "celda-cercana-de-otra-celda"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '\.filter\(\|t\| self\.batch_grid\.cell_of\(&t\.p\) == usize::from\(batch\.grid_cell\)\);'
+        Reemplazo = '.filter(|t| self.batch_grid.cell_of(&t.p) < GRID_SIDE * GRID_SIDE);'
+        Prueba = "ca01_the_near_pipes_built_on_demand_are_the_ones_built_at_load"
+        Destino = "respaldo_visual"
+        Que = "la malla cercana de una celda trae los triangulos de sus tramos que caen en otras celdas (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "celda-cercana-sin-tope-por-plan"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'else if built == 0 \|\| built \+ triangles <= limits\.build_per_plan \{'
+        Reemplazo = 'else if built == 0 || built + triangles <= limits.build_per_plan.max(u64::MAX) {'
+        Prueba = "ca04_a_plan_builds_a_bounded_share_of_the_near_pipes"
+        Destino = "respaldo_visual"
+        Que = "un plan arma de golpe todas las mallas cercanas que pide, sin tope por cuadro (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "celda-cercana-sin-soltar"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '\*kept = None;'
+        Reemplazo = 'let _ = kept;'
+        Prueba = "ca04_near_pipes_are_built_when_a_plan_draws_them_and_let_go_after"
+        Destino = "respaldo_visual"
+        Que = "la malla cercana de una celda no se suelta cuando el plan deja de dibujarla (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "celda-cercana-rearmada-en-cada-plan"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'memory\.near\[cell\] = Some\(Arc::clone\(&mesh\)\);'
+        Reemplazo = 'memory.near[cell] = None;'
+        Prueba = "ca04_near_pipes_are_built_when_a_plan_draws_them_and_let_go_after"
+        Destino = "respaldo_visual"
+        Que = "la malla cercana no se guarda entre planes y se vuelve a armar en cada cuadro (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "celda-cercana-sin-tope-de-memoria"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'if resident \+ triangles > limits\.resident \{'
+        Reemplazo = 'if resident + triangles > limits.resident.max(u64::MAX) {'
+        Prueba = "scene3d::tests::ca04_the_near_pipes_kept_at_once_are_bounded"
+        Que = "las mallas cercanas guardadas a la vez no tienen tope de memoria (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "celda-cercana-sin-peso-del-pivote"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'f64::from\(size\) \* options\.focus\.map_or\(1\.0, at_pivot\)'
+        Reemplazo = 'f64::from(size) * options.focus.map_or(1.0, at_pivot).min(1.0)'
+        Prueba = "scene3d::tests::ca04_the_near_pipes_kept_at_once_are_bounded"
+        Que = "las mallas cercanas se reparten sin el peso del pivote (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "celda-cercana-de-otra-escena"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = ' \|\| self\.near_scene != scene_id \{'
+        Reemplazo = ' {'
+        Prueba = "scene3d::tests::the_near_pipes_of_another_scene_are_not_drawn"
+        Que = "una memoria dibuja en una escena las mallas cercanas de otra de la misma forma (VR-04)"
+    }
+    @{
+        Nombre = "cerca-sin-dibujar-en-la-gpu"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = '(\s+)draw_near_cells\(&mut pass, b, plan\);'
+        Reemplazo = '$1let _ = draw_near_cells;'
+        Prueba = "ca01_the_near_pipes_of_a_plan_are_uploaded_drawn_and_let_go"
+        Paquete = "redes-app"
+        Que = "el pase GPU no dibuja las mallas cercanas que trae el plan (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "cerca-sin-soltar-en-la-gpu"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'b\.near\.retain\(\|cell, held\| drawn\(\*cell, &held\.mesh\)\);'
+        Reemplazo = 'b.near.retain(|cell, held| drawn(*cell, &held.mesh) || true);'
+        Prueba = "ca01_the_near_pipes_of_a_plan_are_uploaded_drawn_and_let_go"
+        Paquete = "redes-app"
+        Que = "el pase GPU no suelta los buferes de una celda que el plan ya no dibuja de cerca (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "cerca-captura-sin-esperar"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'let mut plans_left = if all \{ self\.scene\.batches\.len\(\) \} else \{ 1 \};'
+        Reemplazo = 'let mut plans_left = if all { 1 } else { 1 };'
+        Prueba = "ca04_near_pipes_come_a_share_per_frame_and_all_at_once_for_a_capture"
+        Paquete = "redes-app"
+        Que = "una captura no espera a todas las mallas cercanas antes de su cuadro (VR-04, CA-04)"
     }
     @{
         Nombre = "modelo-caja-sin-girar"

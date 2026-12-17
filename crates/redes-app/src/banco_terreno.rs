@@ -802,7 +802,7 @@ fn light_cost(
     compositor.set_srgb_blend(Some(true));
     compositor.ensure(&gpu.device, &gpu.queue, size, crate::lighting::HDR);
     compositor.upload_scene(&gpu.device, &gpu.queue, scene);
-    compositor.upload_plan(&gpu.queue, &geom.plan);
+    compositor.upload_plan(&gpu.device, &gpu.queue, &geom.plan);
     let mut light = FrameLight::default();
     light.ensure(&gpu.device, &gpu.queue, None, size, gpu.format, true);
     let (w, h) = (size.0 as f32, size.1 as f32);
@@ -1311,7 +1311,7 @@ impl Gpu {
         compositor: &mut crate::gpu3d::Compositor3d,
         geom: &crate::gpu3d::Geometry,
     ) -> Result<(), String> {
-        compositor.upload_plan(&self.queue, &geom.plan);
+        compositor.upload_plan(&self.device, &self.queue, &geom.plan);
         compositor.prepare_works_window(
             &self.device,
             &self.queue,

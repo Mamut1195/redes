@@ -119,3 +119,86 @@ referencia, umbrales vigentes de F21-12:
 
 A 2,5 m dibuja el nivel cercano, a 40 m el de seis caras y a 200 m ya el de tres: el «a 200 m seis
 caras» de CA-01 no se da con los umbrales vigentes (la prueba usa 40 m).
+
+# Tercera versión: malla cercana bajo demanda
+
+Fecha: 17/12/2026. Código: árbol de trabajo de `cambio/respaldo-visual` sobre `90cf1cae` (decisión de
+Jonnathan: la malla cercana se arma solo en las celdas cerca de la cámara). Al armar la escena cada
+celda guarda lo que no es tubo, los tubos de seis caras y los de tres, como en `main`; del nivel
+cercano solo guarda cuántos triángulos tendría y qué tramos rectos lo forman (en CPU, fuera de los
+bytes de GPU). La malla de 12 caras con juntas de una celda se arma cuando un plan de dibujo la pide,
+se sube en búferes propios de la celda y se suelta cuando un plan deja de dibujarla.
+
+## Banco de 20 000 tramos
+```
+cargo test --release -p redes-core --test banco -- --nocapture --test-threads=1
+```
+
+| Medida | `main` | 1.ª versión | 2.ª versión | 3.ª versión | Tope |
+|---|---|---|---|---|---|
+| Armar la escena GPU (`malla3d`, una corrida) | 196,9 ms | 720,9 ms | 727,3 ms | **351,2 ms** | < 1 000 ms: cumple |
+| Escena GPU | 42,7 MB | 146,9 MB | 146,9 MB | **42,7 MB** | presupuesto 512 MB, sin aviso: cumple |
+| Bytes por objeto | 2 216,2 | 7 625,0 | 7 625,0 | **2 216,2** | < 4 000: cumple |
+| Escena GPU de 5k tramos | 11,0 MB | 37,8 MB | 37,8 MB | 11,0 MB | — |
+| Primer cuadro `--snap --scene iso`, mediana de 5 | 2 404,97 ms (medida de `01-antes.md`); 2 754,76 ms (vuelto a medir en esta sesión) | 3 042,92 ms | 3 117,30 ms | **2 831,21 ms** | ≤ +20 %: cumple (ver abajo) |
+
+El banco pasa (`2 passed; 0 failed; 5 ignored`). Lo que sube armar la escena frente a `main`
+(+154 ms) es contar los triángulos del nivel cercano de cada celda: se genera la malla de 12 caras
+de cada tramo recto una vez, sin guardarla, para que el presupuesto de triángulos y el reparto por
+celda sepan cuánto pesa el nivel antes de armarlo.
+
+## Primer cuadro de `--snap --scene iso` con 20 000 tramos
+Mismas órdenes que `01-antes.md`. La máquina estaba más lenta que cuando se midió `01-antes.md`
+(la cadena sin hornear, con 120 objetos, da hoy un primer cuadro de ~2 460 ms en `main`), así que
+`main` se volvió a medir en la misma sesión, alternando una corrida de cada binario. El binario de
+`main` es el que la sesión anterior copió aparte antes de compilar la rama (fechado entre el commit
+de la spec y la primera versión); no se recompiló `main` para comprobarlo.
+
+| Corrida | `main` (ms) | 3.ª versión (ms) |
+|---|---|---|
+| 1 | 2 792,59 | 2 777,67 |
+| 2 | 2 672,89 | 2 884,54 |
+| 3 | 2 754,76 | 2 820,55 |
+| 4 | 2 777,32 | 2 873,23 |
+| 5 | 2 722,11 | 2 831,21 |
+| **Mediana** | **2 754,76** | **2 831,21** (+2,8 %) |
+
+Otras dos series de cinco de la 3.ª versión en la misma sesión, sin `main` al lado: mediana
+3 026,25 ms (la primera, con la máquina recién salida de compilar: 3 117,35 · 3 026,25 · 3 025,87 ·
+2 992,74 · 3 048,82) y 2 852,20 ms (2 863,51 · 2 840,00 · 2 852,20 · 2 830,59 · 2 885,05).
+Contra el tope absoluto que sale de la mediana de `01-antes.md` (2 404,97 × 1,2 = 2 885,96 ms) la
+primera serie lo pasa y las otras dos no; contra `main` medido al lado la subida es +2,8 %. El
+ruido de la máquina entre series (~200 ms) es mayor que la diferencia entre `main` y la rama.
+Compilar con o sin `CARGO_INCREMENTAL` no cambia la medida (medianas 2 873,01 y 2 852,20 ms).
+22 730 instancias, como en `main`: en `iso` ninguna celda pide el nivel cercano.
+
+## Costo de armar y subir la malla cercana al acercarse
+Plan de dibujo en release (prueba temporal, no versionada; lienzo 742 × 714, detalle de referencia):
+
+| Escena y cámara | Plan que arma (ms) | Planes siguientes (ms) | Celdas cercanas | Triángulos cercanos | Bytes subidos |
+|---|---|---|---|---|---|
+| Cadena, VL-110 a 2,5 m | 0,17 – 0,26 | 0,004 – 0,009 | 1 | 396 | 34 128 |
+| Cadena, VL-110 a 40 m | 0,28 | 0,005 | 1 | 528 | 46 584 |
+| Banco 20k, CL-50-100 a 2,5 m | 4,4 – 5,2 | 0,24 – 0,30 | 2 | 10 400 | 916 296 |
+| Banco 20k, CL-50-100 a 15 m | 4,8 | 0,25 – 0,27 | 2 | 10 400 | 916 296 |
+| Banco 20k, CL-50-100 a 40 m | 10,2 | 0,38 – 0,40 | 3 | 15 750 | 1 381 392 |
+
+El plan lejano del banco (ninguna celda cercana) tarda 1,9 – 2,9 ms. En toda la red del banco el
+nivel cercano serían 1 286 566 triángulos; de cerca se arman 10 400 – 15 750.
+
+Primer cuadro de la captura de cerca (`--snap --scene validar --objeto <código> --sin-terreno
+--distancia 2.5`, GPU, cinco corridas alternadas, mediana): cadena en VL-110, `main` 2 461,84 ms y
+rama 2 479,29 ms (+0,7 %); banco 20k en CL-50-100, `main` 2 738,79 ms y rama 2 805,65 ms (+2,4 %).
+Las cinco capturas de la rama son idénticas byte a byte (la captura espera a que no quede ninguna
+celda cercana por armar) y distintas de la de `main` (624 triángulos de malla frente a 336).
+
+## Límites
+- Por plan: `NEAR_BUILD_TRIANGLES_PER_PLAN` = 20 000 triángulos armados (la primera celda se arma
+  siempre). Las celdas que esperan se dibujan con seis caras y llegan en los cuadros siguientes; la
+  ventana replanifica una vez por cuadro mientras quede alguna.
+- De memoria: `NEAR_RESIDENT_TRIANGLES` = 600 000 triángulos cercanos guardados a la vez (~50 MB a
+  ~84 B por triángulo); pasado el tope, las celdas de menor prioridad (tamaño en pantalla por peso
+  del pivote) se quedan en seis caras. Además siguen valiendo el presupuesto de triángulos del
+  detalle y la histéresis de F21-12.
+- Sin verificar: el tiempo de un cuadro en la ventana interactiva al orbitar (solo se midió el plan
+  en el núcleo y el primer cuadro de `--snap`).

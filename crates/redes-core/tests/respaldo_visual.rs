@@ -10,15 +10,17 @@ use redes_core::api::cantidades::{ALL_QUANTITIES, a_csv, bill_csv, project_bill,
 use redes_core::api::exportar::{
     DxfExtras, ExportScope, GeojsonExport, OpcionesGltf, dxf_text, exportar_glb, geojson_text,
 };
-use redes_core::api::{Project, demos, perfil, validar};
+use redes_core::api::{
+    Comando, FuentesMemoria, ImportedFile, Project, aplicar_con, demos, perfil, validar,
+};
 use redes_core::geom::P3;
 use redes_core::mallas::CachePiezas;
 use redes_core::parts::{Material, tuberia_de_material};
 use redes_core::pipe_layout::drawn_axis_local;
 use redes_core::scene_lod::Focus;
 use redes_core::scene3d::{
-    DrawPlan, GPU_BUDGET, LOD_BOX, LOD_FULL, LOD_SIMPLE, Lod, LodMemory, PlanOptions, Scene,
-    SceneDetail, plan_with, px_per_metre,
+    DrawPlan, GPU_BUDGET, LOD_BOX, LOD_FULL, LOD_SIMPLE, Lod, LodMemory,
+    NEAR_BUILD_TRIANGLES_PER_PLAN, PlanOptions, Scene, SceneDetail, plan_with, px_per_metre,
 };
 use redes_core::view::{Camera, Layers};
 
@@ -122,17 +124,35 @@ fn plan_at(
     plan_with(scene, vp, px_per_metre(cam), &options, memory)
 }
 
+/// [`plan_at`] again until no cell waits for its near pipes: a plan builds a share of them and
+/// draws the others six-sided meanwhile, as the window does frame after frame (and a capture
+/// before its only frame).
+fn settled_plan(
+    scene: &Scene,
+    shot: &(Camera, [f32; 16]),
+    detail: SceneDetail,
+    focus: Option<[f64; 3]>,
+    memory: &mut LodMemory,
+) -> DrawPlan {
+    for _ in 0..=scene.batches.len() {
+        let plan = plan_at(scene, shot, detail, focus, memory);
+        if plan.near_pending == 0 {
+            return plan;
+        }
+    }
+    panic!("the near pipes never finish arriving");
+}
+
 /// The level a plan draws a cell at, if it draws it: by the mesh it draws.
 fn level_of(scene: &Scene, plan: &DrawPlan, cell: usize) -> Option<Lod> {
+    if plan.near_draws.iter().any(|d| d.cell == cell) {
+        return Some(LOD_FULL);
+    }
     let b = &scene.batches[cell];
-    [
-        (LOD_BOX, b.coarse),
-        (LOD_SIMPLE, b.mesh),
-        (LOD_FULL, b.near),
-    ]
-    .into_iter()
-    .find(|(_, mesh)| plan.draws.iter().any(|d| d.mesh == *mesh))
-    .map(|(level, _)| level)
+    [(LOD_BOX, b.coarse), (LOD_SIMPLE, b.mesh)]
+        .into_iter()
+        .find(|(_, mesh)| plan.draws.iter().any(|d| d.mesh == *mesh))
+        .map(|(level, _)| level)
 }
 
 type Key = [i64; 9];
@@ -148,9 +168,15 @@ fn key(t: &[[f32; 3]; 3]) -> Key {
 /// The triangles the painter gives the pipes of VL-110 at its full level (`view::dibujar_tramo`
 /// with `lod` 2, without the vertical exaggeration), on the same drawn axis.
 fn painter_full_pipes(p: &Project) -> Vec<[[f32; 3]; 3]> {
+    painter_full_pipes_of(p, PIPES.map(|code| p.link_by_code(code).expect("the pipe")))
+}
+
+fn painter_full_pipes_of<'a>(
+    p: &Project,
+    links: impl IntoIterator<Item = &'a redes_core::model::Link>,
+) -> Vec<[[f32; 3]; 3]> {
     let mut out = Vec::new();
-    for code in PIPES {
-        let l = p.link_by_code(code).expect("the pipe");
+    for l in links {
         let material = l.get("material").and_then(|v| v.as_str()).unwrap_or("");
         let axis = drawn_axis_local(p, l, &Default::default());
         for w in axis.windows(2) {
@@ -186,8 +212,9 @@ fn valve_cells(p: &Project, scene: &Scene) -> Vec<usize> {
 }
 
 /// CA-01: at 2.5 m from VL-110 the cells of TB-110 and TB-111 draw their near level, whose pipes
-/// are the painter's full ones (twelve sides and a joint at the spacing of their material); at
-/// [`MIDDLE_M`] the same cells draw the six-sided pipes, and in the iso view the three-sided ones.
+/// are the painter's full ones (twelve sides and a joint at the spacing of their material) and
+/// come in the plan; at [`MIDDLE_M`] the same cells draw the six-sided pipes, and in the iso view
+/// the three-sided ones.
 #[test]
 fn ca01_the_cells_of_vl110_draw_the_painters_full_pipe_close_up() {
     let p = unbaked_chain();
@@ -222,18 +249,35 @@ fn ca01_the_cells_of_vl110_draw_the_painters_full_pipe_close_up() {
     );
 
     let target = valve_on_axis(&p);
+    let plan_of = |shot: &(Camera, [f32; 16])| {
+        let mut memory = LodMemory::default();
+        settled_plan(&scene, shot, SceneDetail::REFERENCE, None, &mut memory)
+    };
     let levels_at = |shot: &(Camera, [f32; 16])| -> Vec<Option<Lod>> {
-        let plan = plan_at(
-            &scene,
-            shot,
-            SceneDetail::REFERENCE,
-            None,
-            &mut LodMemory::default(),
-        );
+        let plan = plan_of(shot);
         cells.iter().map(|c| level_of(&scene, &plan, *c)).collect()
     };
     let all = |level| vec![Some(level); cells.len()];
     assert_eq!(levels_at(&camera(target, 2.5)), all(LOD_FULL), "at 2.5 m");
+    let close_up: std::collections::HashSet<Key> = plan_of(&camera(target, 2.5))
+        .near_draws
+        .iter()
+        .flat_map(|d| d.mesh.triangles())
+        .map(|t| key(&t))
+        .collect();
+    let beside_the_valve = |t: &&[[f32; 3]; 3]| {
+        let centre = [0, 1, 2].map(|k| t.iter().map(|v| f64::from(v[k])).sum::<f64>() / 3.0);
+        (NEAR_M.0..=NEAR_M.1).contains(&plan_distance(centre, [target[0], target[1]]))
+    };
+    let not_in_the_plan = painted
+        .iter()
+        .filter(beside_the_valve)
+        .filter(|t| !close_up.contains(&key(t)))
+        .count();
+    assert_eq!(
+        not_in_the_plan, 0,
+        "the plan at 2.5 m brings the painter's triangles beside the valve"
+    );
     assert_eq!(
         levels_at(&camera(target, MIDDLE_M)),
         all(LOD_SIMPLE),
@@ -311,10 +355,10 @@ fn ca01_under_a_lowered_budget_the_near_level_gives_way_far_from_the_pivot() {
         triangle_budget: u64::MAX,
         threshold_scale: 0.01,
     };
-    let free = plan_at(&scene, &shot, fine, None, &mut LodMemory::default());
+    let free = settled_plan(&scene, &shot, fine, None, &mut LodMemory::default());
     let near_cells: Vec<usize> = (0..scene.batches.len())
         .filter(|c| level_of(&scene, &free, *c) == Some(LOD_FULL))
-        .filter(|c| scene.batches[*c].near.index_count > scene.batches[*c].coarse.index_count)
+        .filter(|c| scene.batches[*c].near_triangles > scene.batches[*c].coarse.index_count / 3)
         .collect();
     assert!(near_cells.len() >= 2, "{} near cells", near_cells.len());
     let nothing = SceneDetail {
@@ -338,12 +382,12 @@ fn ca01_under_a_lowered_budget_the_near_level_gives_way_far_from_the_pivot() {
     };
     for pivot in [near_cells[0], near_cells[near_cells.len() - 1]] {
         let b = &scene.batches[pivot];
-        let budget = boxes.triangles + u64::from((b.near.index_count - b.coarse.index_count) / 3);
+        let budget = boxes.triangles + u64::from(b.near_triangles - b.coarse.index_count / 3);
         let tight = SceneDetail {
             triangle_budget: budget,
             ..fine
         };
-        let limited = plan_at(
+        let limited = settled_plan(
             &scene,
             &shot,
             tight,
@@ -375,7 +419,7 @@ fn ca01_the_near_level_holds_across_its_threshold() {
     let target = valve_on_axis(&p);
     let cell = valve_cells(&p, &scene)[0];
     let fresh = |distance: f64| {
-        let plan = plan_at(
+        let plan = settled_plan(
             &scene,
             &camera(target, distance),
             SceneDetail::REFERENCE,
@@ -392,7 +436,7 @@ fn ca01_the_near_level_holds_across_its_threshold() {
     assert_ne!(fresh(near), fresh(far), "the threshold is between them");
     let mut memory = LodMemory::default();
     let level = |d: f64, memory: &mut LodMemory| {
-        let plan = plan_at(
+        let plan = settled_plan(
             &scene,
             &camera(target, d),
             SceneDetail::REFERENCE,
@@ -408,6 +452,193 @@ fn ca01_the_near_level_holds_across_its_threshold() {
             assert_eq!(level(d, &mut memory), held, "at {d:.1} m");
         }
     }
+}
+
+/// CA-04: a scene just built holds no near pipes. Its GPU bytes are the piece prototypes, the three
+/// meshes of each cell (what is not a pipe, the six-sided pipes and the three-sided ones) and the
+/// instance buffer, and nothing else: the near pipes of a cell are built when a plan draws them.
+#[test]
+fn ca04_a_new_scene_holds_no_near_mesh() {
+    let p = unbaked_chain();
+    let scene = gpu_scene(&p);
+    let bytes = |vertices: u32, indices: u32| u64::from(vertices) * 36 + u64::from(indices) * 4;
+    let prototypes: u64 = scene
+        .prototypes
+        .iter()
+        .map(|m| bytes(m.vertex_count, m.index_count))
+        .sum();
+    let cells: u64 = scene
+        .batches
+        .iter()
+        .flat_map(|b| [b.rest, b.mesh, b.coarse])
+        .map(|m| bytes(m.vertex_count, m.index_count))
+        .sum();
+    assert!(cells > 0, "the chain has static pipes");
+    assert_eq!(
+        scene.gpu_bytes(),
+        prototypes + cells + scene.instance_buffer_bytes() as u64,
+        "the scene holds more than its prototypes and three meshes per cell"
+    );
+}
+
+/// CA-01: the near pipes a cell builds on demand are the ones the scene built for every cell at
+/// load before: every triangle the painter gives every pipe at its full level, each once and in
+/// one cell, inside the box the cell is culled by, and as many as the cell counted without
+/// building them.
+#[test]
+fn ca01_the_near_pipes_built_on_demand_are_the_ones_built_at_load() {
+    let p = unbaked_chain();
+    let scene = gpu_scene(&p);
+    let drawn = p.links.iter().filter(|l| !l.deleted && l.path.len() >= 2);
+    let mut painted: Vec<Key> = painter_full_pipes_of(&p, drawn).iter().map(key).collect();
+    assert!(painted.len() > 1000, "{} painter triangles", painted.len());
+    let mut on_demand = Vec::new();
+    for (cell, batch) in scene.batches.iter().enumerate() {
+        let near = scene.near_mesh(cell).triangles();
+        assert_eq!(
+            near.len(),
+            batch.near_triangles as usize,
+            "cell {cell} counted other triangles than it builds"
+        );
+        for corner in near.iter().flatten() {
+            let inside = (0..3).all(|k| {
+                batch.bounds.min[k] - 1e-3 <= corner[k] && corner[k] <= batch.bounds.max[k] + 1e-3
+            });
+            assert!(inside, "cell {cell}: {corner:?} outside {:?}", batch.bounds);
+        }
+        on_demand.extend(near.iter().map(key));
+    }
+    painted.sort_unstable();
+    on_demand.sort_unstable();
+    assert_eq!(on_demand.len(), painted.len());
+    assert!(on_demand == painted, "the cells build other triangles");
+}
+
+/// CA-04: the near pipes of a cell exist while a plan draws it near and no longer. In the iso
+/// view no cell has any; close to VL-110 its cells build theirs; the same camera again draws the
+/// same meshes without building them twice; back in the iso view they are let go.
+#[test]
+fn ca04_near_pipes_are_built_when_a_plan_draws_them_and_let_go_after() {
+    let p = unbaked_chain();
+    let scene = gpu_scene(&p);
+    let target = valve_on_axis(&p);
+    let mut memory = LodMemory::default();
+    let reference = SceneDetail::REFERENCE;
+    let iso = plan_at(&scene, &iso_camera(&p), reference, None, &mut memory);
+    assert!(
+        iso.near_draws.is_empty(),
+        "{} near cells",
+        iso.near_draws.len()
+    );
+    assert_eq!((iso.near_batches, iso.near_pending), (0, 0));
+    assert_eq!(memory.near_cells(), 0, "nothing is built for the iso view");
+
+    let close = settled_plan(&scene, &camera(target, 2.5), reference, None, &mut memory);
+    assert!(!close.near_draws.is_empty());
+    assert_eq!(close.near_batches, close.near_draws.len());
+    assert_eq!(memory.near_cells(), close.near_draws.len());
+    let near_triangles: u64 = close
+        .near_draws
+        .iter()
+        .map(|d| u64::from(d.mesh.index_count() / 3))
+        .sum();
+    assert!(near_triangles > 0 && near_triangles < close.triangles);
+
+    let again = plan_at(&scene, &camera(target, 2.5), reference, None, &mut memory);
+    assert_eq!(again.near_draws.len(), close.near_draws.len());
+    for (kept, first) in again.near_draws.iter().zip(&close.near_draws) {
+        assert_eq!(kept.cell, first.cell);
+        assert!(
+            std::sync::Arc::ptr_eq(&kept.mesh, &first.mesh),
+            "cell {} was built again",
+            kept.cell
+        );
+    }
+
+    let back = plan_at(&scene, &iso_camera(&p), reference, None, &mut memory);
+    assert!(back.near_draws.is_empty());
+    assert_eq!(memory.near_cells(), 0, "the near pipes are let go");
+}
+
+/// The comb network of the bench (`redes-app --banco-terreno`, rows of 200 manholes 30 m apart)
+/// with `links` pipes, imported as the app imports a plan.
+fn comb_network(links: usize) -> Project {
+    let mut p = Project::new("Peine", demos::SITE_CRS);
+    let sources = FuentesMemoria::new().con("peine.json", demos::bench_network_plan(links));
+    let import = Comando::ImportarPlan {
+        archivo: ImportedFile::at("peine.json"),
+        crs: Default::default(),
+        sin_terrazas: false,
+    };
+    aplicar_con(&mut p, import, &sources).expect("the comb network imports");
+    p
+}
+
+/// CA-04: a camera that comes close to many cells at once does not build all their near pipes in
+/// one plan, which would freeze its frame. Over 2 000 pipes seen from above with a detail fine
+/// enough that every cell wants its near pipes, each plan builds at most
+/// [`NEAR_BUILD_TRIANGLES_PER_PLAN`]; the cells that wait are drawn six-sided, none disappears,
+/// and the plans that follow bring them.
+#[test]
+fn ca04_a_plan_builds_a_bounded_share_of_the_near_pipes() {
+    let p = comb_network(2_000);
+    let scene = gpu_scene(&p);
+    let centre = p.bbox().center();
+    let cam = Camera {
+        viewport: APP_VIEWPORT,
+        target: [centre.x - p.origin.x, centre.y - p.origin.y, p.z_range().0],
+        distance: 8_000.0,
+        elevation: 89.0,
+        ..Default::default()
+    };
+    let vp = cam.matriz(APP_VIEWPORT[0] / APP_VIEWPORT[1], 1.0);
+    let shot = (cam, vp);
+    let fine = SceneDetail {
+        triangle_budget: u64::MAX,
+        threshold_scale: 0.0001,
+    };
+    let near_triangles = |plan: &DrawPlan| -> u64 {
+        let triangles = plan.near_draws.iter().map(|d| d.mesh.index_count() / 3);
+        triangles.map(u64::from).sum()
+    };
+    let drawn = |plan: &DrawPlan| {
+        (0..scene.batches.len())
+            .filter(|c| level_of(&scene, plan, *c).is_some())
+            .count()
+    };
+    let settled = settled_plan(&scene, &shot, fine, None, &mut LodMemory::default());
+    let wanted = settled.near_draws.len();
+    assert!(
+        near_triangles(&settled) > 4 * NEAR_BUILD_TRIANGLES_PER_PLAN,
+        "{} near triangles in {wanted} cells",
+        near_triangles(&settled)
+    );
+
+    let mut memory = LodMemory::default();
+    let (mut plans, mut built_before) = (0, 0);
+    loop {
+        let plan = plan_at(&scene, &shot, fine, None, &mut memory);
+        plans += 1;
+        let built = near_triangles(&plan) - built_before;
+        assert!(
+            built > 0 && built <= NEAR_BUILD_TRIANGLES_PER_PLAN,
+            "plan {plans} built {built} near triangles"
+        );
+        assert_eq!(plan.near_draws.len() + plan.near_pending, wanted);
+        assert_eq!(drawn(&plan), drawn(&settled), "a cell that waits is drawn");
+        let six_sided = (0..scene.batches.len())
+            .filter(|c| level_of(&scene, &plan, *c) == Some(LOD_SIMPLE))
+            .count();
+        assert_eq!(six_sided, plan.near_pending, "and drawn six-sided");
+        built_before += built;
+        if plan.near_pending == 0 {
+            assert_eq!(plan.triangles, settled.triangles);
+            break;
+        }
+        assert!(plans <= wanted, "the near pipes never finish arriving");
+    }
+    assert!(plans > 4, "{plans} plans");
+    assert_eq!(memory.near_cells(), wanted);
 }
 
 /// The `.glb` of the unbaked chain, seeded on `main` in each profile: its `f32` pipe meshes come
