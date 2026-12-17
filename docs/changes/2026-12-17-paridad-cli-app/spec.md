@@ -352,6 +352,27 @@ cadena, `objeto lista --red agua --codigo-prefijo vl`, `objeto ver --codigo TB-1
 - `scripts/mutar.ps1` — las mutaciones que apuntan al código que baja de la app al núcleo se
   reapuntan, y se añaden las del código nuevo (CA-01, CA-06, CA-16, CA-22); conserva su BOM UTF-8.
 
+Enmienda del cierre (ticket 12, 17/12): lo que construir aceptó al paso, ticket a ticket (notas del
+orquestador en progress.md); ninguna de estas pruebas cambia lo que afirma de otra feature.
+- `crates/redes-app/src/cli_equals_app.rs` — ticket 01: solo la línea del import de `piece_labels`,
+  que ahora llega por `api::inspector` porque el módulo bajó al núcleo; lo que afirma no cambia.
+- `crates/redes-app/src/main.rs` — ticket 02: tres pruebas pasan de la app al núcleo con el mismo
+  nombre y lo mismo que afirman, porque la función que prueban bajó al núcleo para que la CLI la use:
+  `the_inspector_weighs_only_with_a_declared_density` (a `crates/redes-core/src/cantidades.rs`; gana
+  una afirmación: densidad sin fuente), `the_inspector_counts_the_grid_nodes_of_the_terrain` y
+  `a_flume_shows_the_function_the_design_declares_or_a_dash` (a
+  `crates/redes-core/src/inspector_values.rs`; llaman a `terrain_counts(t).rows()` y
+  `flume_function`).
+- `crates/redes-cli/tests/objeto_ver.rs`, `crates/redes-core/src/object_card/tests.rs` y
+  `crates/redes-app/src/inspector/card_parity_tests.rs` — pruebas de esta misma feature (ticket 04)
+  que cambiaron con el 05: la regla «valor null ⇒ el texto empieza por —» pasa a «contiene —»
+  (`assert_every_figure_sourced` y `every_figure_of_the_chain…`), porque la línea del despiece sin
+  cantidad dice «descripción: — u (motivo)»; y las llamadas a `object_card` ganan el contexto
+  `ctx` (carpeta de fichas y lado de la densidad).
+- `crates/redes-cli/tests/objeto_ver.rs` — ticket 11: un `assert_eq!(… .is_string(), true)` pasa a
+  `assert!` sin cambiar lo que afirma, para devolver `clippy::all` a su línea base de 18
+  (`bool_assert_comparison`).
+
 ## Fuera de alcance
 - Deshacer y rehacer desde la CLI (docs/25 §2.2, ratificado el 17/12), y volver a una revisión
   anterior del journal.

@@ -1464,6 +1464,45 @@ tramo; tres corridas (`docs/changes/archive/2026-12-16-vista-de-cerca/evidencia/
 En la app (release, cadena demo en `--scene iso`, 30 clics en 0,87 s): p95 por cuadro de 8,9–10,3 ms
 a 6,0–6,2 ms. El armado encuadrado con 20 vértices (unos 39 ms) se paga una vez por cámara.
 
+### 4.44 Lecturas de la CLI con 20 000 tramos (Paridad CLI–app, CA-29, D154, 17/12/2026)
+
+Release, Windows 11 de 16 hilos, árbol de trabajo de `cambio/paridad-cli-app` sobre 7970f3af con el
+ticket 11. Red en peine del banco (§4.3: 101 filas de 200 pozos, 20 099 tramos) con un journal de
+20 000 observaciones, una de cada 100 de PZ-50-100 (200 entradas). Se midió antes de optimizar y nada
+pidió optimización: «antes» y «después» son la misma medida. Presupuesto de CA-29: cada orden
+≤ 1 000 ms de punta a punta y ≤ 100 ms después de abrir. Evidencia:
+`docs/changes/2026-12-17-paridad-cli-app/evidencia/11-rendimiento.md`.
+
+**Después de abrir** (`cargo test --release -p redes-core --test banco banco_ficha_e_historial_20k --
+--nocapture`; el `.redes` se guarda y se abre del disco; mediana de 9 por corrida; tres corridas):
+
+| Medida | Cifra |
+|---|---:|
+| Ficha de PZ-50-100 (`object_card`) | 0,19–0,31 ms |
+| Ficha de CL-50-100 | 0,46–0,56 ms |
+| Historial de `pz-50-100` (`typed_code_history`) | 0,06 ms |
+
+**De punta a punta** (`cargo test --release -p redes-cli --test banco_lectura -- --ignored
+--nocapture`, paso «lecturas de punta a punta» de `check -Completo`; el binario importa el plan y la
+prueba alarga el journal; mediana de 7 por corrida; tres corridas; `proyecto historial --limite 1` es
+lo que cuesta arrancar y abrir):
+
+| Orden | Cifra |
+|---|---:|
+| Abrir (`proyecto historial --limite 1`) | 110,1–113,7 ms |
+| `objeto ver` de un nodo | 112,2–114,1 ms |
+| `objeto ver` de un tramo | 113,5–114,7 ms |
+| `proyecto historial --codigo pz-50-100` | 110,3–112,2 ms |
+
+**Densidad en un punto con 5 M de puntos** (`cargo test --release -p redes-core --test banco
+banco_densidad_en_un_punto -- --ignored --nocapture`; terreno de `bench_survey`, 4 995 911 puntos y
+9 991 006 triángulos; mediana de 9): `survey_density_at` en PZ-50-100, 26,19 ms; la ficha de PZ-50-100
+con la densidad, 26,78 ms.
+
+**Lectura.** Abrir sigue en lo de §4.3 (115 ms) y cada orden nueva queda dentro de su ruido: margen
+de ×8 de punta a punta y de más de ×150 después de abrir. La densidad recorre los puntos una vez y con
+5 M ocupa la cuarta parte de los 100 ms.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

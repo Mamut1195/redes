@@ -1,0 +1,30 @@
+CA-25, ticket 12: capturas de aprobación con el release de 7741c5b0f4d90b1e18ad28f16a9d4fccfe96ee83 (target/release, sin cambios de código desde ac2cc31f) en out/paridad-cli-app/final/, comparadas con out/paridad-cli-app/antes/ (binario de main 8c2d4fbc).
+Órdenes: pwsh -NoProfile -File out/paridad-cli-app/capturas.ps1 -Bin target\release -Destino out\paridad-cli-app\final -Commit <sha>; python out/paridad-cli-app/comparar.py antes final; python out/paridad-cli-app/comparar-claves.py antes final
+
+== comparar.py (píxeles y árbol) ==
+af001-abajo-1000.png: píxeles iguales; árbol DISTINTO
+af001-abajo-500.png: píxeles iguales; árbol DISTINTO
+af001-aforador.png: píxeles iguales; árbol DISTINTO
+ax001-abajo-1000.png: píxeles iguales; árbol DISTINTO
+ax001-abajo-500.png: píxeles iguales; árbol DISTINTO
+ax001-catalogo.png: píxeles iguales; árbol DISTINTO
+sin-seleccion.png: píxeles iguales; árbol DISTINTO
+tb112.png: píxeles iguales; árbol DISTINTO
+vl111-abajo-1000.png: píxeles iguales; árbol DISTINTO
+vl111-abajo-500.png: píxeles iguales; árbol DISTINTO
+vl111.png: píxeles iguales; árbol DISTINTO
+11 distintas
+
+== comparar-claves.py (el árbol solo gana claves) ==
+af001-abajo-1000.png: IGUAL salvo claves nuevas; claves nuevas 11: historial-ninguno inspector-atributos inspector-cota-solera inspector-cota-tapa inspector-cota-terreno inspector-diametro-interior inspector-este inspector-medida-altura inspector-medida-caja_pieza inspector-norte pieza-forma-0
+af001-abajo-500.png: IGUAL salvo claves nuevas; claves nuevas 11: historial-ninguno inspector-atributos inspector-cota-solera inspector-cota-tapa inspector-cota-terreno inspector-diametro-interior inspector-este inspector-medida-altura inspector-medida-caja_pieza inspector-norte pieza-forma-0
+af001-aforador.png: IGUAL salvo claves nuevas; claves nuevas 11: historial-ninguno inspector-atributos inspector-cota-solera inspector-cota-tapa inspector-cota-terreno inspector-diametro-interior inspector-este inspector-medida-altura inspector-medida-caja_pieza inspector-norte pieza-forma-0
+ax001-abajo-1000.png: IGUAL salvo claves nuevas; claves nuevas 17: historial-ninguno inspector-atributos inspector-cota-solera inspector-cota-tapa inspector-cota-terreno inspector-diametro-interior inspector-este inspector-medida-altura inspector-medida-caja_pieza inspector-norte pieza-forma-0 pieza-forma-1 pieza-forma-2 pieza-forma-3 pieza-forma-4 pieza-valor-0 pieza-valor-1
+ax001-abajo-500.png: IGUAL salvo claves nuevas; claves nuevas 17: historial-ninguno inspector-atributos inspector-cota-solera inspector-cota-tapa inspector-cota-terreno inspector-diametro-interior inspector-este inspector-medida-altura inspector-medida-caja_pieza inspector-norte pieza-forma-0 pieza-forma-1 pieza-forma-2 pieza-forma-3 pieza-forma-4 pieza-valor-0 pieza-valor-1
+ax001-catalogo.png: IGUAL salvo claves nuevas; claves nuevas 17: historial-ninguno inspector-atributos inspector-cota-solera inspector-cota-tapa inspector-cota-terreno inspector-diametro-interior inspector-este inspector-medida-altura inspector-medida-caja_pieza inspector-norte pieza-forma-0 pieza-forma-1 pieza-forma-2 pieza-forma-3 pieza-forma-4 pieza-valor-0 pieza-valor-1
+sin-seleccion.png: IGUAL salvo claves nuevas; claves nuevas 19: historial-ninguno inspector-atributos inspector-cota-solera inspector-cota-tapa inspector-cota-terreno inspector-diametro-interior inspector-este inspector-medida-altura inspector-medida-caja_pieza inspector-norte pieza-forma-0 pieza-forma-1 pieza-forma-2 pieza-forma-3 pieza-forma-4 pieza-forma-5 pieza-forma-6 pieza-forma-7 pieza-forma-8
+tb112.png: IGUAL salvo claves nuevas; claves nuevas 27: historial-ninguno inspector-atributos inspector-cota-final inspector-cota-inicial inspector-desde inspector-dn inspector-hasta pieza-forma-0 pieza-forma-1 pieza-forma-10 pieza-forma-11 pieza-forma-12 pieza-forma-13 pieza-forma-14 pieza-forma-2 pieza-forma-3 pieza-forma-4 pieza-forma-5 pieza-forma-6 pieza-forma-7 pieza-forma-8 pieza-forma-9 pieza-valor-0 pieza-valor-1 pieza-valor-2 pieza-valor-3 pieza-valor-4
+vl111-abajo-1000.png: IGUAL salvo claves nuevas; claves nuevas 28: historial-32 inspector-atributos inspector-cota-solera inspector-cota-tapa inspector-cota-terreno inspector-diametro-interior inspector-este inspector-medida-altura inspector-medida-caja_pieza inspector-norte pieza-forma-0 pieza-forma-1 pieza-forma-10 pieza-forma-11 pieza-forma-12 pieza-forma-13 pieza-forma-14 pieza-forma-15 pieza-forma-16 pieza-forma-17 pieza-forma-2 pieza-forma-3 pieza-forma-4 pieza-forma-5 pieza-forma-6 pieza-forma-7 pieza-forma-8 pieza-forma-9
+vl111-abajo-500.png: IGUAL salvo claves nuevas; claves nuevas 28: historial-32 inspector-atributos inspector-cota-solera inspector-cota-tapa inspector-cota-terreno inspector-diametro-interior inspector-este inspector-medida-altura inspector-medida-caja_pieza inspector-norte pieza-forma-0 pieza-forma-1 pieza-forma-10 pieza-forma-11 pieza-forma-12 pieza-forma-13 pieza-forma-14 pieza-forma-15 pieza-forma-16 pieza-forma-17 pieza-forma-2 pieza-forma-3 pieza-forma-4 pieza-forma-5 pieza-forma-6 pieza-forma-7 pieza-forma-8 pieza-forma-9
+vl111.png: IGUAL salvo claves nuevas; claves nuevas 28: historial-32 inspector-atributos inspector-cota-solera inspector-cota-tapa inspector-cota-terreno inspector-diametro-interior inspector-este inspector-medida-altura inspector-medida-caja_pieza inspector-norte pieza-forma-0 pieza-forma-1 pieza-forma-10 pieza-forma-11 pieza-forma-12 pieza-forma-13 pieza-forma-14 pieza-forma-15 pieza-forma-16 pieza-forma-17 pieza-forma-2 pieza-forma-3 pieza-forma-4 pieza-forma-5 pieza-forma-6 pieza-forma-7 pieza-forma-8 pieza-forma-9
+TODO IGUAL (solo ganan claves)

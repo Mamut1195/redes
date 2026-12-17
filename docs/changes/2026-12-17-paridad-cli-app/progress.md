@@ -1,8 +1,8 @@
 # Progreso: Paridad CLI–app
 
-Rama de integración: — (se crea al aprobar el plan)
-Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–3 sí)
-Siguiente paso: ticket 01 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Rama de integración: `cambio/paridad-cli-app`
+Estación actual: construido (listo para revisar)
+Siguiente paso: revisar · lanza: agente · puerta pendiente: ninguna hasta la 3
 Ronda de revisión: —
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -23,7 +23,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 09 | construido | cambio/paridad-cli-app | (este commit) |
 | 10 | construido | cambio/paridad-cli-app | (este commit) |
 | 11 | construido | cambio/paridad-cli-app | (este commit) |
-| 12 | listo | — | — |
+| 12 | construido (prueba de feature `cli/paridad_cli_app.rs`, demo `demos/paridad-cli-app.tape`, capturas de CA-25 en `out/paridad-cli-app/final/`, CA-29 en `check -Completo`, spec con la lista cerrada, D154 y documentos) | cambio/paridad-cli-app | af8a36cd y 7741c5b0 (prueba, demo y check) y los commits de documentos |
 
 ## Notas
 - Entrada: inventario `docs/audits/2026-12-15-paridad-cli-app/auditoria.md` (102 filas) más lo que
@@ -451,3 +451,32 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   tecleado): va a docs/04 con la nota de D11.
 - Siguiente: ticket 12.
 - 17/12, orquestador sobre el ticket 11: sí, la prueba de punta a punta de CA-29 (`banco_lectura.rs`) entra en `check -Completo` como paso propio, con su fila en `determinismo.md` (ticket 12). Aceptado `data.codigo` con el código del objeto vivo (igual que `objeto ver`); docs/04 lo dice en el 12.
+- Hecho (ticket 12): prueba de feature `crates/redes-cli/tests/paridad_cli_app.rs::feature_paridad_cli_app_the_cli_reads_what_the_window_shows`
+  (binario real, copia de la cadena con VL-111 fijada: `objeto lista --red agua --codigo-prefijo vl`,
+  `objeto ver` de TB-112 y VL-111, `terreno aspecto` y `--curvas si`, `proyecto historial --codigo
+  VL-111`, `perfil --colector PZ-304` y `proyecto rescate` con un rescate escrito por la fachada;
+  CA-01, 04, 05, 12, 13, 15, 16, 18, 20, 21) y demo `demos/paridad-cli-app.tape` con los mismos pasos (el
+  rescate lo arma como `scripts/demo.ps1` el de una demo de la app). El perfil va por PZ-304 (colector
+  de saneamiento, como CA-20) y no por TB-112 como decía la sección Demo de la spec: los dos funcionan.
+  Video `file:///C:/Users/Jonnathan/.fabrica/demos/redes/2026-12-17-paridad-cli-app/paridad-cli-app.mp4`
+  con su `.commit` 7741c5b0 (la primera grabación, sobre af8a36cd, falló en el último paso:
+  `Get-FileHash` no carga en la sesión de vhs; se cambió por una huella SHA-256 propia); fotogramas
+  revisados, cada paso con su salida.
+- `check -Completo` gana el paso propio «lecturas de punta a punta (CA-29, 20k tramos, release)»
+  (`cargo test --release -p redes-cli --test banco_lectura -- --ignored --nocapture`) y su fila en
+  `docs/fabrica/determinismo.md`.
+- Capturas de aprobación de CA-25 con el release de 7741c5b0 (sin cambios de código desde ac2cc31f) en
+  `out/paridad-cli-app/final/`, cada una con su `.commit`: `comparar.py antes final` da las 11 iguales
+  píxel a píxel y `comparar-claves.py` «TODO IGUAL (solo ganan claves)» (`evidencia/12-capturas-ca25.txt`).
+- Spec: «Tests existentes que cambian» gana, como enmienda del cierre, lo que construir aceptó al
+  paso (la línea de import de `cli_equals_app.rs` del 01, las tres pruebas movidas del 02 y las
+  pruebas de esta feature que cambiaron en el 05 y el 11).
+- Documentos: docs/02 (§4, §12.1 fila Paridad, §12.2 con las 55 órdenes de `redes esquema`), docs/04 (la
+  CLI ya no dice «todo» sin excepciones: lo decidido y lo de presentación; `data.codigo` de `proyecto
+  historial` con el código vivo, D11), docs/18 §PC (PC-01…PC-06 hechos, PC-07 límite de tamaño común
+  para `.redes` y rescate a la épica 14), docs/21 §4.44 (cifras del 11), docs/22 D154, docs/23,
+  ROADMAP fila 15 y `docs/fabrica/features.md`.
+- Verificado (ticket 12): `scripts/check.ps1 -Completo` (`evidencia/12-check-completo.txt`),
+  `regresion.py diff` (`evidencia/12-regresion.txt`) y `documentos.py tests` (`evidencia/12-documentos-tests.txt`).
+  `mutar.ps1` completo del bloque no se corrió (cada ticket corrió `-Solo` sin sobrevivientes): queda para `revisar`.
+- Siguiente: revisar.

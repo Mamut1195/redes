@@ -421,8 +421,20 @@ la tapa); los laterales se diseñan aguas arriba con la clave del troncal como c
 
 ## 5. La CLI
 
-Todo lo que hace la app lo hace la CLI, y al revés. La CLI es la interfaz para agentes: cada
-respuesta es un sobre JSON.
+Lo que la app cambia en el proyecto lo cambia la CLI, y lo que la app muestra de él lo lee la CLI
+(D23, D154), con dos clases de excepciones, que la guardia PARIDAD de las pruebas
+(`redes-app/src/paridad.rs`) mantiene al día botón por botón y dato por dato:
+
+- **Decidido:** deshacer y rehacer son de la ventana (docs/25 §2.2); en la CLI se mira antes con
+  `--dry-run`. Recuperar, descartar o conservar un rescate también son de la ventana; la CLI solo lo
+  muestra (`proyecto rescate`, D148).
+- **Presentación:** lo que es estado de la ventana y no del proyecto: cámara, Foco y **Acercar**,
+  modos de inspección (corte, rayos X, explosión), capas de vista, tema, **Halo** y la preferencia de
+  la app (D152), superficie visible u oculta, obras visibles, plegar el perfil, el orden y el tope de
+  la lista de búsqueda. Cada una figura en la tabla con su motivo.
+
+Leer el `.redes` o un GeoJSON exportado a mano no cuenta como camino: el contrato es el sobre. La
+CLI es la interfaz para agentes: cada respuesta es un sobre JSON.
 
 ```json
 {
@@ -528,7 +540,11 @@ nada; corre sin cerrojo (`W_SIN_CERROJO`, D147):
   observación, reabrir, fijar su elemento), los mismos y en el mismo orden que la sección
   «Historial» de su ficha en la app (que muestra las 6 más nuevas: `--limite 6`). Lee solo el
   journal: un código que ya no está en el proyecto lista sus entradas; uno sin cambios da la lista
-  vacía con `ok:true`. El código se compara tal cual (distingue mayúsculas), como el inspector.
+  vacía con `ok:true`. El código no distingue mayúsculas, como el resto de la CLI (D11):
+  `--codigo vl-111` da lo mismo que `--codigo VL-111`. Si el objeto está vivo, `data.codigo` es su
+  código tal como está en el proyecto (`VL-111`, como `objeto ver`) y las entradas son las del
+  inspector; si ya no está, `data.codigo` es lo tecleado y se buscan en el journal sin distinguir
+  mayúsculas.
 - `--limite N` (100 por omisión): las N más nuevas; `total` cuenta todas las que corresponden y
   `truncado` dice si quedaron fuera. `--limite 0` o negativo: `E_ARG_INVALID` (código 2).
 

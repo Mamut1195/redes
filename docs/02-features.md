@@ -39,7 +39,7 @@ se apoya. El catálogo completo de códigos está en §12.3.
 | Terreno | topografía, LAS, TIN, teselas, sombreado, curvas, ortofoto, superficies, calidad del levantamiento | — | [§9](#9-terreno) |
 | Coordenadas | CRS obligatorio, reproyección, PSAD56, datum vertical, época, área de uso | — | [§10](#10-coordenadas) |
 | Salida | DXF, GeoJSON, glTF, perfil, vista SVG, acta, comparar entregas | 7 formatos | [§11](#11-salida) |
-| CLI para agentes | sobre JSON, `esquema`, órdenes, códigos, variables de entorno | 43 órdenes · 130 códigos (97 `E_*`, 33 `W_*`; `redes esquema`, 15/12) | [§12](#12-cli-para-agentes) |
+| CLI para agentes | sobre JSON, `esquema`, órdenes, códigos, variables de entorno | 55 órdenes · 130 códigos (97 `E_*`, 33 `W_*`; `redes esquema`, 17/12) | [§12](#12-cli-para-agentes) |
 | Skills | `redes-ingesta`, `redes-catalogo`, `redes-modelado` | 3 | [§13](#13-skills) |
 | Proyecto y calidad | formato `.redes`, demos, paquete, journal, rendimiento, pruebas, capas internas | 1118 pruebas · 515 mutaciones | [§14](#14-proyecto-paquete-calidad-y-arquitectura) |
 | Lo que NO hace | los límites duros | — | [§15](#15-lo-que-no-hace-por-decisión) |
@@ -129,7 +129,8 @@ suya (D40). Arquitectura: [docs/01](01-arquitectura.md). Uso paso a paso: [docs/
 ## 4. Inspector
 
 Tarjeta flotante sobre la derecha de la vista (F18-17, D88), con el tema de la ventana; lo mismo
-sale por la CLI en `proyecto info`, `objeto lista`, `ficha`, `validar` y `cantidades`.
+sale por la CLI en `objeto ver` (la ficha entera, fila a fila con la clave del inspector, D154),
+`proyecto historial`, `proyecto info`, `objeto lista`, `ficha`, `validar` y `cantidades`.
 
 | Función | Estado | Qué muestra | Límites | Referencia |
 |---|---|---|---|---|
@@ -287,14 +288,15 @@ presentación: no cambia ningún dato, ni el DXF, ni las cantidades.
 | Función | Estado | Cómo se usa | Referencia |
 |---|---|---|---|
 | **Lote de comandos** `redes.comandos/1`: una lista de `Comando` (el mismo JSON que el journal) que se aplica en orden **todo o nada** sobre una copia; cada comando es su entrada del journal y su revisión, así que el lote deja el mismo proyecto que sus órdenes una a una; las rutas relativas de sus importaciones se leen desde la carpeta del lote; `redes esquema` publica los 17 `op` con sus campos (`data.comandos_lote`) | orquestador (D58, ratificada por el usuario (07/12)) | `redes aplicar --comandos lote.json [--dry-run]` (docs/04 §5.3.2) | `op` desconocido `E_FMT_UNSUPPORTED`, campo requerido ausente `E_ARG_MISSING`, campo ajeno `E_FMT_CAMPO`, valor de otro tipo `E_ARG_INVALID`, un comando rechazado da su propio código; el error lleva `comandos[i]`, `data.indice` y `data.op`, y no se escribe nada; `asignar_elemento` (con las capas de la orden, F25-06) y `asignar_piezas_horneadas` también entran en el lote, este con su `biblioteca` y su `receta` relativas a la carpeta del lote (F15-14e) |
+| **Paridad CLI–app** (D23, D154): lo que la ventana muestra se lee con la CLI por el sobre (ficha del objeto, historial, aspecto del terreno, rescate, red, capas, colector); la guardia PARIDAD da a cada botón, atajo y dato de la ventana su camino (`op`, orden, presentación con motivo o decidido) y compara cada texto del inspector con el de su orden; deshacer y rehacer siguen siendo de la ventana | hecho (cambio `2026-12-17-paridad-cli-app`, en revisión; capturas iguales píxel a píxel en `out/paridad-cli-app/final/`) | `objeto ver`, `proyecto historial`, `terreno aspecto`, `proyecto rescate`, `objeto lista --red --codigo-prefijo`, `perfil --colector`; demo `demos/paridad-cli-app.tape` | D154, ROADMAP 15 |
 | Sobre único `redes.envelope/1` con sus claves siempre presentes; `ok:false` ⇔ salida ≠ 0; avisos `W_*` en el sobre con `ok:true` | hecho | toda la CLI; pruebas de contrato con el binario real | `envelope.rs`, F9-01 |
-| **Introspección**: **43 órdenes** (con el alias `capacidades`), **130 códigos** (97 `E_*` y 33 `W_*`, contados en `redes esquema` el 15/12) con su código de salida y descripción, cada orden con sus argumentos y las opciones globales (`opciones_globales`), familias con atributos y subtipos, formatos de entrada y salida, CRS admitidos y transformaciones, datums verticales, versión del motor (0.1.0) | hecho | `redes esquema [--familia X]` | §17 (lo que el esquema aún no dice) |
+| **Introspección**: **55 órdenes** (con el alias `capacidades`), **130 códigos** (97 `E_*` y 33 `W_*`, contados en `redes esquema` el 17/12) con su código de salida y descripción, cada orden con sus argumentos y las opciones globales (`opciones_globales`), familias con atributos y subtipos, formatos de entrada y salida, CRS admitidos y transformaciones, datums verticales, versión del motor (0.1.0) | hecho | `redes esquema [--familia X]` | §17 (lo que el esquema aún no dice) |
 | **Un solo escritor por `.redes`** (D147): toda orden con proyecto lo retiene de abrir a guardar (salvo `--dry-run`); dos órdenes a la vez se siguen una a otra; tras 10 s con el mismo dueño, `E_IO_BLOQUEADO` (7) con pista de volver a correr; si el `.redes` en disco ya no es la revisión abierta, `E_PROJ_CAMBIO_EN_DISCO` (5) sin escribir nada; `biblioteca importar` y `hornear` escriben el manifiesto desde el núcleo bajo su cerrojo; si el cerrojo no se puede tomar (carpeta de solo lectura, ruta sin bloqueos), solo corre la orden que no escribe nada, con `W_SIN_CERROJO`; la que guardaría o escribiría un archivo (vista, exportar, hornear, `--csv`, `--salida`) falla sin escribir (C4-R3); `-p` a un proyecto que no existe no crea nada (C4-R1) | hecho (C4, falta revisar) | dos agentes sobre el mismo proyecto; `demos/un-escritor.tape` | `redes-cli/tests/un_escritor.rs`, `manifiesto_bajo_cerrojo.rs`, docs/04 §5 |
 | Opciones globales | hecho | `-p/--project` (o `REDES_PROJECT`, o el primer `*.redes` de la carpeta y sus padres), `--pretty`, `--dry-run` (valida y reporta sin escribir), `--quiet`, `--version` | — |
 | **Errores tipados**: el núcleo devuelve `RedesError` con su `ErrorCode` (mensaje «`E_X: mensaje`», ruta y pista); la CLI elige la pista con `match` sobre el código; una sola tabla da el código, su salida y su descripción en `redes esquema` (`E_TOPO_*` sale con 3, como el binario); `E_IO_NOT_FOUND`, `E_IO_PERMISSION` o `E_IO_FALLO` según lo que diga el sistema | usuario (D41 ratificada) | toda la CLI; `redes esquema` → `codigos_error` | F15-06, RD-T4c, D41 |
 | Fachada `redes_core::api` (hecha el 06/12: la CLI y la app solo importan de ahí, F15-13a–c, D48), canal único `Comando` → `aplicar` → `Efecto` (el núcleo y su `Sesion` listos en F15-14a, D49; la revisión de la CLI pasa por él desde F15-14b, D50; la app, `superficie` y `validar --guardar` desde F15-14c, con `aspecto_terreno`); `--pretty` automático en terminal | parcial | — | F15-13, F15-14, D46, D48, F16-12 |
 
-### 12.2 Las 43 órdenes
+### 12.2 Las 55 órdenes
 
 Opciones obligatorias en **negrita**.
 
@@ -304,7 +306,9 @@ Opciones obligatorias en **negrita**.
 | `ficha <familia> [subtipo]` | ficha de referencia y su estado (sin proyecto) | `--fichas` |
 | `proyecto nuevo` | proyecto vacío | **`--nombre`**, `--crs` (obligatorio por D25: sin él `E_CRS`), `--salida` |
 | `proyecto demo\|ciudad\|plantilla\|cadena\|catalogo\|catalogo-total` | proyectos de demostración (§14) | `--salida`; `cadena` además `--ortofoto-sintetica`, `--superficie-proyectada-sintetica` |
-| `proyecto info` | resumen, fuentes con CRS, reproyección y época | — |
+| `proyecto info` | resumen, fuentes con CRS, reproyección y época; `capas` (objetos por capa del árbol) y `terreno.nodos_malla` (Paridad CLI–app) | — |
+| `proyecto historial` | el journal, la más nueva primero: revisión, fecha UTC, usuario (solo si se anotó, D2), `op` y el comando pegable en un lote; con `--codigo`, el Historial del inspector (sin distinguir mayúsculas, D11) | `--codigo`, `--limite` (100; 0 o negativo `E_ARG_INVALID`) |
+| `proyecto rescate` | mira el `.rescate` de la ventana sin cargarlo, cambiarlo ni borrarlo: si existe, ambas revisiones, si es recuperable y sus cambios con la forma de `proyecto diff` (D148 enmendada) | — |
 | `proyecto diff` | comparar entregas | **`--a`**, **`--b`**, `--tolerancia-pos`, `--solo`, `--salida` |
 | `proyecto aprobar` | cerrar la revisión | sin pendientes (`E_STATE_PENDING`) ni observados (`E_STATE_OBSERVED`) |
 | `importar plan` | plan `redes.plan/1` | **`--archivo`**, `--crs`, `--transformacion`, `--epoca`, `--sin-terrazas` (F21-08c) |
@@ -313,7 +317,8 @@ Opciones obligatorias en **negrita**.
 | `importar ortofoto` | ortofoto (PNG/JPEG + world file, GeoTIFF) | **`--archivo`**, `--world`, `--crs`, `--transformacion`, `--epoca` |
 | `importar catalogo` | `redes.catalogo/1` | **`--archivo`**, **`--red`**, `--zona`, `--tramos` |
 | `importar reimportar` | entrega nueva sin perder la revisión | **`--archivo`**, `--formato`, `--aceptar-bajas`, `--tolerancia-pos`, `--crs`, `--transformacion`, `--epoca`, `--lado-max`, `--espiga`, `--tolerancia-planta`, `--celda-densidad`, `--sin-terrazas` (F21-08c) |
-| `objeto lista` | objetos y su estado | `--familia`, `--estado` |
+| `objeto lista` | objetos y su estado, con su `red` (`agua\|saneamiento\|comun`, la capa del árbol) | `--familia`, `--estado`, `--red`, `--codigo-prefijo` (sin distinguir mayúsculas) |
+| `objeto ver` | la ficha del inspector por secciones: cabecera (con Desde y Hasta de un tramo), geometría, densidad, notas de dibujo y discrepancia del apoyo, fichas, elemento, despiece, pieza, catálogo, pieza horneada, datos, peso, atributos, procedencia e historial; cada fila con la clave del inspector, su texto («—» si falta) y su `Dato` | **`--codigo`**, `--fichas` |
 | `objeto aprobar` | aprobar | **`--codigo`**, `--cerrar-todas "texto"` (con observaciones abiertas; si no, `E_STATE_OBS_ABIERTAS`) |
 | `objeto observar` | añadir observación | **`--codigo`**, `--texto`, `--ubicacion E,N,Z` |
 | `objeto cerrar-observacion` | cerrar una observación | **`--codigo`**, **`--id`**, `--texto` (`E_STATE_OBS_CERRADA` si ya lo estaba) |
@@ -334,7 +339,7 @@ Opciones obligatorias en **negrita**.
 | `biblioteca lista` | piezas del proyecto o de la compartida | `--carpeta`, `--compartida` |
 | `biblioteca fijar` | fijar un elemento de las capas en unos nodos o en una familia (`biblioteca aplicar` se retiró: falla con la pista de `fijar`) | **`--elemento`**, `--codigo` (repetible) o **`--familia`** con `--subtipo`, `--sin-oficial` |
 | `cantidades` | cantidades y lista de materiales | `--grupo` (`familia`, `longitud`, `volumen`, `area`, `peso`, `todo`, `despiece`), `--csv`, `--tolerancia` |
-| `perfil` | perfil longitudinal | `--desde`, `--hasta`, `--tramos`, `--salida`, `--exageracion`, `--paso` |
+| `perfil` | perfil longitudinal | `--desde`, `--hasta`, `--tramos` o `--colector` (el colector de un tramo o de un pozo, como la tira de la app), `--salida`, `--exageracion`, `--paso` |
 | `acta` | acta de revisión | `--salida`, `--formato` |
 | `vista` | vista SVG | **`--salida`**, `--azimut`, `--elevacion`, `--distancia`, `--ancho`, `--alto` |
 | `validar` | validación geométrica | `--solo`, `--reglas`, `--guardar` |
@@ -342,6 +347,7 @@ Opciones obligatorias en **negrita**.
 | `superficie referencia` | elegir la superficie de referencia | **`--nombre`** |
 | `superficie quitar` | quitar una superficie (su archivo se borra al guardar) | **`--nombre`** |
 | `aplicar` | lote de comandos `redes.comandos/1`, todo o nada (F15-14f, D58) | **`--comandos`** |
+| `terreno aspecto` | lee el aspecto del terreno entero (también lo que está por omisión) con la leyenda de Densidad; con opciones cambia solo lo pedido con un `aspecto_terreno` por el canal, sin guardar si nada cambia (D154) | `--sombreado`, `--luz-azimut`, `--luz-altura`, `--rampa`, `--rampa-min`, `--rampa-max`, `--rampa-opacidad`, `--curvas`, `--curvas-intervalo`, `--curvas-maestra-cada`, `--curvas-rotulos`, `--densidad`, `--densidad-lado-max`, `--ortofoto`, `--ortofoto-opacidad`, `--ortofoto-sombreado`, `--suavizado`; fuera de rango `E_ARG_INVALID` |
 
 ### 12.3 Códigos de `redes esquema`
 
