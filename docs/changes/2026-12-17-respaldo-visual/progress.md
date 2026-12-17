@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual` (se crea en `construir`)
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: ticket 01 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: decisión sobre los topes del ticket 01 y CA-01 · lanza: Jonnathan · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -12,7 +12,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | listo | — | — |
+| 01 | en curso (detenido: topes) | cambio/respaldo-visual | 418562cf |
 | 02 | listo | — | — |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
@@ -48,3 +48,6 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Siguiente: puerta 2.
 - 17/12, decisión de Jonnathan: los tickets que tocan zonas sensibles (los marca el plan) llevan un adversario corto con el binario real al terminar, antes del siguiente ticket (skill `construir`, paso 3).
 - 17/12, TRASPASO (contexto lleno): ticket 01 a medias, en commit de traspaso (NO pasa check: el banco de 20k supera 4 000 B/objeto —7 625— y el primer cuadro +26,5%; ver evidencia/01-antes.md y 01-despues.md). Pendiente decisión de Jonnathan. Recomendación del orquestador: (1) malla cercana solo con tubos (no repetir calles/manzanas) y medir; (2) si no alcanza, malla cercana solo en celdas cerca de la cámara (cargar al acercarse); corregir CA-01 «a 200 m seis caras» a «~40 m» sin tocar umbrales F21-12. Faltan en el 01: mutar -Solo de 4 mutaciones nuevas, check, captura --snap, adversario corto. Huella del .glb distinta en debug y release: una constante por perfil.
+- 17/12, RETOMA (sesión nueva): el orquestador lanza el paso (1) de la recomendación, que no toca ningún umbral ni la spec: la malla cercana lleva solo los tubos (lo que no es tubo se guarda una vez por celda) y se vuelve a medir. El paso (2) y la corrección de CA-01 (200 m → ~40 m) siguen pendientes de Jonnathan.
+- 17/12, resultado del paso (1), commit `418562cf`: NO alcanza. El banco no trae calles ni manzanas, así que lo repetido pesaba 0 B; todo el exceso son los tubos cercanos (5 430 B por tramo: pared de 12 caras 2 016 B, ~3,3 juntas a 1 008 B). Banco: 7 625 B/objeto (tope 4 000, falla) y primer cuadro 3 117,30 ms (+29,6 %, tope +20 %); armar 727,3 ms y 146,9 MB cumplen. Cifras en `evidencia/01-despues.md`. Niveles reales de la celda de TB-110/TB-111: cercano ↔ seis caras a ~27 m, seis ↔ tres a ~71 m (a 200 m ya dibuja tres caras). Verde: `respaldo_visual` (CA-01 a 40 m, CA-05) y `scene3d`. Sin correr: check, mutar -Solo, captura, adversario corto.
+- Bloqueo: decisión de Jonnathan (plan, Dudas 5): (a) malla cercana solo en celdas cerca de la cámara, o (b) junta instanciada y pared con vértices compartidos (estimado sin medir ~3 500 B/objeto); y corregir CA-01 de 200 m a ~40 m.
