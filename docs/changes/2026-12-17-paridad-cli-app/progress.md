@@ -23,7 +23,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 09 | construido | cambio/paridad-cli-app | (este commit) |
 | 10 | construido | cambio/paridad-cli-app | (este commit) |
 | 11 | construido | cambio/paridad-cli-app | (este commit) |
-| 12 | construido (prueba de feature `cli/paridad_cli_app.rs`, demo `demos/paridad-cli-app.tape`, capturas de CA-25 en `out/paridad-cli-app/final/`, CA-29 en `check -Completo`, spec con la lista cerrada, D154 y documentos) | cambio/paridad-cli-app | af8a36cd y 7741c5b0 (prueba, demo y check) y los commits de documentos |
+| 12 | construido (prueba de feature `cli/paridad_cli_app.rs`, demo `demos/paridad-cli-app.tape`, capturas de CA-25 en `out/paridad-cli-app/final/`, CA-29 en `check -Completo`, spec con la lista cerrada, D154 y documentos) | cambio/paridad-cli-app | af8a36cd y 7741c5b0 (prueba, demo y check), 438525fe y 1133d9f6 (prueba de CA-25) y los commits de documentos |
 
 ## Notas
 - Entrada: inventario `docs/audits/2026-12-15-paridad-cli-app/auditoria.md` (102 filas) más lo que
@@ -459,13 +459,13 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   rescate lo arma como `scripts/demo.ps1` el de una demo de la app). El perfil va por PZ-304 (colector
   de saneamiento, como CA-20) y no por TB-112 como decía la sección Demo de la spec: los dos funcionan.
   Video `file:///C:/Users/Jonnathan/.fabrica/demos/redes/2026-12-17-paridad-cli-app/paridad-cli-app.mp4`
-  con su `.commit` 7741c5b0 (la primera grabación, sobre af8a36cd, falló en el último paso:
+  con su `.commit` 1133d9f6, el último commit de código (la primera grabación, sobre af8a36cd, falló en el último paso:
   `Get-FileHash` no carga en la sesión de vhs; se cambió por una huella SHA-256 propia); fotogramas
   revisados, cada paso con su salida.
 - `check -Completo` gana el paso propio «lecturas de punta a punta (CA-29, 20k tramos, release)»
   (`cargo test --release -p redes-cli --test banco_lectura -- --ignored --nocapture`) y su fila en
   `docs/fabrica/determinismo.md`.
-- Capturas de aprobación de CA-25 con el release de 7741c5b0 (sin cambios de código desde ac2cc31f) en
+- Capturas de aprobación de CA-25 con el release de 1133d9f6 (el último commit de código; desde ac2cc31f solo cambian pruebas) en
   `out/paridad-cli-app/final/`, cada una con su `.commit`: `comparar.py antes final` da las 11 iguales
   píxel a píxel y `comparar-claves.py` «TODO IGUAL (solo ganan claves)» (`evidencia/12-capturas-ca25.txt`).
 - Spec: «Tests existentes que cambian» gana, como enmienda del cierre, lo que construir aceptó al
@@ -476,7 +476,21 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   historial` con el código vivo, D11), docs/18 §PC (PC-01…PC-06 hechos, PC-07 límite de tamaño común
   para `.redes` y rescate a la épica 14), docs/21 §4.44 (cifras del 11), docs/22 D154, docs/23,
   ROADMAP fila 15 y `docs/fabrica/features.md`.
-- Verificado (ticket 12): `scripts/check.ps1 -Completo` (`evidencia/12-check-completo.txt`),
-  `regresion.py diff` (`evidencia/12-regresion.txt`) y `documentos.py tests` (`evidencia/12-documentos-tests.txt`).
-  `mutar.ps1` completo del bloque no se corrió (cada ticket corrió `-Solo` sin sobrevivientes): queda para `revisar`.
-- Siguiente: revisar.
+- CA-25 con prueba (lo pidió `documentos.py tests`: ningún test añadido lo nombraba):
+  `inspector/card_parity_tests.rs::ca25_the_keys_of_main_keep_their_texts` compara las claves que la
+  tarjeta tenía en `main` bajo `inspector-cuerpo` (VL-111 y TB-112, sacadas del `--tree` de
+  `out/paridad-cli-app/antes/` a `inspector/ca25_claves_de_main.json`) con su texto de hoy, sobre la
+  cadena copiada con sus piezas horneadas y VL-111 fijada (como `capturas.ps1`); el encabezado
+  `historial` solo por presencia (lleva la fecha de fijar). Con un texto cambiado en el fixture falla.
+- Verificado (ticket 12): `scripts/check.ps1 -Completo` VERDE sobre 1133d9f6, con la prueba de CA-25 y el
+  paso nuevo de CA-29 (`evidencia/12-check-completo.txt`; antes, también VERDE sobre 5819dc02). La primera
+  versión de la prueba de CA-25 copiaba archivos desde `card_parity_tests.rs` y la tumbó la guardia `io_ports`
+  (`check` rápido): la copia pasó a `inspector/tests.rs` (`evidencia/12-check.txt`, VERDE). `documentos.py tests` «documentos en orden» (`evidencia/12-documentos-tests.txt`).
+  `regresion.py diff` da 3 avisos (`evidencia/12-regresion.txt`), todos por la enmienda de la lista:
+  (1) «Tests existentes que cambian» cambió después de aprobarse, lo que según la fábrica vuelve a
+  la puerta 1; (2) `rescate.rs` modificado (solo el comentario del módulo, ticket 09) y (3) `#[ignore]`
+  en `banco.rs` (fase nueva a mano del ticket 11) están ya en la lista enmendada, pero el script juzga
+  contra la spec aprobada leída de git. Hasta que Jonnathan ratifique la enmienda, la compuerta de
+  `revisar` lo verá en rojo. `mutar.ps1` completo del bloque no se corrió (cada ticket corrió
+  `-Solo` sin sobrevivientes): queda para `revisar`.
+- Siguiente: ratificar la enmienda de la lista (puerta 1) y revisar.

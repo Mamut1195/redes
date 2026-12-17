@@ -1,4 +1,4 @@
-CA-25, ticket 12: capturas de aprobación con el release de 7741c5b0f4d90b1e18ad28f16a9d4fccfe96ee83 (target/release, sin cambios de código desde ac2cc31f) en out/paridad-cli-app/final/, comparadas con out/paridad-cli-app/antes/ (binario de main 8c2d4fbc).
+CA-25, ticket 12: capturas de aprobación con el release de 1133d9f6 (target/release, compilado por check -Completo sobre ese commit) en out/paridad-cli-app/final/, cada una con su .commit, comparadas con out/paridad-cli-app/antes/ (binario de main 8c2d4fbc).
 Órdenes: pwsh -NoProfile -File out/paridad-cli-app/capturas.ps1 -Bin target\release -Destino out\paridad-cli-app\final -Commit <sha>; python out/paridad-cli-app/comparar.py antes final; python out/paridad-cli-app/comparar-claves.py antes final
 
 == comparar.py (píxeles y árbol) ==
