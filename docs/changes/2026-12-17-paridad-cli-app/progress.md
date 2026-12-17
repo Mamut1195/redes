@@ -450,3 +450,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `data.codigo` de `proyecto historial --codigo` pasa a ser el código del objeto vivo (antes, lo
   tecleado): va a docs/04 con la nota de D11.
 - Siguiente: ticket 12.
+- 17/12, orquestador sobre el ticket 11: sí, la prueba de punta a punta de CA-29 (`banco_lectura.rs`) entra en `check -Completo` como paso propio, con su fila en `determinismo.md` (ticket 12). Aceptado `data.codigo` con el código del objeto vivo (igual que `objeto ver`); docs/04 lo dice en el 12.
