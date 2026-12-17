@@ -437,34 +437,11 @@ fn ca25_the_keys_of_main_keep_their_texts() {
 }
 
 /// The chain as `out/paridad-cli-app/capturas.ps1` captured it: the versioned files with their
-/// baked pieces (`biblioteca.json`, `biblioteca/`) copied to a scratch folder and VL-111 pinned by
-/// the real binary, opened with `code` selected.
+/// baked pieces copied to a scratch folder (`inspector/tests.rs`) and VL-111 pinned by the real
+/// binary, opened with `code` selected.
 fn captured_chain_selecting(name: &str, code: &str) -> State {
-    fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
-        std::fs::create_dir_all(to).unwrap();
-        for entry in std::fs::read_dir(from).unwrap() {
-            let path = entry.unwrap().path();
-            let target = to.join(path.file_name().unwrap());
-            if path.is_dir() {
-                copy_tree(&path, &target);
-            } else {
-                std::fs::copy(&path, &target).unwrap();
-            }
-        }
-    }
     let dir = crate::scratch::scratch_dir(name);
-    let demo = repo().join("demo");
-    for entry in std::fs::read_dir(&demo).unwrap() {
-        let path = entry.unwrap().path();
-        let file = path.file_name().unwrap().to_string_lossy().into_owned();
-        if path.is_file()
-            && !file.contains(".cerrojo")
-            && (file.starts_with("cadena-completa.") || file == "biblioteca.json")
-        {
-            std::fs::copy(&path, dir.join(&file)).unwrap();
-        }
-    }
-    copy_tree(&demo.join("biblioteca"), &dir.join("biblioteca"));
+    super::tests::copy_the_chain_with_its_pieces(&dir);
     let project = dir.join("cadena-completa.redes");
     let out = std::process::Command::new(crate::cli_equals_app::redes_binary())
         .arg("-p")
