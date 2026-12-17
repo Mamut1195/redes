@@ -71,3 +71,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   el binario de la rama en `out/paridad-cli-app/despues-01/`: `comparar.py antes despues-01` da las 11
   iguales píxel a píxel y con el mismo árbol (CA-25 para el 01).
 - Siguiente: ticket 02.
+- 17/12, orquestador: la línea de `cli_equals_app.rs` del ticket 01 (solo cambia la ruta del import, no lo que afirma) se acepta como parte de mover el módulo; va a la lista «Tests existentes que cambian» de la spec en el cierre. Las dependencias reales de `piece_labels` en el núcleo (bake, biblioteca, breakdown, catalogue, model) se aceptan: `capas-sin-ciclos` en verde.
