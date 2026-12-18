@@ -1,8 +1,8 @@
 # Progreso: Respaldo visual (VR-04, VR-05, VR-06, VR-07)
 
-Rama de integración: `cambio/respaldo-visual` (se crea en `construir`)
+Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: ticket 01, malla cercana solo cerca de la cámara · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: ticket 02, normales lisas · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -12,8 +12,8 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | en curso (detenido: topes) | cambio/respaldo-visual | 418562cf |
-| 02 | listo | — | — |
+| 01 | construido | cambio/respaldo-visual | e8b66b01 |
+| 02 | en curso | cambio/respaldo-visual | — |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
@@ -54,3 +54,9 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - (Resuelto) Bloqueo anterior: decisión de Jonnathan (plan, Dudas 5): (a) malla cercana solo en celdas cerca de la cámara, o (b) junta instanciada y pared con vértices compartidos (estimado, sin verificar); y corregir CA-01 de 200 m a ~40 m.
 - 17/12, tercera versión (opción a), commit `02c690d9`: la malla cercana se arma por celda cuando el plan la pide y se suelta después, con tope por plan y de memoria. El banco en release pasa (bytes por objeto y memoria como en `main`); el primer cuadro, medido lado a lado con `main`, queda dentro del tope, pero contra la cifra absoluta de `01-antes.md` está en el filo según la serie (la máquina medía más lento): cifras en `evidencia/01-despues.md`, tercera versión. 16 mutaciones con `-Solo` detectadas; captura `out/respaldo-visual/01-vl110-cerca-gpu.png` con su `.commit`. `check` del implementador en verde salvo el lint de mediciones de este archivo, corregido aquí. Falta: `check` entero y adversario corto (remide `main` y rama juntos; el binario de `main` usado venía de la sesión anterior, sin verificar su procedencia). Solo una prueba nueva se vio en rojo antes del código; el resto lo acreditan las mutaciones.
 - 17/12, adversario corto del 01 sobre `688d7b94`: no lo rompió. `check` rápido verde, banco en release dentro de los topes, primer cuadro lado a lado con `main` recompilado dentro del tope en dos series, salidas de CA-05 idénticas byte a byte, capturas de cerca deterministas, juntas a la separación del material (cifras en su informe, pendientes de pasar a `evidencia/01-despues.md`). Hallazgo H1 (reproducido en el núcleo, no alcanzable hoy desde la app): `LodMemory` distingue escenas por la dirección de `scene.vertices`, y una escena nueva suele nacer en la dirección de la anterior; la prueba `the_near_pipes_of_another_scene_are_not_drawn` pasa solo porque las dos escenas viven a la vez. Vuelve al implementador dentro del ticket 01 junto con: la cifra de juntas por tramo de la evidencia, y el orden del tope de memoria frente a «la primera celda siempre se arma» (sospechado). Sin comprobar: ventana interactiva y `--video` con celdas en espera.
+- 17/12, commit `e8b66b01`: arreglados los tres puntos del adversario (H1: la memoria distingue escenas por un contador de generación y no por su dirección; la celda de mayor prioridad se arma aunque pase el tope de memoria; la evidencia corrige las juntas y recoge el informe del adversario). `check` en verde y 4 mutaciones con `-Solo` detectadas (cifras en `evidencia/01-despues.md`). Sin correr: `check -Completo`, el primer cuadro después de `e8b66b01`, la ventana interactiva y `--video` con celdas en espera; quedan para `revisar`.
+
+### 2026-12-18
+- Decisión de Jonnathan: el ticket 01 queda construido en `e8b66b01` sin otra pasada del adversario; se lanza el ticket 02 (normales lisas).
+- Siguiente: ticket 02, implementador nuevo en la rama, sin worktree; al terminar, adversario corto si toca zona sensible.
+- Bloqueos: ninguno.
