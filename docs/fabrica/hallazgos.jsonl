@@ -195,3 +195,5 @@
 {"cierra": "2026-12-17-respaldo-visual-r0-REN-01", "estado": "cerrado", "fecha": "2026-12-18"}
 {"id": "2026-12-17-respaldo-visual-r0-FIA-03", "fecha": "2026-12-18", "cambio": "2026-12-17-respaldo-visual", "ronda": 0, "origen": "revision", "tipo": "comportamiento", "dim": "FIA", "clase": "pru/criterio-sin-test", "sev": "bloqueante", "detecto": "revisor-llm", "debio": "construir", "estado": "abierto", "donde": "crates/redes-core/src/piece_inputs.rs:279 leg_direction (tubo casi vertical, ADV2-01)", "regla": ""}
 {"id": "2026-12-17-respaldo-visual-r0-FIA-04", "fecha": "2026-12-18", "cambio": "2026-12-17-respaldo-visual", "ronda": 0, "origen": "revision", "tipo": "comportamiento", "dim": "FIA", "clase": "pru/criterio-sin-test", "sev": "observacion", "detecto": "revisor-llm", "debio": "construir", "estado": "abierto", "donde": "crates/redes-core/src/pipe_layout.rs fallback_wall_offset (tubo empinado por una pata, ADV2-02)", "regla": ""}
+{"cierra": "2026-12-17-respaldo-visual-r0-FIA-03", "estado": "cerrado", "fecha": "2026-12-18"}
+{"cierra": "2026-12-17-respaldo-visual-r0-FIA-04", "estado": "cerrado", "fecha": "2026-12-18"}
