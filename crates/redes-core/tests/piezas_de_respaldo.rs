@@ -135,6 +135,36 @@ fn legs_point_along(m: &Mesh, beyond_m: f32, directions: &[f32], tolerance_deg: 
     }
 }
 
+/// The mouth of each leg of a bend is centred on one of `directions` (degrees, counter-clockwise
+/// from east) within `tolerance_deg`: the centre of the vertices where the mesh reaches farthest
+/// along that direction. A curved bend's legs are its short sockets (VR-05, CA-21), so their rims
+/// lie farther off their direction than a long straight leg's.
+fn mouths_point_along(m: &Mesh, directions: &[f32], tolerance_deg: f32) {
+    for d in directions {
+        let (s, c) = d.to_radians().sin_cos();
+        let along = |v: &[f32; 3]| v[0] * c + v[1] * s;
+        let reach = m
+            .tris
+            .iter()
+            .flat_map(|t| t.p)
+            .map(|v| along(&v))
+            .fold(f32::MIN, f32::max);
+        let mouth: Vec<[f32; 3]> = m
+            .tris
+            .iter()
+            .flat_map(|t| t.p)
+            .filter(|v| reach - along(v) < 1e-4)
+            .collect();
+        let centre = [0, 1].map(|k| mouth.iter().map(|v| v[k]).sum::<f32>() / mouth.len() as f32);
+        let heading = centre[1].atan2(centre[0]).to_degrees();
+        let off = (heading - d).rem_euclid(360.0);
+        assert!(
+            off.min(360.0 - off) < tolerance_deg && reach > 0.05,
+            "the mouth toward {d}° is centred at {heading:.2}°, {reach:.3} m out"
+        );
+    }
+}
+
 fn plan_size(m: &Mesh) -> (f32, f32) {
     let (lo, hi) = m.bbox();
     (hi[0] - lo[0], hi[1] - lo[1])
@@ -419,7 +449,7 @@ fn a_45_degree_bend_has_its_branches_at_135_degrees_along_its_pipes() {
     );
     main_pipe(&mut p, "L1", west, bend, 110);
     main_pipe(&mut p, "L2", bend, north_east, 110);
-    legs_point_along(&mesh_of(&p, "C1"), 0.2, &[180.0, 45.0], 20.0);
+    mouths_point_along(&mesh_of(&p, "C1"), &[180.0, 45.0], 0.5);
 
     // Turning right instead, the bend is mirrored.
     let right = add(
@@ -454,7 +484,154 @@ fn a_45_degree_bend_has_its_branches_at_135_degrees_along_its_pipes() {
     );
     main_pipe(&mut p, "L3", west_2, right, 110);
     main_pipe(&mut p, "L4", right, south_east, 110);
-    legs_point_along(&mesh_of(&p, "C2"), 0.2, &[180.0, -45.0], 20.0);
+    mouths_point_along(&mesh_of(&p, "C2"), &[180.0, -45.0], 0.5);
+}
+
+/// A bend at (`x`, `y`) of DN 110 turning the flow `deflection_deg`, its first pipe coming from
+/// `heading_deg` + 180° and its second leaving toward the side `turn` (+1 left, −1 right).
+fn bend_between_pipes(
+    p: &mut Project,
+    code: &str,
+    (x, y): (f64, f64),
+    heading_deg: f64,
+    deflection_deg: f64,
+    turn: f64,
+    attrs: &[(&str, f64)],
+) {
+    let mut all = vec![("diametro_nominal", 110.0), ("angulo", deflection_deg)];
+    all.extend_from_slice(attrs);
+    let bend = add(
+        p,
+        at(x, y, node("comun.accesorio", "codo", code, 0.0, &all)),
+    );
+    let (h_in, h_out) = (
+        heading_deg.to_radians(),
+        (heading_deg + turn * deflection_deg).to_radians(),
+    );
+    let from = add(
+        p,
+        at(
+            x - 10.0 * h_in.cos(),
+            y - 10.0 * h_in.sin(),
+            node("agua.valvula", "compuerta", &format!("{code}-A"), 0.0, &[]),
+        ),
+    );
+    let to = add(
+        p,
+        at(
+            x + 10.0 * h_out.cos(),
+            y + 10.0 * h_out.sin(),
+            node("agua.valvula", "compuerta", &format!("{code}-B"), 0.0, &[]),
+        ),
+    );
+    main_pipe(p, &format!("{code}-1"), from, bend, 110);
+    main_pipe(p, &format!("{code}-2"), bend, to, 110);
+}
+
+/// CA-21 (FIA): a bend drawn with a radius that is not its declared one says so in its drawing
+/// notes: none declared or one that is not a positive number draws one DN; one whose arms would
+/// pass three DN is tightened to that. A declared one that draws, and a tee, say nothing of it.
+#[test]
+fn a_bend_says_the_radius_it_is_drawn_with_when_it_is_not_its_own() {
+    let mut p = Project::new("codo", "EPSG:32717");
+    let cases: [(&str, &[(&str, f64)], Option<&str>); 6] = [
+        (
+            "C1",
+            &[],
+            Some("radio de curvatura de dibujo 0.11 m (1 DN): sin radio de curvatura declarado"),
+        ),
+        (
+            "C2",
+            &[("radio_curvatura", 0.0)],
+            Some(
+                "radio de curvatura de dibujo 0.11 m (1 DN): el declarado no es un número positivo",
+            ),
+        ),
+        (
+            "C3",
+            &[("radio_curvatura", -0.3)],
+            Some(
+                "radio de curvatura de dibujo 0.11 m (1 DN): el declarado no es un número positivo",
+            ),
+        ),
+        (
+            "C4",
+            &[("radio_curvatura", f64::NAN)],
+            Some(
+                "radio de curvatura de dibujo 0.11 m (1 DN): el declarado no es un número positivo",
+            ),
+        ),
+        (
+            "C5",
+            &[("radio_curvatura", 5.0)],
+            Some(
+                "radio de curvatura de dibujo 0.33 m: el declarado (5.00 m) alargaría cada brazo más de 3 DN",
+            ),
+        ),
+        ("C6", &[("radio_curvatura", 0.2)], None),
+    ];
+    for (i, (code, attrs, _)) in cases.iter().enumerate() {
+        bend_between_pipes(&mut p, code, (0.0, 40.0 * i as f64), 0.0, 90.0, 1.0, attrs);
+    }
+    for (code, _, expected) in cases {
+        let about_the_radius: Vec<String> = notes_of(&p, code)
+            .into_iter()
+            .filter(|n| n.contains("radio de curvatura"))
+            .collect();
+        assert_eq!(
+            about_the_radius,
+            expected.map(String::from).into_iter().collect::<Vec<_>>(),
+            "{code}"
+        );
+    }
+}
+
+/// CA-21 (FIA): a bend of 45°, 90° or 135°, with and without `radio_curvatura`, turning left or
+/// right (drawn in mirror) and laid in any heading, draws its pipes to its curved mouths: each is
+/// trimmed where the shared function (`parts::fitting_leg_m`) puts its leg's mouth, and touches
+/// the body there.
+#[test]
+fn a_bend_of_any_angle_draws_its_pipes_to_its_curved_mouths() {
+    let mut p = Project::new("codo", "EPSG:32717");
+    let mut codes = Vec::new();
+    let mut i = 0;
+    for deflection in [45.0, 90.0, 135.0] {
+        for radius in [None, Some(0.25)] {
+            for (turn, heading) in [(1.0, 0.0), (-1.0, 0.0), (1.0, 117.0), (-1.0, -63.0)] {
+                let code = format!("C{i}");
+                let attrs: Vec<(&str, f64)> =
+                    radius.map(|r| ("radio_curvatura", r)).into_iter().collect();
+                bend_between_pipes(
+                    &mut p,
+                    &code,
+                    (0.0, 40.0 * i as f64),
+                    heading,
+                    deflection,
+                    turn,
+                    &attrs,
+                );
+                let mouth = redes_core::parts::fitting_leg_m(
+                    "codo",
+                    110,
+                    (180.0 - deflection) as f32,
+                    radius,
+                )
+                .unwrap();
+                for pipe in [format!("{code}-1"), format!("{code}-2")] {
+                    let trim = offset_into(&p, &pipe, &code);
+                    assert!(
+                        (trim - f64::from(mouth)).abs() < 1e-6,
+                        "{code} ({deflection}°, {radius:?}, turn {turn}, heading {heading}): \
+                         {pipe} trimmed {trim:.4} m, its mouth {mouth:.4} m"
+                    );
+                }
+                codes.push(code);
+                i += 1;
+            }
+        }
+    }
+    let codes: Vec<&str> = codes.iter().map(String::as_str).collect();
+    every_pipe_touches_its_fitting(&p, &codes);
 }
 
 /// RD-I7b: a tee runs along the two pipes in line and branches toward the third.

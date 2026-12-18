@@ -16,6 +16,9 @@ use redes_core::api::{
 use redes_core::geom::P3;
 use redes_core::mallas::CachePiezas;
 use redes_core::parts::{Material, ball_joint, tuberia_de_material};
+
+/// How much wider than its pipe a joint ring is (parts::JOINT_OVER_PIPE).
+const JOINT_OVER_PIPE: f64 = redes_core::parts::JOINT_OVER_PIPE as f64;
 use redes_core::pipe_layout::{ball_joint_vertices, drawn_axis_local};
 use redes_core::scene_lod::Focus;
 use redes_core::scene3d::{
@@ -889,9 +892,11 @@ fn ball_joints(p: &Project) -> Vec<([f64; 3], f64)> {
 }
 
 /// CA-02: close up, every corner of the wall of a fallback pipe is lit with the normal radial to
-/// its axis (± 1°), TB-110 and TB-111 beside VL-110 among them; its joints keep the normal of
-/// their faces (a sharp edge). The ball joints where a pipe turns (CA-07) are lit with the normal
-/// from their centre (± 1°): smooth.
+/// its axis (± 1°), TB-110 and TB-111 beside VL-110 among them; the faces of its joints keep the
+/// normal of their faces (a sharp edge). The ball joints where a pipe turns (CA-07) are lit with
+/// the normal from their centre (± 1°): smooth. CA-22 (VR-05): each joint is a ring coaxial with
+/// its pipe, its wall at `JOINT_OVER_PIPE` of the pipe's outer radius lit radially (± 1°) and its
+/// faces square to the pipe's axis (± 1°), in pipes level, sloped or steep.
 #[test]
 fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
     let p = unbaked_chain();
@@ -917,8 +922,28 @@ fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
                 })
         })
     };
+    let ring_of = |t: &[LitCorner; 3]| {
+        walls.iter().find(|(_, axis, length, radius)| {
+            axis.wall_radius(t)
+                .is_some_and(|r| (r - radius * JOINT_OVER_PIPE).abs() < 2e-3)
+                && t.iter()
+                    .all(|c| (0.0..=*length).contains(&axis.along(wide(c.pos))))
+        })
+    };
+    // A face of a joint: square to the axis of the stretch it sits on, within its ring.
+    let joint_face_of = |t: &[LitCorner; 3]| {
+        walls.iter().find(|(_, axis, length, radius)| {
+            line_angle_deg(face_normal(t), axis.dir) <= SMOOTH_TOLERANCE_DEG
+                && t.iter().all(|c| {
+                    let q = wide(c.pos);
+                    (0.0..=*length).contains(&axis.along(q))
+                        && axis.radius(q) <= radius * JOINT_OVER_PIPE + 2e-3
+                })
+        })
+    };
     let (mut wall, mut beside_the_valve, mut flat) = (0usize, 0usize, 0usize);
     let (mut worst_wall, mut worst_flat): (f64, f64) = (0.0, 0.0);
+    let (mut ring, mut worst_ring, mut off_axis) = (0usize, 0.0f64, 0usize);
     let mut facing_away = 0usize;
     for cell in 0..scene.batches.len() {
         for t in scene.near_mesh(cell).lit_triangles() {
@@ -937,10 +962,17 @@ fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
                             worst_ball = worst_ball.max(off);
                         }
                     }
-                    None => {
-                        flat += 1;
-                        worst_flat = worst_flat.max(off_face_deg(&t));
-                    }
+                    None => match ring_of(&t) {
+                        Some((_, axis, _, _)) => {
+                            ring += 1;
+                            worst_ring = worst_ring.max(axis.off_radial_deg(&t));
+                        }
+                        None => {
+                            flat += 1;
+                            worst_flat = worst_flat.max(off_face_deg(&t));
+                            off_axis += usize::from(joint_face_of(&t).is_none());
+                        }
+                    },
                 },
             }
         }
@@ -956,6 +988,15 @@ fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
     assert!(
         worst_flat <= SMOOTH_TOLERANCE_DEG,
         "a joint corner is lit {worst_flat:.2}° off its face"
+    );
+    assert!(ring > 0, "no joint ring close up");
+    assert!(
+        worst_ring <= SMOOTH_TOLERANCE_DEG,
+        "a joint ring corner is lit {worst_ring:.2}° off its radius"
+    );
+    assert_eq!(
+        off_axis, 0,
+        "flat triangles close up that are no face of a ring square to its pipe"
     );
     assert!(ball > 0, "no ball joint close up");
     assert!(
@@ -1224,6 +1265,120 @@ fn ca06_no_pipe_vertex_lies_inside_the_body_of_the_tee_or_the_bend() {
     }
 }
 
+/// CA-21: the bend AX-001 of the unbaked chain is a sector of a torus of its declared 90° (D45)
+/// round the arc of its declared `radio_curvatura` (0.16 m) tangent to both legs: its wall lit
+/// radially from the arc (± 1°), each mouth at the tangent plus the socket from the corner, where
+/// the shared function puts it (`parts::fitting_leg_m`, the one the trim reads); no vertex of
+/// TB-201 or TB-202 lies inside the curved body.
+#[test]
+fn ca21_the_bend_ax001_is_a_torus_sector_of_its_bend_radius() {
+    let p = unbaked_chain();
+    let n = p.node_by_code("AX-001").expect("the bend");
+    let radius = n
+        .num("radio_curvatura")
+        .expect("AX-001 declares its bend radius");
+    assert!((radius - 0.16).abs() < 1e-9, "{radius}");
+    let legs = drawn_legs(&p, "AX-001");
+    assert_eq!(legs.len(), 2, "{legs:?}");
+    let (u1, u2) = (legs[0].axis.dir, legs[1].axis.dir);
+    let deflection = 180.0 - line_angle_deg(u1, u2);
+    assert!(
+        (deflection - 90.0).abs() < 0.5,
+        "AX-001 turns {deflection:.2}°"
+    );
+    let half = (deflection / 2.0).to_radians();
+    let height = legs[0].axis.at[2];
+    let bisector = unit([u1[0] + u2[0], u1[1] + u2[1], 0.0]);
+    let centre = [
+        bisector[0] * radius / half.cos(),
+        bisector[1] * radius / half.cos(),
+        height,
+    ];
+    let tangent = radius * half.tan();
+    let e = |q: [f64; 3]| unit([q[0] - centre[0], q[1] - centre[1], 0.0]);
+    let (e1, e2) = (e(u1.map(|v| v * tangent)), e(u2.map(|v| v * tangent)));
+    let angle =
+        |a: [f64; 3], b: [f64; 3]| dot(unit(a), unit(b)).clamp(-1.0, 1.0).acos().to_degrees();
+    let within = |q: [f64; 3]| angle(e(q), e1) + angle(e(q), e2) <= deflection + 0.05;
+    // From the arc's circle to `q`.
+    let off_the_arc = |q: [f64; 3]| {
+        let w = sub(q, centre);
+        let plan = w[0].hypot(w[1]);
+        [
+            w[0] - w[0] / plan * radius,
+            w[1] - w[1] / plan * radius,
+            w[2],
+        ]
+    };
+    let rho = legs[0].radius_m;
+    let body = redes_core::view::pieza_con_detalle(&p, n, 2);
+    let (mut on_torus, mut worst, mut sweep) = (0usize, 0.0f64, (f64::MAX, f64::MIN));
+    for t in &body.tris {
+        let corners = t.p.map(wide);
+        let on = corners.iter().all(|q| {
+            let r = off_the_arc(*q);
+            (dot(r, r).sqrt() - rho).abs() < 1e-3 && within(*q)
+        });
+        if !on {
+            continue;
+        }
+        on_torus += 1;
+        for (k, q) in corners.iter().enumerate() {
+            let off = t.round.map_or(90.0, |round| {
+                line_angle_deg(wide(round.normals[k]), off_the_arc(*q))
+            });
+            worst = worst.max(off);
+            let at = angle(e(*q), e1);
+            sweep = (sweep.0.min(at), sweep.1.max(at));
+        }
+    }
+    assert!(
+        on_torus >= 144,
+        "{on_torus} triangles of AX-001 on its torus"
+    );
+    assert!(
+        worst <= SMOOTH_TOLERANCE_DEG,
+        "a corner of the bend's wall is lit {worst:.2}° off its radius"
+    );
+    assert!(
+        (sweep.1 - sweep.0 - deflection).abs() < 0.5,
+        "the arc sweeps {:.2}°",
+        sweep.1 - sweep.0
+    );
+    let mouth = f64::from(
+        redes_core::parts::fitting_leg_m("codo", 160, (180.0 - deflection) as f32, Some(radius))
+            .expect("a bend has mouths"),
+    );
+    assert!(
+        (mouth - (tangent + 0.6 * 0.16)).abs() < 1e-4,
+        "the mouth is {mouth:.4} m from the corner"
+    );
+    for leg in &legs {
+        assert!(
+            (leg.length_m - mouth).abs() <= MOUTH_TOLERANCE_M,
+            "the leg toward {} ends {:.4} m from the corner, its mouth is at {mouth:.4} m",
+            leg.pipe,
+            leg.length_m
+        );
+    }
+    let at = [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_invert];
+    let pipes = painter_full_pipes_of(&p, p.tramos_de(n.id));
+    let inside_vertices: Vec<[f64; 3]> = pipes
+        .iter()
+        .flatten()
+        .map(|v| sub(wide(*v), at))
+        .filter(|q| {
+            let r = off_the_arc(*q);
+            within(*q) && dot(r, r).sqrt() < rho - MOUTH_TOLERANCE_M
+        })
+        .collect();
+    let inside = inside_vertices.len();
+    assert_eq!(
+        inside, 0,
+        "{inside} vertices of TB-201 or TB-202 inside the bend"
+    );
+}
+
 /// CA-09: a pipe reaching a fallback valve, cock or hydrant of the chain ends at its centre, as
 /// today (RD-M10b); one reaching a fitting with a baked piece ends at the anchor of its port.
 #[test]
@@ -1449,7 +1604,9 @@ fn ca07_a_pipe_laid_with_a_baked_segment_has_no_ball_joint() {
 /// (ticket 03, CA-06): the pipes reaching the fallback fittings stop at their mouths and the legs
 /// of those fittings cover their pipes; no other line moved. Ticket 04 (CA-07) does not move it:
 /// the export draws the six-sided level, and the ball joints live only in the near one (ADV-04-01).
-const GLB_DEBUG: &str = "a21ec1aacf8464afbb0012c1a378e9355648c1ed8c2c2e90286c66c1649f5aed";
+/// Re-seeded in ticket 09 (CA-21): the bends AX-001 and AX-003 are curved, and their pipes stop at
+/// their nearer mouths. The joint rings of CA-22 do not move it: that level has no joints.
+const GLB_DEBUG: &str = "726a16e7aa842f2a2a4487c5e82a3166bb0b09f9c73766b5ba72e757bf22f192";
 const GLB_RELEASE: &str = "5a5d8b4a5f5d902c17572293077534feaf080006ca3e96ca94a0e8953bbdcded";
 
 /// CA-05, CA-19: the fingerprint of every output of the unbaked chain. The level of detail of

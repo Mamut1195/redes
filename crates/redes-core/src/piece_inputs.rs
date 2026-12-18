@@ -446,8 +446,17 @@ pub fn fallback_fitting_mouth_m(
         .map(|leg| turned_in_plan(leg, pipes.turn))
         .any(|leg| dot(leg, toward) >= MOUTH_ALIGNMENT_DEG.to_radians().cos());
     along_a_leg
-        .then(|| crate::parts::fitting_leg_m(&n.ty, dn).map(f64::from))
+        .then(|| {
+            crate::parts::fitting_leg_m(&n.ty, dn, branches as f32, declared_bend_radius_m(n))
+                .map(f64::from)
+        })
         .flatten()
+}
+
+/// A bend's declared `radio_curvatura` (m), as declared: [`crate::parts::bend_layout`] says
+/// whether it can be drawn.
+pub fn declared_bend_radius_m(n: &Node) -> Option<f64> {
+    is_bend(n).then(|| n.num("radio_curvatura")).flatten()
 }
 
 /// A direction in the piece's frame turned as [`crate::view`] turns the piece: mirrored across its
@@ -1070,7 +1079,45 @@ fn in_line_notes(n: &Node, pipes: ConnectedPipes) -> Vec<String> {
     if is_flanged_fitting(n) {
         push_flange_notes(n, &mut notes);
     }
+    push_bend_radius_note(n, pipes, &mut notes);
     notes
+}
+
+/// A bend drawn curved (VR-05, CA-21) with a radius that is not its declared `radio_curvatura`.
+fn push_bend_radius_note(n: &Node, pipes: ConnectedPipes, notes: &mut Vec<String>) {
+    use crate::parts::{BEND_MAX_ARM_DN, BEND_RADIUS_DN, BendRadius, bend_layout};
+    if !is_bend(n) || is_flanged_fitting(n) || missing_bend_angle(n, pipes) {
+        return;
+    }
+    let Some((dn, _)) = drawing_dn(n, pipes) else {
+        return;
+    };
+    let branches = bend_branches_angle_deg(n, pipes).unwrap_or_default() as f32;
+    let declared = declared_bend_radius_m(n);
+    let layout = bend_layout(dn, branches, declared);
+    let drawn = metres(f64::from(layout.radius_m));
+    // Near a U-turn the proportion itself is tightened, as the elbow recipe does.
+    let proportion_dn = f64::from(dn).max(20.0) / 1000.0 * f64::from(BEND_RADIUS_DN);
+    let proportion = if (f64::from(layout.radius_m) - proportion_dn).abs() < 1e-6 {
+        format!("{BEND_RADIUS_DN} DN")
+    } else {
+        format!("{BEND_RADIUS_DN} DN, apretado a brazos de {BEND_MAX_ARM_DN} DN")
+    };
+    match (layout.radius, declared) {
+        (BendRadius::Declared, _) => {}
+        (BendRadius::Proportion, None) => notes.push(format!(
+            "radio de curvatura de dibujo {drawn} ({proportion}): sin radio de curvatura declarado"
+        )),
+        (BendRadius::Proportion, Some(_)) => notes.push(format!(
+            "radio de curvatura de dibujo {drawn} ({proportion}): el declarado no es un número \
+             positivo"
+        )),
+        (BendRadius::Tightened, declared) => notes.push(format!(
+            "radio de curvatura de dibujo {drawn}: el declarado ({}) alargaría cada brazo más de \
+             {BEND_MAX_ARM_DN} DN",
+            metres(declared.unwrap_or_default())
+        )),
+    }
 }
 
 fn push_dn_notes(n: &Node, pipes: ConnectedPipes, notes: &mut Vec<String>) {

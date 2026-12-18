@@ -1081,6 +1081,47 @@ $mutaciones = @(
         Que = "la rotula va tambien en los vertices que no giran: sin umbral de 0,5 grados (VR-05, CA-07)"
     },
     @{
+        Nombre = "junta-de-respaldo-vuelve-a-caja"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'pipe_with_joints\(a, b, d_ext, lod, m, material, JointShape::Ring\)'
+        Reemplazo = 'pipe_with_joints(a, b, d_ext, lod, m, material, JointShape::WorldBox)'
+        Prueba = "ca22_a_joint_is_a_ring_coaxial_with_its_pipe"
+        Que = "la junta del tubo de respaldo vuelve a ser una caja alineada con el mundo (VR-05, CA-22)"
+    },
+    @{
+        Nombre = "anillo-de-junta-no-orientado"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'direccion\[k\] as f32 / largo as f32 \* d_ext'
+        Reemplazo = '[0.0f32, 0.0, 1.0][k] * d_ext'
+        Prueba = "ca22_a_joint_is_a_ring_coaxial_with_its_pipe"
+        Que = "el anillo de la junta queda vertical en vez de seguir el eje del tubo (VR-05, CA-22)"
+    },
+    @{
+        Nombre = "codo-ignora-radio-curvatura"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'match declared_radius_m\.filter\(\|r\| r\.is_finite\(\) && \*r > 0\.0\)'
+        Reemplazo = 'match None::<f64>'
+        Prueba = "ca21_a_bend_is_a_torus_sector_between_its_mouths"
+        Que = "el codo de respaldo dibuja siempre la proporción de 1 DN y no su radio_curvatura (VR-05, CA-21)"
+    },
+    @{
+        Nombre = "boca-del-codo-fuera-de-la-funcion-compartida"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'f64::from\(layout\.tangent_m\),\r?\n(\s*)f64::from\(layout\.mouth_m\),'
+        Reemplazo = 'f64::from(layout.tangent_m),$1f64::from(layout.tangent_m) + 0.05,'
+        Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
+        Destino = "respaldo_visual"
+        Que = "el codo pone su boca por su cuenta y no donde la función compartida recorta el tubo (VR-05, CA-21)"
+    },
+    @{
+        Nombre = "pared-del-codo-facetada"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'mesh\.round_tri\(p, n, m\);'
+        Reemplazo = 'mesh.tri(p[0], p[1], p[2], m);'
+        Prueba = "ca21_a_bend_is_a_torus_sector_between_its_mouths"
+        Que = "la pared del codo curvo vuelve a la normal de su cara (VR-05, CA-21)"
+    },
+    @{
         Nombre = "rotula-en-el-nivel-lejano"
         Archivo = "crates/redes-core/src/gltf.rs"
         Patron = 'if lod >= NEAR_PIPE_LOD'

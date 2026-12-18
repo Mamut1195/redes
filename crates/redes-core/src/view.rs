@@ -2720,6 +2720,7 @@ fn in_line_parts(
                 &n.ty,
                 dn,
                 branches as f32,
+                inputs::declared_bend_radius_m(n),
                 pipes.widest_drawn_pipe_mm.map(|mm| mm as f32 / 1000.0),
                 lod,
             ),
