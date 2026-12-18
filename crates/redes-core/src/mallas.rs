@@ -122,6 +122,7 @@ mod tests {
         turn: None,
         axis_mm: None,
         largest_outer_mm: None,
+        widest_drawn_pipe_mm: None,
     };
 
     #[test]

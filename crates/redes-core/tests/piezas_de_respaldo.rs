@@ -1034,6 +1034,124 @@ fn a_pipe_runs_to_the_centre_of_a_cock() {
     assert_eq!(offset, 0.0);
 }
 
+fn offset_into(p: &Project, link: &str, node: &str) -> f64 {
+    let l = p.links.iter().find(|l| l.code == link).unwrap().clone();
+    let n = p.node_by_code(node).unwrap().id;
+    redes_core::pipe_layout::wall_offset(p, &l, n, &Default::default())
+}
+
+/// VR-05 (FIA): a fitting with neither DN nor pipes is still the «sin dato» symbol, and a pipe
+/// reaching one whose pipes disagree on the DN (the symbol too) runs to its centre, as before.
+#[test]
+fn a_fitting_drawn_as_the_sin_dato_symbol_keeps_its_pipes_at_its_centre() {
+    let mut p = Project::new("sin dato", "EPSG:32717");
+    add(&mut p, node("comun.accesorio", "tee", "T0", 50.0, &[]));
+    assert!(
+        is_flat_symbol(&mesh_of(&p, "T0")),
+        "a tee without DN or pipes"
+    );
+    let a = add(&mut p, node("agua.valvula", "compuerta", "V1", -10.0, &[]));
+    add(&mut p, node("comun.accesorio", "tee", "T1", 0.0, &[]));
+    let b = add(&mut p, node("agua.valvula", "compuerta", "V2", 10.0, &[]));
+    let tee = p.node_by_code("T1").unwrap().id;
+    main_pipe(&mut p, "L1", a, tee, 90);
+    main_pipe(&mut p, "L2", tee, b, 63);
+    assert!(is_flat_symbol(&mesh_of(&p, "T1")));
+    assert_eq!(offset_into(&p, "L1", "T1"), 0.0);
+    assert_eq!(offset_into(&p, "L2", "T1"), 0.0);
+
+    // A bend with its DN but no angle, nor two pipes to take one from: the symbol too. A cap has
+    // no mouth: its pipe runs to its centre.
+    let dn = [("diametro_nominal", 110.0)];
+    let bend = add(&mut p, node("comun.accesorio", "codo", "C1", 30.0, &dn));
+    let cap = add(&mut p, node("comun.accesorio", "tapon", "K1", 60.0, &dn));
+    let c = add(&mut p, node("agua.valvula", "compuerta", "V3", 20.0, &[]));
+    let k = add(&mut p, node("agua.valvula", "compuerta", "V4", 70.0, &[]));
+    main_pipe(&mut p, "L3", c, bend, 110);
+    main_pipe(&mut p, "L4", cap, k, 110);
+    assert!(is_flat_symbol(&mesh_of(&p, "C1")));
+    assert_eq!(offset_into(&p, "L3", "C1"), 0.0);
+    assert!(!is_flat_symbol(&mesh_of(&p, "K1")));
+    assert_eq!(offset_into(&p, "L4", "K1"), 0.0);
+}
+
+/// VR-05 (FIA, D45): a bend draws its declared angle even when its pipes turn another one, and
+/// each pipe still stops at the mouth of a leg: as far as in a bend whose pipes agree with it.
+#[test]
+fn a_bend_whose_pipes_turn_another_angle_still_trims_them_at_its_mouth() {
+    let mut p = Project::new("codo", "EPSG:32717");
+    let bend_at = |p: &mut Project, code: &str, y: f64| {
+        add(
+            p,
+            at(
+                0.0,
+                y,
+                node(
+                    "comun.accesorio",
+                    "codo",
+                    code,
+                    0.0,
+                    &[("diametro_nominal", 110.0), ("angulo", 45.0)],
+                ),
+            ),
+        )
+    };
+    // C1's pipes turn the flow 90°; C2's the 45° it declares.
+    let c1 = bend_at(&mut p, "C1", 0.0);
+    let c2 = bend_at(&mut p, "C2", -40.0);
+    for (code, x, y) in [
+        ("V1", -10.0, 0.0),
+        ("V2", 0.0, 10.0),
+        ("V3", -10.0, -40.0),
+        ("V4", 7.0, -33.0),
+    ] {
+        add(
+            &mut p,
+            at(x, y, node("agua.valvula", "compuerta", code, 0.0, &[])),
+        );
+    }
+    let id = |p: &Project, code: &str| p.node_by_code(code).unwrap().id;
+    let (v1, v2, v3, v4) = (id(&p, "V1"), id(&p, "V2"), id(&p, "V3"), id(&p, "V4"));
+    main_pipe(&mut p, "L1", v1, c1, 110);
+    main_pipe(&mut p, "L2", c1, v2, 110);
+    main_pipe(&mut p, "L3", v3, c2, 110);
+    main_pipe(&mut p, "L4", c2, v4, 110);
+    let mouth = offset_into(&p, "L3", "C2");
+    assert!(mouth > 0.1, "a DN 110 bend's leg is {mouth} m");
+    for link in ["L1", "L2"] {
+        assert_eq!(offset_into(&p, link, "C1"), mouth, "{link}");
+    }
+    assert_eq!(offset_into(&p, "L4", "C2"), mouth);
+}
+
+/// VR-05 (FIA): a pipe between a fitting and a node very close to it is still trimmed only up to
+/// the share of today, so a stub of it shows.
+#[test]
+fn a_pipe_to_a_very_close_node_keeps_a_stub_past_the_mouth() {
+    let mut p = Project::new("cerca", "EPSG:32717");
+    let tee = add(
+        &mut p,
+        node(
+            "comun.accesorio",
+            "union",
+            "U1",
+            0.0,
+            &[("diametro_nominal", 160.0)],
+        ),
+    );
+    let v = add(&mut p, node("agua.valvula", "compuerta", "V1", 0.3, &[]));
+    main_pipe(&mut p, "L1", tee, v, 160);
+    let link = p.links.iter().find(|l| l.code == "L1").unwrap().clone();
+    let mut axis = Vec::new();
+    redes_core::pipe_layout::drawn_axis(&p, &link, &Default::default(), &mut axis);
+    let start = axis[0].p2().dist(P2::new(0.0, 0.0));
+    assert!(
+        (start - 0.45 * 0.3).abs() < 1e-9,
+        "the pipe starts {start} m from the union"
+    );
+    assert!(axis[1].p2().dist(axis[0].p2()) > 0.1, "a stub shows");
+}
+
 /// RD-M10: a valve box, an inspection box, a sand trap and a grease trap are their declared plan,
 /// not 0.9 m always; without one, «sin dato».
 #[test]

@@ -2702,7 +2702,13 @@ fn in_line_parts(
         Some(Family::Cock) => pt::valvula_partes(dn, "compuerta", lod),
         _ => vec![pt::Parte {
             nombre: "pieza",
-            mesh: pt::accesorio(&n.ty, dn, branches as f32, lod),
+            mesh: pt::accesorio(
+                &n.ty,
+                dn,
+                branches as f32,
+                pipes.widest_drawn_pipe_mm.map(|mm| mm as f32 / 1000.0),
+                lod,
+            ),
         }],
     };
     parts

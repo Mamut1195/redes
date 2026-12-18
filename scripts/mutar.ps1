@@ -950,10 +950,64 @@ $mutaciones = @(
     @{
         Nombre = "tubo-corto-en-accesorio"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = 'Some\(Family::Fitting \| Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0,'
+        Patron = 'Some\(Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0,'
         Reemplazo = ''
         Prueba = "pipes_run_into_unbaked_fittings_but_stop_at_chamber_walls"
-        Que = "cortar el tubo a 0,75 m del accesorio: hueco entre el tubo y la pieza horneada (F17-05)"
+        Que = "cortar el tubo a 0,75 m de la valvula: hueco entre el tubo y la pieza (F17-05; reapuntada en VR-05)"
+    },
+    @{
+        Nombre = "accesorio-respaldo-recorta-en-el-centro"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = 'Some\(Family::Fitting\) => fallback_fitting_mouth_m\(n, connected_pipes\(p, n\)\)\.unwrap_or\(0\.0\),'
+        Reemplazo = 'Some(Family::Fitting) => 0.0,'
+        Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
+        Destino = "respaldo_visual"
+        Que = "el tubo de respaldo vuelve a correr hasta el centro del accesorio y lo atraviesa (VR-05, CA-06)"
+    },
+    @{
+        Nombre = "accesorio-respaldo-cuerpo-del-dn"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'let leg = r\.max\(over_pipe\);'
+        Reemplazo = 'let leg = r;'
+        Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
+        Destino = "respaldo_visual"
+        Que = "el cuerpo del accesorio sale del DN sin mirar el diametro exterior del tubo, que asoma (VR-05, CA-06)"
+    },
+    @{
+        Nombre = "accesorio-respaldo-cuerpo-justo"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'pub const FITTING_BODY_OVER_PIPE: f32 = 1\.15;'
+        Reemplazo = 'pub const FITTING_BODY_OVER_PIPE: f32 = 1.0;'
+        Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
+        Destino = "respaldo_visual"
+        Que = "la pata del accesorio igual de gruesa que el tubo: entre sus caras planas asoma (VR-05, CA-06)"
+    },
+    @{
+        Nombre = "valvula-recorta-en-una-boca"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = 'Some\(Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0,'
+        Reemplazo = 'Some(Family::Valve | Family::Cock | Family::Hydrant) => crate::parts::fitting_leg_m("union", 160).map_or(0.0, f64::from),'
+        Prueba = "ca09_valves_cocks_and_hydrants_keep_the_pipe_at_their_centre"
+        Destino = "respaldo_visual"
+        Que = "las valvulas, llaves e hidrantes de respaldo tambien recortan el tubo en una boca (VR-05, CA-09)"
+    },
+    @{
+        Nombre = "accesorio-sin-dato-recorta"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = ' \|\| missing_bend_angle\(n, pipes\) \{'
+        Reemplazo = ' {'
+        Prueba = "a_fitting_drawn_as_the_sin_dato_symbol_keeps_its_pipes_at_its_centre"
+        Destino = "piezas_de_respaldo"
+        Que = "un codo sin angulo, dibujado como simbolo sin dato, recorta su tubo en una boca que no dibuja (VR-05, FIA)"
+    },
+    @{
+        Nombre = "tapon-con-boca"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = '\.contains\(&tipo\)'
+        Reemplazo = '.contains(&"codo")'
+        Prueba = "a_fitting_drawn_as_the_sin_dato_symbol_keeps_its_pipes_at_its_centre"
+        Destino = "piezas_de_respaldo"
+        Que = "el tapon, sin patas, recorta su tubo en una boca (VR-05)"
     },
     @{
         Nombre = "origen-sin-centrar"
@@ -4637,8 +4691,8 @@ $1self.near_runs.push(run);'
     @{
         Nombre = "llave-recorta-tubo"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = 'Some\(Family::Fitting \| Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0'
-        Reemplazo = 'Some(Family::Fitting | Family::Valve | Family::Hydrant) => 0.0'
+        Patron = 'Some\(Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0'
+        Reemplazo = 'Some(Family::Valve | Family::Hydrant) => 0.0'
         Destino = "piezas_de_respaldo"
         Prueba = "a_pipe_runs_to_the_centre_of_a_cock"
         Que = "parar el tubo antes del centro de una llave de paso (RD-M10b)"

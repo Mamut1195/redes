@@ -105,6 +105,10 @@ pub struct ConnectedPipes {
     pub axis_mm: Option<i64>,
     /// Largest drawn outer diameter (mm) of the pipes that have a diameter.
     pub largest_outer_mm: Option<u32>,
+    /// Widest outer diameter (mm, rounded up) the pipes reaching the node are drawn with, as the
+    /// painter and the static geometry draw them (`Link::diametro_exterior_m`): the legs of a
+    /// fallback fitting cover it (VR-05).
+    pub widest_drawn_pipe_mm: Option<u32>,
 }
 
 /// A turn in plan: mirror across the piece's own X axis first, then rotate counter-clockwise.
@@ -209,6 +213,11 @@ pub fn connected_pipes(p: &Project, n: &Node) -> ConnectedPipes {
             .filter_map(|l| l.outer_m)
             .map(|d| (d * 1000.0).round() as u32)
             .max(),
+        widest_drawn_pipe_mm: legs
+            .iter()
+            .filter_map(|l| l.drawn_outer_m)
+            .map(|d| (d * 1000.0).ceil() as u32)
+            .max(),
     }
 }
 
@@ -248,18 +257,20 @@ struct Leg {
     /// Height of the drawn axis at the node, if the pipe has heights.
     axis_z: Option<f64>,
     outer_m: Option<f64>,
+    drawn_outer_m: Option<f64>,
 }
 
 impl Leg {
     fn of(p: &Project, n: &Node, l: &Link) -> Leg {
         let at_start = l.from == n.id;
         let has_bore = l.dn().is_some() || positive(l.num("diametro_interior")).is_some();
-        let bore = crate::pipe_layout::drawing_bore_m(p, l);
+        let bore = crate::port_frame::drawing_bore_m(p, l);
         Leg {
             direction: leg_direction(l, at_start),
             dn: l.dn(),
             axis_z: drawn_axis_at_end(l, at_start, bore),
             outer_m: has_bore.then(|| bore + 2.0 * l.espesor_pared_m()),
+            drawn_outer_m: Some(l.diametro_exterior_m()).filter(|d| d.is_finite() && *d > 0.0),
         }
     }
 }
@@ -401,6 +412,18 @@ pub fn bend_deflection_deg(n: &Node, pipes: ConnectedPipes) -> Option<f64> {
 /// The angle between a bend's two legs, which is what the piece draws: 135° for a 45° bend.
 pub fn bend_branches_angle_deg(n: &Node, pipes: ConnectedPipes) -> Option<f64> {
     bend_deflection_deg(n, pipes).map(|d| 180.0 - d)
+}
+
+/// From the node to the mouth of each leg of the fallback piece of a fitting, where its pipes are
+/// drawn from (VR-05): `None` where its piece has no mouths (a cap, a flanged fitting) or it is
+/// drawn as the «sin dato» symbol, the same cases [`crate::view`] draws so.
+pub fn fallback_fitting_mouth_m(n: &Node, pipes: ConnectedPipes) -> Option<f64> {
+    if !Family::Fitting.is(&n.family) || is_flanged_fitting(n) || missing_bend_angle(n, pipes) {
+        return None;
+    }
+    axis_lift_mm(n, pipes)?;
+    let (dn, _) = drawing_dn(n, pipes)?;
+    crate::parts::fitting_leg_m(&n.ty, dn).map(f64::from)
 }
 
 /// A bend needs its angle; any other piece draws without one.

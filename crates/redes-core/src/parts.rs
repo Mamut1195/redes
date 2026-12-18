@@ -1045,15 +1045,48 @@ pub fn valvula_partes(dn_mm: u32, tipo: &str, lod: u8) -> Vec<Parte> {
     partes
 }
 
+/// How much thicker a leg of a fallback fitting is than the pipe drawn into its mouth: a drawing
+/// proportion, never data (VR-05, GLOSSARY «Pieza de respaldo»). Even across the flats of its
+/// eight sides it covers the pipe.
+pub const FITTING_BODY_OVER_PIPE: f32 = 1.15;
+
+/// The fittings whose fallback piece has a mouth per leg, where their pipes are drawn from.
+const FITTINGS_WITH_MOUTHS: &[&str] = &["codo", "tee", "cruz", "reduccion", "union"];
+
+fn leg_of_dn(dn_mm: u32) -> f32 {
+    ((dn_mm as f32 / 1000.0).max(0.02) * 2.2).max(0.12)
+}
+
+/// From the centre of a fallback fitting to the mouth of each of its legs, where the pipe is
+/// drawn from (VR-05): a drawing proportion of its DN. The piece ([`accesorio`]) and the trim of
+/// its pipes (`pipe_layout`) both read it, so the mouth and the pipe end never part. `None` for a
+/// piece without legs (a cap).
+pub fn fitting_leg_m(tipo: &str, dn_mm: u32) -> Option<f32> {
+    FITTINGS_WITH_MOUTHS
+        .contains(&tipo)
+        .then(|| leg_of_dn(dn_mm))
+}
+
 /// Accesorio de tubería (codo, tee, reducción, unión, tapón). Origen en el centro.
 ///
 /// A bend's first leg runs along +X and its second leaves at `branches_angle_deg` from it,
 /// counter-clockwise: 135° for a bend that deflects the flow 45° (D45). A tee runs along X with
-/// its branch on +Y; a reducer has its large end on −X; a cap closes toward +X.
-pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Mesh {
+/// its branch on +Y; a reducer has its large end on −X; a cap closes toward +X. Each leg is
+/// [`FITTING_BODY_OVER_PIPE`] times as thick as the widest pipe drawn into it (`pipe_outer_m`,
+/// its outer diameter), and never thinner than its proportion of the DN.
+pub fn accesorio(
+    tipo: &str,
+    dn_mm: u32,
+    branches_angle_deg: f32,
+    pipe_outer_m: Option<f32>,
+    lod: u8,
+) -> Mesh {
     let d = (dn_mm as f32 / 1000.0).max(0.02);
     let r = d * 0.55;
-    let largo = (d * 2.2).max(0.12);
+    let largo = fitting_leg_m(tipo, dn_mm).unwrap_or_else(|| leg_of_dn(dn_mm));
+    // Every leg covers the pipe drawn into its mouth, so no pipe shows through the body (VR-05).
+    let over_pipe = pipe_outer_m.map_or(0.0, |d| d * 0.5 * FITTING_BODY_OVER_PIPE);
+    let leg = r.max(over_pipe);
     let caras = if lod >= 2 { 12 } else { 8 };
     let mut mesh = Mesh::default();
     let ang = branches_angle_deg.to_radians();
@@ -1063,14 +1096,14 @@ pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Me
             mesh.extend(barra_tapada(
                 [0.0, 0.0, 0.0],
                 [largo, 0.0, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
             mesh.extend(barra_tapada(
                 [0.0, 0.0, 0.0],
                 [largo * ang.cos(), largo * ang.sin(), 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
@@ -1079,14 +1112,14 @@ pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Me
             mesh.extend(barra_tapada(
                 [-largo, 0.0, 0.0],
                 [largo, 0.0, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
             mesh.extend(barra_tapada(
                 [0.0, 0.0, 0.0],
                 [0.0, largo, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
@@ -1095,14 +1128,14 @@ pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Me
             mesh.extend(barra_tapada(
                 [-largo, 0.0, 0.0],
                 [largo, 0.0, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
             mesh.extend(barra_tapada(
                 [0.0, -largo, 0.0],
                 [0.0, largo, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
@@ -1111,14 +1144,14 @@ pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Me
             mesh.extend(barra_tapada(
                 [-largo, 0.0, 0.0],
                 [0.0, 0.0, 0.0],
-                r * 1.35,
+                (r * 1.35).max(over_pipe),
                 caras,
                 PVC,
             ));
             mesh.extend(barra_tapada(
                 [0.0, 0.0, 0.0],
                 [largo, 0.0, 0.0],
-                r * 0.8,
+                (r * 0.8).max(over_pipe),
                 caras,
                 PVC,
             ));
@@ -1127,14 +1160,14 @@ pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Me
             mesh.extend(barra_tapada(
                 [-largo, 0.0, 0.0],
                 [largo, 0.0, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
             mesh.extend(barra_tapada(
                 [-0.03, 0.0, 0.0],
                 [0.03, 0.0, 0.0],
-                r * 1.3,
+                leg * 1.3,
                 caras,
                 HIERRO,
             ));

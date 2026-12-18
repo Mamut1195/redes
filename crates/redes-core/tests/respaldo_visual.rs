@@ -1008,11 +1008,243 @@ fn ca02_the_round_fallback_pieces_are_lit_radially_and_their_caps_flat() {
     );
 }
 
+// ---------------------------------------------------------------------------------------------
+// VR-05 · the fallback fitting with a mouth per leg
+
+/// The tee and the 90° bend of the northern branch, drawn from their fallback pieces.
+const FITTINGS: [&str; 2] = ["AX-002", "AX-001"];
+/// How far CA-06 lets a pipe end and a leg's mouth part (1 mm).
+const MOUTH_TOLERANCE_M: f64 = 1e-3;
+/// Sides of a leg of the fallback fitting close up (`parts::accesorio` at level 2).
+const NEAR_FITTING_SIDES: f64 = 12.0;
+
+/// One leg of a fallback fitting as its piece draws it, toward the pipe that reaches it there.
+#[derive(Debug)]
+struct DrawnLeg {
+    pipe: String,
+    /// From the centre of the piece, level, along the pipe in plan.
+    axis: Axis,
+    /// Where its mouth is, along `axis`, and the radius of the body there.
+    length_m: f64,
+    radius_m: f64,
+    /// Plan direction of the centre of its mouth from the node (radians).
+    heading_rad: f64,
+    pipe_radius_m: f64,
+    /// The pipe's drawn axis where it ends at the node, in the piece's frame.
+    pipe_end: [f64; 3],
+    /// Its slope where it ends (rise over plan run).
+    pipe_grade: f64,
+}
+
+/// The legs of the fallback piece of `code` toward its pipes, measured on the mesh the scene and
+/// the painter draw (`view::pieza_con_detalle` at level 2), in the piece's frame: its node in plan
+/// and its stored invert.
+fn drawn_legs(p: &Project, code: &str) -> Vec<DrawnLeg> {
+    let n = p.node_by_code(code).expect("the fitting");
+    let body: Vec<[f64; 3]> = redes_core::view::pieza_con_detalle(p, n, 2)
+        .tris
+        .iter()
+        .flat_map(|t| t.p)
+        .map(wide)
+        .collect();
+    let height_centre = {
+        let (lo, hi) = body.iter().fold((f64::MAX, f64::MIN), |(lo, hi), v| {
+            (lo.min(v[2]), hi.max(v[2]))
+        });
+        (lo + hi) * 0.5
+    };
+    let at = [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_invert];
+    p.tramos_de(n.id)
+        .map(|l| {
+            let axis_points = drawn_axis_local(p, l, &Default::default());
+            let (end, next) = if l.from == n.id {
+                (axis_points[0], axis_points[1])
+            } else {
+                let last = axis_points.len() - 1;
+                (axis_points[last], axis_points[last - 1])
+            };
+            let pipe_end = sub(end, at);
+            let towards = sub(next, end);
+            let run = towards[0].hypot(towards[1]);
+            let pipe_radius_m = l.diametro_exterior_m() * 0.5;
+            let axis = Axis::new([0.0, 0.0, height_centre], [towards[0], towards[1], 0.0]);
+            let length_m = body
+                .iter()
+                .filter(|v| axis.radius(**v) < 3.0 * pipe_radius_m)
+                .map(|v| axis.along(*v))
+                .fold(f64::MIN, f64::max);
+            let mouth: Vec<[f64; 3]> = body
+                .iter()
+                .filter(|v| {
+                    axis.radius(**v) < 3.0 * pipe_radius_m
+                        && (axis.along(**v) - length_m).abs() < 1e-4
+                })
+                .copied()
+                .collect();
+            let centre =
+                [0, 1].map(|k| mouth.iter().map(|v| v[k]).sum::<f64>() / mouth.len() as f64);
+            DrawnLeg {
+                pipe: l.code.clone(),
+                axis,
+                length_m,
+                radius_m: mouth.iter().map(|v| axis.radius(*v)).fold(0.0, f64::max),
+                heading_rad: centre[1].atan2(centre[0]),
+                pipe_radius_m,
+                pipe_end,
+                pipe_grade: towards[2] / run.max(1e-9),
+            }
+        })
+        .collect()
+}
+
+fn plan_heading_deg(axis: &Axis) -> f64 {
+    axis.dir[1].atan2(axis.dir[0]).to_degrees()
+}
+
+fn turn_deg(a: f64, b: f64) -> f64 {
+    let d = (a - b).rem_euclid(360.0);
+    d.min(360.0 - d)
+}
+
+/// CA-06: the drawn axis of every pipe reaching AX-002 and AX-001 ends at the mouth of its leg,
+/// as far from the node in plan as the leg is long (± 1 mm) and at the height of the leg's axis;
+/// each leg is thicker than its pipe even across its flats, and points where it pointed before
+/// (along its pipe), so the bend still draws its declared 90° (D45).
+#[test]
+fn ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend() {
+    let p = unbaked_chain();
+    for code in FITTINGS {
+        let legs = drawn_legs(&p, code);
+        assert!(legs.len() >= 2, "{code}: {legs:?}");
+        for leg in &legs {
+            let reach = leg.pipe_end[0].hypot(leg.pipe_end[1]);
+            assert!(
+                (reach - leg.length_m).abs() <= MOUTH_TOLERANCE_M,
+                "{code}: {} ends {reach:.4} m from the node, its leg is {:.4} m long",
+                leg.pipe,
+                leg.length_m
+            );
+            let height = leg.pipe_end[2] - leg.axis.at[2];
+            assert!(
+                height.abs() <= MOUTH_TOLERANCE_M + leg.pipe_grade.abs() * leg.length_m,
+                "{code}: {} ends {height:.4} m off the axis of its leg",
+                leg.pipe
+            );
+            let across_flats = leg.radius_m * (std::f64::consts::PI / NEAR_FITTING_SIDES).cos();
+            assert!(
+                across_flats > leg.pipe_radius_m,
+                "{code}: the leg toward {} is {across_flats:.4} m across its flats, its pipe {:.4} m",
+                leg.pipe,
+                leg.pipe_radius_m
+            );
+            assert!(
+                turn_deg(leg.heading_rad.to_degrees(), plan_heading_deg(&leg.axis)) < 0.5,
+                "{code}: the leg toward {} points elsewhere",
+                leg.pipe
+            );
+        }
+    }
+    let bend = drawn_legs(&p, "AX-001");
+    let between = turn_deg(
+        bend[0].heading_rad.to_degrees(),
+        bend[1].heading_rad.to_degrees(),
+    );
+    assert!(
+        (between - 90.0).abs() < 0.5,
+        "AX-001 declares a 90° bend: its legs meet at {between:.2}°"
+    );
+}
+
+/// CA-06: no vertex of the mesh of a pipe reaching AX-002 or AX-001 lies inside the body of the
+/// fitting: the pipe stops at the mouth instead of crossing the piece.
+#[test]
+fn ca06_no_pipe_vertex_lies_inside_the_body_of_the_tee_or_the_bend() {
+    let p = unbaked_chain();
+    for code in FITTINGS {
+        let n = p.node_by_code(code).expect("the fitting");
+        let at = [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_invert];
+        let legs = drawn_legs(&p, code);
+        let pipes = painter_full_pipes_of(&p, p.tramos_de(n.id));
+        let near: Vec<[f64; 3]> = pipes
+            .iter()
+            .flatten()
+            .map(|v| sub(wide(*v), at))
+            .filter(|v| v[0].hypot(v[1]) < 1.0)
+            .collect();
+        assert!(!near.is_empty(), "{code}: no pipe near the fitting");
+        let inside = near
+            .iter()
+            .filter(|v| {
+                legs.iter().any(|leg| {
+                    let s = leg.axis.along(**v);
+                    s > MOUTH_TOLERANCE_M
+                        && s < leg.length_m - MOUTH_TOLERANCE_M
+                        && leg.axis.radius(**v) < leg.radius_m - MOUTH_TOLERANCE_M
+                })
+            })
+            .count();
+        assert_eq!(inside, 0, "{code}: {inside} pipe vertices inside the body");
+    }
+}
+
+/// CA-09: a pipe reaching a fallback valve, cock or hydrant of the chain ends at its centre, as
+/// today (RD-M10b); one reaching a fitting with a baked piece ends at the anchor of its port.
+#[test]
+fn ca09_valves_cocks_and_hydrants_keep_the_pipe_at_their_centre_and_baked_fittings_their_anchor() {
+    use redes_core::family_key::Family;
+    use redes_core::pipe_layout::{NodeAnchors, wall_offset};
+    let p = unbaked_chain();
+    let mut seen = std::collections::BTreeSet::new();
+    for n in p.nodes.iter().filter(|n| !n.deleted) {
+        let Some(family) = Family::of(&n.family) else {
+            continue;
+        };
+        if !matches!(family, Family::Valve | Family::Cock | Family::Hydrant) {
+            continue;
+        }
+        for l in p.tramos_de(n.id) {
+            seen.insert(format!("{family:?}"));
+            assert_eq!(
+                wall_offset(&p, l, n.id, &NodeAnchors::new()),
+                0.0,
+                "{}: {} stops short of its centre",
+                n.code,
+                l.code
+            );
+        }
+    }
+    assert!(seen.contains("Valve"), "{seen:?}");
+
+    let tee = p.node_by_code("AX-002").expect("the tee");
+    let frame = redes_core::port_frame::node_port_frame(&p, tee).expect("its ports");
+    let mouths = [0.21f32, 0.27, 0.33];
+    let anchors = NodeAnchors::from([(
+        tee.id,
+        frame
+            .ports
+            .iter()
+            .zip(mouths)
+            .map(|(port, x)| (port.name.clone(), [x, 0.0, 0.08]))
+            .collect(),
+    )]);
+    for (port, mouth) in frame.ports.iter().zip(mouths) {
+        let l = p.link_by_code(&port.link).expect("its pipe");
+        let offset = wall_offset(&p, l, tee.id, &anchors);
+        assert!(
+            (offset - f64::from(mouth)).abs() < 1e-6,
+            "{}: {offset}",
+            port.link
+        );
+    }
+}
+
 /// The `.glb` of the unbaked chain, seeded on `main` in each profile: its `f32` pipe meshes come
 /// out a few ulps apart between a debug and a release build (the same in every run of each), so
-/// it has one fingerprint per profile instead of a line in the snapshot.
-const GLB_DEBUG: &str = "0e24e4950584f9d968fc9660072b4fae958e53297fd8afc5eb167af8c03df19d";
-const GLB_RELEASE: &str = "47ba725a0f2650bdee0833d1015ce42f2dab8ef4fbc07c6158053c7df991b42d";
+/// it has one fingerprint per profile instead of a line in the snapshot. Re-seeded in VR-05
+/// (ticket 03, CA-06): the pipes reaching the fallback fittings stop at their mouths and the legs
+/// of those fittings cover their pipes; no other line moved.
+const GLB_DEBUG: &str = "a21ec1aacf8464afbb0012c1a378e9355648c1ed8c2c2e90286c66c1649f5aed";
+const GLB_RELEASE: &str = "5a5d8b4a5f5d902c17572293077534feaf080006ca3e96ca94a0e8953bbdcded";
 
 /// CA-05, CA-19: the fingerprint of every output of the unbaked chain. The level of detail of
 /// the 3D view is presentation (D21): drawing the pipes nearer never moves one of these.
