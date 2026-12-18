@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: ticket 03, accesorio con bocas · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: adversario corto del ticket 03 y aprobación de sus capturas · lanza: agente · puerta pendiente: aprobar capturas del 03
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -14,7 +14,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 |---|---|---|---|
 | 01 | construido | cambio/respaldo-visual | e8b66b01 |
 | 02 | construido | cambio/respaldo-visual | 50a415f6 |
-| 03 | en curso | cambio/respaldo-visual | — |
+| 03 | construido (falta adversario y aprobar capturas) | cambio/respaldo-visual | 839ed7a9 |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
@@ -66,3 +66,5 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - 18/12, decisiones de Jonnathan (acepta las recomendaciones): capturas `02-vl110-cerca-gpu.png` y `02-vl110-cerca-cpu.png` aprobadas; (1) CA-02 nombra TQ-002; (2) la vista lisa es solo de la GPU, el pintor sigue por cara; (3) la junta se comprueba en una captura GPU a 12 m; (4) toda pared redonda de las piezas de respaldo sale lisa. Spec, plan y ticket 02 corregidos. Pasada corta del 02: prueba del sentido de la normal y su mutación (H2), y la captura a 12 m.
 - Pasada corta del 02, commits `327f3ac0` y `50a415f6`: las pruebas del CA-02 exigen que la normal de cada esquina mire al lado de su cara, incluida la pared interior de PZ-301; rojo visto con la mutación de H2 (falla en PZ-301); mutación `pared-interior-iluminada-por-dentro` detectada con `-Solo`; `check` rápido en verde, según el informe del implementador. Captura `out/respaldo-visual/02-vl110-junta-12m-gpu.png` (binario de `2648786e`; desde ese commit solo cambió `tests/respaldo_visual.rs`): tres juntas y el tubo liso entre ellas, pendiente del visto de Jonnathan. Ticket 02 construido; sin correr: `check -Completo` y la captura a 12 m con `--cpu`.
 - Siguiente: ticket 03 (accesorio con bocas), implementador nuevo en la rama; al terminar, adversario corto (zona sensible `pipe_layout`).
+- Ticket 03, commits `20f11667` (código, pruebas, mutaciones, GLOSSARY) y `839ed7a9` (evidencia): codo, tee, cruz, reducción y unión de respaldo con una boca por pata (`parts::fitting_leg_m`, largo de pata sin cambio) y el tubo recortado en ella; pata 1,15 veces el tubo más ancho dibujado (`ConnectedPipes::widest_drawn_pipe_mm`), proporción de dibujo. Válvulas, llaves, hidrantes, símbolo «sin dato», bridas y tapón siguen al centro; accesorio horneado con su ancla. `piece_inputs` toma `drawing_bore_m` de `port_frame` para no cerrar un ciclo. Pruebas de CA-06, D45 y nodos cercanos vistas en rojo; ninguna prueba existente cambiada; 8 mutaciones con `-Solo`, cero sobrevivientes; `check` rápido en verde; solo cambia la huella del `.glb` (resembrada en depuración y release). Todo según el informe del implementador; banco en `evidencia/03-despues.md` (la red del banco no trae accesorios). Capturas `03-ax002-iso.png`, `03-ax002-planta.png`, `03-ax001-iso.png`, pendientes de Jonnathan. Sin medir: costo del recorte en una red con muchos accesorios.
+- 18/12, pregunta de Jonnathan sobre los cuadros del tubo a 12 m: son las juntas del nivel cercano, `caja` alineada a los ejes del mundo en `parts::tuberia_de_material` (la misma del pintor, que la spec deja fuera de alcance). Pendiente su decisión.
