@@ -438,7 +438,7 @@ pub fn wall_offset(p: &Project, link: &Link, node: ElementId, anchors: &NodeAnch
         .or_else(|| by_name.and_then(|by_name| kind_anchor_offset(link, node, by_name)))
         .unwrap_or_else(|| {
             p.node(node)
-                .map(|n| fallback_wall_offset(p, n))
+                .map(|n| fallback_wall_offset(p, n, link))
                 .unwrap_or(0.4)
         })
 }
@@ -485,14 +485,17 @@ fn port_anchor_offset(
 }
 
 /// Without a baked piece the pipe stops at the edge of a chamber's fallback piece, and at the mouth
-/// of its leg of a fitting's (VR-05). A valve, a cock or a hydrant has no wall: the pipe runs to
-/// its centre and the piece covers the joint (RD-M10b: the cock too), as it does into a fitting
-/// drawn as the «sin dato» symbol.
-fn fallback_wall_offset(p: &Project, n: &crate::model::Node) -> f64 {
+/// of its leg of a fitting's when it runs along one (VR-05). A valve, a cock or a hydrant has no
+/// wall: the pipe runs to its centre and the piece covers the joint (RD-M10b: the cock too), as it
+/// does into a fitting drawn as the «sin dato» symbol or along none of its legs.
+fn fallback_wall_offset(p: &Project, n: &crate::model::Node, link: &Link) -> f64 {
     use crate::family_key::Family;
-    use crate::piece_inputs::{connected_pipes, fallback_fitting_mouth_m};
+    use crate::piece_inputs::{connected_pipes, fallback_fitting_mouth_m, pipe_direction_at};
     match Family::of(&n.family) {
-        Some(Family::Fitting) => fallback_fitting_mouth_m(n, connected_pipes(p, n)).unwrap_or(0.0),
+        Some(Family::Fitting) => {
+            let toward = pipe_direction_at(link, n.id);
+            fallback_fitting_mouth_m(n, connected_pipes(p, n), toward).unwrap_or(0.0)
+        }
         Some(Family::Valve | Family::Cock | Family::Hydrant) => 0.0,
         _ => n.drawing_diameter_m() * 0.5 + FALLBACK_WALL_GAP_M,
     }

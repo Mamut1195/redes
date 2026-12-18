@@ -1067,6 +1067,20 @@ pub fn fitting_leg_m(tipo: &str, dn_mm: u32) -> Option<f32> {
         .then(|| leg_of_dn(dn_mm))
 }
 
+/// Where each leg of a fallback fitting points in plan, in the piece's own frame, as [`accesorio`]
+/// draws it: a bend along +X and at `branches_angle_deg` from it, a tee along ±X and +Y, a cross
+/// along ±X and ±Y, a reducer and a union along ±X. Empty for a piece without legs (a cap).
+pub fn fitting_leg_directions(tipo: &str, branches_angle_deg: f64) -> Vec<[f64; 2]> {
+    let ang = branches_angle_deg.to_radians();
+    match tipo {
+        "codo" => vec![[1.0, 0.0], [ang.cos(), ang.sin()]],
+        "tee" => vec![[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0]],
+        "cruz" => vec![[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]],
+        "reduccion" | "union" => vec![[1.0, 0.0], [-1.0, 0.0]],
+        _ => Vec::new(),
+    }
+}
+
 /// Accesorio de tubería (codo, tee, reducción, unión, tapón). Origen en el centro.
 ///
 /// A bend's first leg runs along +X and its second leaves at `branches_angle_deg` from it,

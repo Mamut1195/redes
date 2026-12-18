@@ -958,8 +958,8 @@ $mutaciones = @(
     @{
         Nombre = "accesorio-respaldo-recorta-en-el-centro"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = 'Some\(Family::Fitting\) => fallback_fitting_mouth_m\(n, connected_pipes\(p, n\)\)\.unwrap_or\(0\.0\),'
-        Reemplazo = 'Some(Family::Fitting) => 0.0,'
+        Patron = 'fallback_fitting_mouth_m\(n, connected_pipes\(p, n\), toward\)\.unwrap_or\(0\.0\)'
+        Reemplazo = '0.0'
         Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
         Destino = "respaldo_visual"
         Que = "el tubo de respaldo vuelve a correr hasta el centro del accesorio y lo atraviesa (VR-05, CA-06)"
@@ -1008,6 +1008,78 @@ $mutaciones = @(
         Prueba = "a_fitting_drawn_as_the_sin_dato_symbol_keeps_its_pipes_at_its_centre"
         Destino = "piezas_de_respaldo"
         Que = "el tapon, sin patas, recorta su tubo en una boca (VR-05)"
+    },
+    @{
+        Nombre = "accesorio-recorta-sin-mirar-la-pata"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '\.any\(\|leg\| dot\(leg, toward\) >= MOUTH_ALIGNMENT_DEG\.to_radians\(\)\.cos\(\)\);'
+        Reemplazo = '.any(|_| true);'
+        Prueba = "a_pipe_along_no_leg_of_its_fitting_runs_into_its_body"
+        Destino = "piezas_de_respaldo"
+        Que = "un tubo que no va por ninguna pata del accesorio se recorta en una boca a la que no apunta y queda un hueco (VR-05, H1)"
+    },
+    @{
+        Nombre = "accesorio-tolerancia-ancha"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'pub const MOUTH_ALIGNMENT_DEG: f64 = 4\.0;'
+        Reemplazo = 'pub const MOUTH_ALIGNMENT_DEG: f64 = 6.0;'
+        Prueba = "a_pipe_a_few_degrees_off_a_leg_stops_at_its_mouth"
+        Destino = "piezas_de_respaldo"
+        Que = "un tubo 5 grados fuera de la pata se sigue recortando en su boca (VR-05, H1)"
+    },
+    @{
+        Nombre = "accesorio-tolerancia-estrecha"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'pub const MOUTH_ALIGNMENT_DEG: f64 = 4\.0;'
+        Reemplazo = 'pub const MOUTH_ALIGNMENT_DEG: f64 = 2.0;'
+        Prueba = "a_pipe_a_few_degrees_off_a_leg_stops_at_its_mouth"
+        Destino = "piezas_de_respaldo"
+        Que = "un tubo 3 grados fuera de la pata ya no se recorta en su boca (VR-05, H1)"
+    },
+    @{
+        Nombre = "accesorio-patas-sin-girar"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '\.map\(\|leg\| turned_in_plan\(leg, pipes\.turn\)\)'
+        Reemplazo = '.map(|leg| leg)'
+        Prueba = "a_pipe_along_no_leg_of_its_fitting_runs_into_its_body"
+        Destino = "piezas_de_respaldo"
+        Que = "las patas se comparan con el tubo sin girarlas con la pieza (VR-05, H1)"
+    },
+    @{
+        Nombre = "accesorio-patas-sin-espejo"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'let \[x, y\] = if turn\.mirrored \{ \[d\[0\], -d\[1\]\] \} else \{ d \};'
+        Reemplazo = 'let [x, y] = d;'
+        Prueba = "a_pipe_along_no_leg_of_its_fitting_runs_into_its_body"
+        Destino = "piezas_de_respaldo"
+        Que = "las patas se comparan con el tubo sin el espejo de la pieza (VR-05, H1)"
+    },
+    @{
+        Nombre = "tubo-vertical-recorta-en-planta"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'let toward = toward\?;'
+        Reemplazo = 'let toward = toward.unwrap_or_else(|| turned_in_plan([1.0, 0.0], pipes.turn));'
+        Prueba = "a_pipe_rising_straight_from_a_bend_starts_at_its_centre"
+        Destino = "piezas_de_respaldo"
+        Que = "un tubo cuyo primer tramo sube en vertical desde el codo se recorta midiendo en planta y queda lejos del cuerpo (VR-05, H2)"
+    },
+    @{
+        Nombre = "accesorio-sin-eje-recorta"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '    axis_lift_mm\(n, pipes\)\?;\r?\n'
+        Reemplazo = ''
+        Prueba = "a_fitting_without_an_axis_keeps_its_pipes_at_its_centre"
+        Destino = "piezas_de_respaldo"
+        Que = "un accesorio sin eje, dibujado como simbolo sin dato, recorta su tubo en una boca que no dibuja (VR-05)"
+    },
+    @{
+        Nombre = "tramos-del-accesorio-sin-indice"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'p\.tramos_de\(n\.id\)\r?\n        \.filter\(\|l\| l\.from != l\.to\)'
+        Reemplazo = 'p.links.iter().filter(|l| !l.deleted && (l.from == n.id || l.to == n.id) && l.from != l.to)'
+        Prueba = "banco_8k_accesorios_sin_recorridos_cuadraticos"
+        Destino = "banco"
+        Que = "los tramos de un accesorio se leen recorriendo todos los del proyecto: la escena y la seleccion crecen al cuadrado (VR-05, H3)"
     },
     @{
         Nombre = "origen-sin-centrar"

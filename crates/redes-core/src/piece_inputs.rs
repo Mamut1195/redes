@@ -7,7 +7,7 @@
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 use crate::family_key::Family;
-use crate::model::{FALLBACK_DRAWING_DIAMETER_M, Link, Node, Project};
+use crate::model::{ElementId, FALLBACK_DRAWING_DIAMETER_M, Link, Node, Project};
 
 /// Wall a manhole or a tank is drawn with when the design declares no `espesor_pared`: a drawing
 /// constant, never shown as data (RD-I3).
@@ -241,10 +241,11 @@ pub fn bend_angles(p: &Project, n: &Node) -> Option<BendAngles> {
     })
 }
 
+/// Read through the project's node → links index, so every pipe end that asks for its fitting's
+/// mouth costs the node's degree, not a walk of every link (VR-05).
 fn legs_of(p: &Project, n: &Node) -> Vec<Leg> {
-    p.links
-        .iter()
-        .filter(|l| !l.deleted && (l.from == n.id || l.to == n.id) && l.from != l.to)
+    p.tramos_de(n.id)
+        .filter(|l| l.from != l.to)
         .map(|l| Leg::of(p, n, l))
         .collect()
 }
@@ -414,16 +415,56 @@ pub fn bend_branches_angle_deg(n: &Node, pipes: ConnectedPipes) -> Option<f64> {
     bend_deflection_deg(n, pipes).map(|d| 180.0 - d)
 }
 
-/// From the node to the mouth of each leg of the fallback piece of a fitting, where its pipes are
-/// drawn from (VR-05): `None` where its piece has no mouths (a cap, a flanged fitting) or it is
-/// drawn as the «sin dato» symbol, the same cases [`crate::view`] draws so.
-pub fn fallback_fitting_mouth_m(n: &Node, pipes: ConnectedPipes) -> Option<f64> {
+/// How far in plan a pipe may run off a leg of a fallback fitting and still be drawn from its mouth
+/// (VR-05). Trimmed at the mouth, its axis ends `leg × sin(off)` from the leg's axis; the thinnest
+/// leg for its length (DN 20 and below: radius 0.011 m across 0.12 m) keeps that end inside even
+/// across the flats of its eight sides up to asin(0.0847) = 4.86°. A pipe farther off runs to the
+/// centre, inside the body, as it did before the mouths: trimmed in its own direction it would
+/// stop short of the body (0.099 m from a 45° bend whose pipes turn 90°).
+pub const MOUTH_ALIGNMENT_DEG: f64 = 4.0;
+
+/// From the node to the mouth of the leg of its fallback piece a pipe reaching it in plan along
+/// `toward` is drawn from (VR-05): `None` where its piece has no mouths (a cap, a flanged
+/// fitting), it is drawn as the «sin dato» symbol (the same cases [`crate::view`] draws so), the
+/// pipe has no direction in plan where it reaches the node (its first run is vertical), or no leg
+/// points along the pipe within [`MOUTH_ALIGNMENT_DEG`] (a bend whose declared angle differs from
+/// its pipes', D45).
+pub fn fallback_fitting_mouth_m(
+    n: &Node,
+    pipes: ConnectedPipes,
+    toward: Option<[f64; 2]>,
+) -> Option<f64> {
     if !Family::Fitting.is(&n.family) || is_flanged_fitting(n) || missing_bend_angle(n, pipes) {
         return None;
     }
     axis_lift_mm(n, pipes)?;
     let (dn, _) = drawing_dn(n, pipes)?;
-    crate::parts::fitting_leg_m(&n.ty, dn).map(f64::from)
+    let toward = toward?;
+    let branches = bend_branches_angle_deg(n, pipes).unwrap_or_default();
+    let along_a_leg = crate::parts::fitting_leg_directions(&n.ty, branches)
+        .into_iter()
+        .map(|leg| turned_in_plan(leg, pipes.turn))
+        .any(|leg| dot(leg, toward) >= MOUTH_ALIGNMENT_DEG.to_radians().cos());
+    along_a_leg
+        .then(|| crate::parts::fitting_leg_m(&n.ty, dn).map(f64::from))
+        .flatten()
+}
+
+/// A direction in the piece's frame turned as [`crate::view`] turns the piece: mirrored across its
+/// X axis first, then rotated counter-clockwise.
+fn turned_in_plan(d: [f64; 2], turn: Option<PlanTurn>) -> [f64; 2] {
+    let Some(turn) = turn else {
+        return d;
+    };
+    let [x, y] = if turn.mirrored { [d[0], -d[1]] } else { d };
+    let (s, c) = turn.heading_rad().sin_cos();
+    [x * c - y * s, x * s + y * c]
+}
+
+/// Plan direction from `node` along the link where it reaches it; `None` when its first run there
+/// has no length in plan.
+pub fn pipe_direction_at(l: &Link, node: ElementId) -> Option<[f64; 2]> {
+    leg_direction(l, l.from == node)
 }
 
 /// A bend needs its angle; any other piece draws without one.

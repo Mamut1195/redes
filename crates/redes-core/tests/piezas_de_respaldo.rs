@@ -1075,10 +1075,139 @@ fn a_fitting_drawn_as_the_sin_dato_symbol_keeps_its_pipes_at_its_centre() {
     assert_eq!(offset_into(&p, "L4", "K1"), 0.0);
 }
 
-/// VR-05 (FIA, D45): a bend draws its declared angle even when its pipes turn another one, and
-/// each pipe still stops at the mouth of a leg: as far as in a bend whose pipes agree with it.
+fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// Distance from `q` to the triangle `t` (closest point on a triangle, Ericson §5.1.5).
+fn distance_to_triangle(q: [f64; 3], t: [[f64; 3]; 3]) -> f64 {
+    let [a, b, c] = t;
+    let (ab, ac, ap) = (sub3(b, a), sub3(c, a), sub3(q, a));
+    let (d1, d2) = (dot3(ab, ap), dot3(ac, ap));
+    let at = |p: [f64; 3]| dot3(sub3(q, p), sub3(q, p)).sqrt();
+    let lerp =
+        |p: [f64; 3], d: [f64; 3], s: f64| [p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s];
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return at(a);
+    }
+    let bp = sub3(q, b);
+    let (d3, d4) = (dot3(ab, bp), dot3(ac, bp));
+    if d3 >= 0.0 && d4 <= d3 {
+        return at(b);
+    }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        return at(lerp(a, ab, d1 / (d1 - d3)));
+    }
+    let cp = sub3(q, c);
+    let (d5, d6) = (dot3(ab, cp), dot3(ac, cp));
+    if d6 >= 0.0 && d5 <= d6 {
+        return at(c);
+    }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        return at(lerp(a, ac, d2 / (d2 - d6)));
+    }
+    let va = d3 * d6 - d5 * d4;
+    if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
+        return at(lerp(b, sub3(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6))));
+    }
+    let denom = 1.0 / (va + vb + vc);
+    let (v, w) = (vb * denom, vc * denom);
+    at(lerp(lerp(a, ab, v), ac, w))
+}
+
+/// Distance from `q` (the piece's frame) to the body of `m`: 0 inside any of its parts, each a
+/// closed convex prism (a fallback fitting's legs and collar), else to its nearest triangle.
+fn distance_to_body(m: &Mesh, q: [f64; 3]) -> f64 {
+    let tris: Vec<[[f64; 3]; 3]> = m
+        .tris
+        .iter()
+        .map(|t| t.p.map(|v| v.map(f64::from)))
+        .collect();
+    let mut bounds: Vec<usize> = m.part_breaks.iter().map(|b| *b as usize).collect();
+    bounds.insert(0, 0);
+    bounds.push(tris.len());
+    let inside = bounds.windows(2).any(|w| {
+        let part = &tris[w[0]..w[1]];
+        let corners = part.len() as f64 * 3.0;
+        let centroid =
+            [0, 1, 2].map(|k| part.iter().flatten().map(|v| v[k]).sum::<f64>() / corners);
+        let side = |t: &[[f64; 3]; 3], p: [f64; 3]| {
+            let normal = cross3(sub3(t[1], t[0]), sub3(t[2], t[0]));
+            dot3(normal, sub3(p, t[0]))
+        };
+        let solid = part.iter().all(|t| side(t, centroid).abs() > 1e-9);
+        solid
+            && part
+                .iter()
+                .all(|t| side(t, q) * side(t, centroid).signum() >= -1e-9)
+    });
+    if inside {
+        return 0.0;
+    }
+    tris.iter()
+        .map(|t| distance_to_triangle(q, *t))
+        .fold(f64::MAX, f64::min)
+}
+
+/// Where the drawn axis of `link` ends at `node`, in the frame of the node's piece (its plan
+/// position and its stored invert).
+fn pipe_end_in_piece(p: &Project, link: &str, node: &str) -> [f64; 3] {
+    let l = p.links.iter().find(|l| l.code == link).unwrap().clone();
+    let n = p.node_by_code(node).unwrap();
+    let mut axis = Vec::new();
+    redes_core::pipe_layout::drawn_axis(p, &l, &Default::default(), &mut axis);
+    let end = if l.from == n.id {
+        axis[0]
+    } else {
+        *axis.last().unwrap()
+    };
+    [end.x - n.pos.x, end.y - n.pos.y, end.z - n.z_invert]
+}
+
+/// Every pipe end that reaches a fitting of `fittings` touches its body: its axis ends no farther
+/// from it than the pipe's outer radius, so no gap shows between them.
+fn every_pipe_touches_its_fitting(p: &Project, fittings: &[&str]) {
+    for code in fittings {
+        let n = p.node_by_code(code).unwrap();
+        let body = mesh_of(p, code);
+        assert!(body.part_breaks.len() >= 1, "{code}: a body of parts");
+        for l in p.tramos_de(n.id) {
+            let end = pipe_end_in_piece(p, &l.code, code);
+            let gap = distance_to_body(&body, end);
+            let radius = l.diametro_exterior_m() * 0.5;
+            assert!(
+                gap <= radius,
+                "{} ends {gap:.4} m from the body of {code}, more than its radius {radius:.4} m",
+                l.code
+            );
+        }
+    }
+}
+
+/// VR-05 (D45, H1 del adversario): a bend draws its declared angle even when its pipes turn
+/// another one. A pipe along a leg stops at its mouth, as in a bend whose pipes agree with it; one
+/// along no leg (more than `MOUTH_ALIGNMENT_DEG` off) runs to the centre, inside the body, as it did
+/// before the mouths: trimmed at a mouth it does not point to it would stop short of the body
+/// (0.099 m off a 45° bend whose pipes turn 90°, 0.049 m off a tee whose branch leaves at 60°).
+/// Every pipe end of the test touches its body. Replaces `a_bend_whose_pipes_turn_another_angle_
+/// still_trims_them_at_its_mouth`, of this same ticket, which asked the 90° pipe to stop at a
+/// mouth it does not point to.
 #[test]
-fn a_bend_whose_pipes_turn_another_angle_still_trims_them_at_its_mouth() {
+fn a_pipe_along_no_leg_of_its_fitting_runs_into_its_body() {
     let mut p = Project::new("codo", "EPSG:32717");
     let bend_at = |p: &mut Project, code: &str, y: f64| {
         add(
@@ -1118,10 +1247,160 @@ fn a_bend_whose_pipes_turn_another_angle_still_trims_them_at_its_mouth() {
     main_pipe(&mut p, "L4", c2, v4, 110);
     let mouth = offset_into(&p, "L3", "C2");
     assert!(mouth > 0.1, "a DN 110 bend's leg is {mouth} m");
-    for link in ["L1", "L2"] {
-        assert_eq!(offset_into(&p, link, "C1"), mouth, "{link}");
-    }
     assert_eq!(offset_into(&p, "L4", "C2"), mouth);
+    assert_eq!(
+        offset_into(&p, "L1", "C1"),
+        mouth,
+        "along the bend's first leg"
+    );
+    assert_eq!(offset_into(&p, "L2", "C1"), 0.0, "45° off its second leg");
+
+    // A tee whose branch leaves at 60° from its run, and a cross whose legs cross at 80°.
+    let dn = [("diametro_nominal", 110.0)];
+    let fitting_at = |p: &mut Project, ty: &str, code: &str, x: f64| {
+        add(p, at(x, 0.0, node("comun.accesorio", ty, code, 0.0, &dn)))
+    };
+    let valve_at = |p: &mut Project, code: &str, x: f64, y: f64| {
+        add(
+            p,
+            at(x, y, node("agua.valvula", "compuerta", code, 0.0, &[])),
+        )
+    };
+    let tee = fitting_at(&mut p, "tee", "T1", 40.0);
+    let (w, e) = (
+        valve_at(&mut p, "V5", 30.0, 0.0),
+        valve_at(&mut p, "V6", 50.0, 0.0),
+    );
+    let (c60, s60) = 60f64.to_radians().sin_cos();
+    let branch = valve_at(&mut p, "V7", 40.0 + 10.0 * s60, 10.0 * c60);
+    main_pipe(&mut p, "L5", w, tee, 110);
+    main_pipe(&mut p, "L6", tee, e, 110);
+    main_pipe(&mut p, "L7", tee, branch, 110);
+    let tee_leg = offset_into(&p, "L5", "T1");
+    assert!(tee_leg > 0.1);
+    assert_eq!(offset_into(&p, "L6", "T1"), tee_leg);
+    assert_eq!(offset_into(&p, "L7", "T1"), 0.0, "30° off the branch leg");
+
+    let cross = fitting_at(&mut p, "cruz", "X1", 80.0);
+    let (s80, c80) = 80f64.to_radians().sin_cos();
+    let ends = [
+        valve_at(&mut p, "V8", 70.0, 0.0),
+        valve_at(&mut p, "V9", 90.0, 0.0),
+        valve_at(&mut p, "V10", 80.0 + 10.0 * c80, 10.0 * s80),
+        valve_at(&mut p, "V11", 80.0 - 10.0 * c80, -10.0 * s80),
+    ];
+    for (i, end) in ends.into_iter().enumerate() {
+        main_pipe(&mut p, &format!("LX{i}"), cross, end, 110);
+    }
+    every_pipe_touches_its_fitting(&p, &["C1", "C2", "T1", "X1"]);
+}
+
+/// VR-05: a pipe runs along a leg of its fitting within `MOUTH_ALIGNMENT_DEG` (4°): 3° off a
+/// union it stops at the mouth, 5° off it runs to the centre.
+#[test]
+fn a_pipe_a_few_degrees_off_a_leg_stops_at_its_mouth() {
+    let mut p = Project::new("union", "EPSG:32717");
+    let dn = [("diametro_nominal", 110.0)];
+    for (i, off_deg) in [3.0f64, 5.0].into_iter().enumerate() {
+        let y = i as f64 * 20.0;
+        let union = add(
+            &mut p,
+            at(
+                0.0,
+                y,
+                node("comun.accesorio", "union", &format!("U{i}"), 0.0, &dn),
+            ),
+        );
+        let west = add(
+            &mut p,
+            at(
+                -10.0,
+                y,
+                node("agua.valvula", "compuerta", &format!("W{i}"), 0.0, &[]),
+            ),
+        );
+        let (s, c) = off_deg.to_radians().sin_cos();
+        let east = add(
+            &mut p,
+            at(
+                10.0 * c,
+                y + 10.0 * s,
+                node("agua.valvula", "compuerta", &format!("E{i}"), 0.0, &[]),
+            ),
+        );
+        main_pipe(&mut p, &format!("A{i}"), west, union, 110);
+        main_pipe(&mut p, &format!("B{i}"), union, east, 110);
+    }
+    let mouth = offset_into(&p, "A0", "U0");
+    assert!(mouth > 0.1);
+    assert_eq!(offset_into(&p, "B0", "U0"), mouth, "3° off: at the mouth");
+    assert_eq!(offset_into(&p, "A1", "U1"), mouth);
+    assert_eq!(offset_into(&p, "B1", "U1"), 0.0, "5° off: at the centre");
+    every_pipe_touches_its_fitting(&p, &["U0", "U1"]);
+}
+
+/// VR-05: a fitting with its DN but no axis to sit on (no `cota_eje`, no invert and pipes that
+/// disagree on their height there) is drawn as the «sin dato» symbol, so its pipes, even along its
+/// legs, run to its centre and not to a mouth it does not draw.
+#[test]
+fn a_fitting_without_an_axis_keeps_its_pipes_at_its_centre() {
+    let mut p = Project::new("sin eje", "EPSG:32717");
+    let mut union = node(
+        "comun.accesorio",
+        "union",
+        "U1",
+        0.0,
+        &[("diametro_nominal", 110.0)],
+    );
+    union.sin_dato = vec![COTA_SOLERA.into()];
+    let union = add(&mut p, union);
+    let west = add(&mut p, node("agua.valvula", "compuerta", "V1", -10.0, &[]));
+    let east = add(&mut p, node("agua.valvula", "compuerta", "V2", 10.0, &[]));
+    pipe(&mut p, "L1", west, union, 110, 100.0, None);
+    pipe(&mut p, "L2", union, east, 110, 101.0, None);
+    assert!(is_flat_symbol(&mesh_of(&p, "U1")), "the «sin dato» symbol");
+    assert_eq!(offset_into(&p, "L1", "U1"), 0.0);
+    assert_eq!(offset_into(&p, "L2", "U1"), 0.0);
+}
+
+/// VR-05 (H2 del adversario): a pipe whose first run rises straight up from a bend has no direction
+/// in plan there, so it starts at the bend's centre and not 0.45 of the way up its riser.
+#[test]
+fn a_pipe_rising_straight_from_a_bend_starts_at_its_centre() {
+    let mut p = Project::new("codo", "EPSG:32717");
+    let dn = [("diametro_nominal", 110.0), ("angulo", 90.0)];
+    let bend = add(
+        &mut p,
+        at(500.0, 0.0, node("comun.accesorio", "codo", "C1", 0.0, &dn)),
+    );
+    let west = add(
+        &mut p,
+        at(
+            490.0,
+            0.0,
+            node("agua.valvula", "compuerta", "V1", 0.0, &[]),
+        ),
+    );
+    let east = add(
+        &mut p,
+        at(
+            505.0,
+            0.0,
+            node("agua.valvula", "compuerta", "V2", 0.0, &[]),
+        ),
+    );
+    main_pipe(&mut p, "L1", west, bend, 110);
+    main_pipe(&mut p, "L2", bend, east, 110);
+    let riser = p.links.iter_mut().find(|l| l.code == "L2").unwrap();
+    riser.path = vec![
+        P3::new(500.0, 0.0, 100.0),
+        P3::new(500.0, 0.0, 101.0),
+        P3::new(505.0, 0.0, 101.0),
+    ];
+    assert_eq!(offset_into(&p, "L2", "C1"), 0.0);
+    let start = pipe_end_in_piece(&p, "L2", "C1");
+    assert!(start[2].abs() < 1e-9, "the riser starts {} m up", start[2]);
+    every_pipe_touches_its_fitting(&p, &["C1"]);
 }
 
 /// VR-05 (FIA): a pipe between a fitting and a node very close to it is still trimmed only up to
