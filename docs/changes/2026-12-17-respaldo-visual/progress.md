@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: adversario corto de la segunda pasada del 03; después ticket 04 y luego el 09 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: tercera pasada del 03 (ADV2-01, tubo casi vertical o empinado); después ticket 04 y luego el 09 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -14,7 +14,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 |---|---|---|---|
 | 01 | construido | cambio/respaldo-visual | e8b66b01 |
 | 02 | construido | cambio/respaldo-visual | 50a415f6 |
-| 03 | construido (falta adversario de la segunda pasada) | cambio/respaldo-visual | ee2908be |
+| 03 | en curso (tercera pasada ADV2-01) | cambio/respaldo-visual | ee2908be |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
@@ -73,3 +73,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Segunda pasada del 03, commit `ee2908be`: H1 (el tubo se recorta en la boca solo si en planta va por una pata, tolerancia 4°; si no, llega al centro), H2 (primer tramo sin largo en planta: sin recorte) y H3 (índice nodo → tramos `p.tramos_de`). Rojo visto en los tres; 8 mutaciones nuevas y la guarda `axis_lift_mm` cubierta, cero sobrevivientes; `check` rápido en verde; huellas y capturas sin cambio, según el informe del implementador. Escala con 8 000 accesorios en `evidencia/03-despues.md`. La prueba `a_bend_whose_pipes_turn_another_angle_still_trims_them_at_its_mouth` (de este ticket) pasa a `a_pipe_along_no_leg_of_its_fitting_runs_into_its_body`. Sin correr: `check -Completo`.
 - Hallazgo ajeno al cambio: en HEAD, `mutar.ps1 -Comprobar` falla porque el patrón de `tubo-sin-inclinar` aparece dos veces en `scene3d.rs`; `check` no lo comprueba. Va al registro de hallazgos.
 - 18/12, decisiones de Jonnathan («hazlo», «apruebo»): (1) la FIA de spec, plan y ticket 03 se alinea con H1 y H2; (2) ticket nuevo 09, formas del respaldo (codo curvo con `radio_curvatura` y junta en anillo coaxial), CA-21 a CA-23, después del 04 y antes del 08; la spec saca la forma de la junta de «fuera de alcance». Las capturas `03-ax001-iso.png` y `02-vl110-junta-12m-gpu.png` se rehacen en el 09. Adversario corto de la segunda pasada del 03 lanzado.
+- Adversario corto de la segunda pasada (sobre `ee2908be`, cifras en `evidencia/03-adversario.md`): aguantan la tolerancia de 4° (DN 20 a 400), codos girados y en espejo, tee y cruz mezcladas, el índice `tramos_de`, la paridad por `drawn_axis` y la escala con 8 000 accesorios; `check` rápido en verde y 3 mutaciones confirmadas. ADV2-01 (bloquea, FIA del 03): el arreglo de H2 solo cubre el tubo exactamente vertical; con un desvío en planta de 1e-5 m o más, un tubo que sube 1 m se recorta 0,242 m y arranca a 0,38 m del cuerpo (`piece_inputs.rs` `leg_direction`, umbral 1e-6 m). ADV2-02 (observación, de la primera pasada): un tubo empinado que va por una pata deja hueco mayor que su radio desde ciertas pendientes (tabla en `evidencia/03-adversario.md`). Vuelven al implementador: recorte 0 si la altura que gana el tubo en el recorte supera lo que cubre la pata.

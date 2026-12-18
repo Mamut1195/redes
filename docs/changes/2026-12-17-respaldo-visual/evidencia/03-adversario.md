@@ -25,3 +25,26 @@ exterior del tubo DN 110: 0,055 m.
 - Tee con ramal a 60°: 0,049 m. Cruz con patas a 80°: 0,0037 m.
 - H2, tubo (500,0,100) → (500,0,101) → (505,0,101) en un codo: empieza en z = +0,45, a 0,3776 m del cuerpo.
 - Sin hueco: tee a 90°, run desviado 20°, unión desviada 10° (0 a 0,01 m), reducción 160→110, unión DN 63 con tubos DN 400.
+
+# Adversario corto de la segunda pasada, sobre `ee2908be` (18/12)
+
+Misma sonda (crate aparte, borrado al terminar). Codo DN 110, `angulo` 90°, tubo L1 con camino
+(0,0,100) → (0,dxy,101) → (0,5,101); radio exterior del tubo 0,063 m.
+
+| dxy (m) | Recorte (m) | Inicio del tubo | Hueco hasta el cuerpo (niveles 1 y 2) |
+|---|---|---|---|
+| 0 y 1e-7 | 0 | en el centro | 0 |
+| 1e-5, 1e-4, 1e-3 y 1e-2 | 0,242 | z = +0,450 m | 0,3776 m |
+
+Tubo en pendiente que va por una pata (unión), hueco medido como `every_pipe_touches_its_fitting`:
+
+| DN | Pendiente | Hueco (m) | Radio del tubo (m) |
+|---|---|---|---|
+| 110 | 30 % | 0,0002 | 0,063 |
+| 110 | 50 % | 0,0486 | 0,063 |
+| 110 | 100 % | 0,1696 | 0,063 |
+| 20 | 30 % | 0,0147 | 0,018 |
+| 20 | 60 % | 0,0507 | 0,018 |
+
+Escala en release con 8 000 accesorios: escena 126,6 ms, rejilla 15,2 ms, crecimiento ×4,5 de 2 000 a
+8 000. Tolerancia de 4° en DN 20, 63, 110 y 400 (3,9° a 15°): hueco 0.
