@@ -40,7 +40,9 @@ esas medidas: `a_fitting_without_dn_takes_the_dn_its_pipes_agree_on` y
       (iso y planta) y de AX-001 a 3 m sobre la cadena sin hornear, con su `.commit`: sin tubo dentro
       del cuerpo ni asomando; para que Jonnathan las apruebe.
 - [ ] FIA: accesorio sin DN ni tubos → símbolo «sin dato» de hoy; codo cuyo ángulo declarado difiere
-      del de sus tubos (D45) → recorta igual en la boca; nodos muy cercanos → tope de recorte de hoy.
+      del de sus tubos (D45) → el tubo que no va por ninguna pata (más de 4°) llega al centro y el que
+      sí se recorta en su boca (18/12, H1); primer tramo sin largo en planta → sin recorte (H2); nodos
+      muy cercanos → tope de recorte de hoy.
 - [ ] DAT: de las huellas del 01 solo cambia el `.glb` (recortes de CA-06); la huella nueva se
       actualiza en el mismo commit y lo dice.
 - [ ] ARQ: el largo de la pata sale de una sola función que usan el dibujo y el recorte; familias por

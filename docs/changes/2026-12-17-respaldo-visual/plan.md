@@ -92,6 +92,20 @@ paralelo, el pintor (`view::dibujar_tramo`, que ya tiene el nivel 2). Nada es un
   `inclinacion`, `espesor_pared`, `ancho`) y el largo del canal con su origen de D-2. No se rellena
   ningún atributo (D16, D22).
 
+### Formas del respaldo (18/12) — ticket 09
+- **Codo curvo (CA-21).** La rama `"codo"` de `parts::accesorio` deja las dos barras tapadas y dibuja
+  un sector de toro del ángulo declarado entre dos bocas cortas. Radio de eje: `radio_curvatura`
+  (atributo requerido del codo en `familias.json`, en m) cuando está; si no, una proporción del DN
+  rotulada en `fallback_drawing_notes`. La boca sale de la misma función que usa el recorte
+  (`parts::fitting_leg_m` o su sucesora, que pasa a recibir el radio y el ángulo), así que boca y
+  extremo del tubo no se separan. La pared lleva normales por esquina (`round_tri`, como el 02).
+- **Junta en anillo (CA-22).** En `parts::tuberia_de_material`, la `caja` de cada junta pasa a ser un
+  anillo coaxial (cilindro corto con tapas, 12 caras en el nivel cercano) orientado con el eje del
+  tubo. GPU y pintor leen la misma malla, así que la paridad del CA-01 se mantiene. Cambian la huella
+  del `.glb` y los conteos de triángulos que la nombran.
+- **Capturas (CA-23).** AX-001 a 3 m y VL-110 a 12 m; reemplazan a las del 02 y del 03 que mostraban
+  las formas viejas.
+
 ### Diagrama (no generado; describir para archify en `construir` si se pide)
 Flujo «dibujar un tubo de respaldo»: `drawn_axis` (recorte por ancla → boca del accesorio de
 respaldo / extremo del canal de la reja / pared del pozo / 0 en válvula) → `tuberia_de_material`
@@ -172,7 +186,7 @@ fila en `PARIDAD`; sin botones nuevos.
   aviso, primer cuadro `--snap --scene iso` ≤ +20 %. Antes (01, sobre `main`, en release) y después
   (01 al cerrar y 08 con todo). La marca y las rótulas se calculan al armar la escena.
 - **FIA** — accesorio sin DN ni tubos: símbolo «sin dato» de hoy; codo con ángulo declarado distinto
-  (D45): recorta igual en la boca; nodos muy cercanos: tope de recorte; válvula con ≠ 2 tramos: no
+  (D45): el tubo que no va por ninguna pata (más de 4°) llega al centro y el que sí se recorta en su boca (18/12, H1); nodos muy cercanos: tope de recorte; válvula con ≠ 2 tramos: no
   se juzga; reja sin tramos: canal sin recorte; valores no finitos: proporción.
 - **PRU** — un test por CA que lo nombra; huellas de salidas desde el 01; mutaciones por ticket.
 - **ING** — el aviso lleva `medido`, `umbral`, unidad y fuente (D6, D-1); las proporciones nuevas no
@@ -232,7 +246,8 @@ fila en `PARIDAD`; sin botones nuevos.
 | 05 | Aviso de la válvula en un quiebre sin codo y su nota | 01 | AFK | M | `validar` |
 | 06 | Marca ámbar del tubo de costado, inspector y PARIDAD | 05 | AFK | M | escena GPU, app |
 | 07 | Reja de respaldo dentro de su canal | 01 | AFK | M | `pipe_layout` |
-| 08 | Cierre: demo, cifras, salidas sin cambios, cadena horneada y documentos | 02, 04, 06, 07 | AFK | S | — |
+| 08 | Cierre: demo, cifras, salidas sin cambios, cadena horneada y documentos | 02, 04, 06, 07, 09 | AFK | S | — |
+| 09 | Formas del respaldo: codo curvo y junta en anillo (18/12) | 03, 04 | AFK | M | escena GPU, `pipe_layout` |
 
 Registros centrales: `scripts/mutar.ps1` (todos); huellas de salidas (las siembra 01; cambian 03,
 04, 05, 07 con su CA); `api.rs` (01 si la app muestra las celdas cercanas, 05/06 si hace falta);

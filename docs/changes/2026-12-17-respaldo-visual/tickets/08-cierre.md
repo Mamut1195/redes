@@ -8,7 +8,7 @@ más `redes validar --solo cambio_direccion` con el aviso de VL-108), las captur
 rehechas con el binario del commit que se revisa, las cifras «después» del banco, la comprobación de
 que las salidas de datos y la cadena horneada no cambiaron, y los documentos vivos al día.
 
-**Bloqueado por:** 02, 04, 06, 07
+**Bloqueado por:** 02, 04, 06, 07, 09
 
 **Modo:** AFK
 

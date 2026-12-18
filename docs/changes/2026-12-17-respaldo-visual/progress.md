@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: segunda pasada del ticket 03 (H1–H3 del adversario) · lanza: agente · puerta pendiente: aprobar capturas del 03
+Siguiente paso: adversario corto de la segunda pasada del 03; después ticket 04 y luego el 09 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -14,12 +14,13 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 |---|---|---|---|
 | 01 | construido | cambio/respaldo-visual | e8b66b01 |
 | 02 | construido | cambio/respaldo-visual | 50a415f6 |
-| 03 | en curso (segunda pasada H1–H3) | cambio/respaldo-visual | 839ed7a9 |
+| 03 | construido (falta adversario de la segunda pasada) | cambio/respaldo-visual | ee2908be |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
 | 07 | listo | — | — |
 | 08 | listo | — | — |
+| 09 | listo | — | — |
 
 ## Notas
 - Entrada: `out/inv-vista-2026-12-16/LEEME.md` (síntomas 1, 2b, 3 y 4) y docs/18 §VR.
@@ -69,3 +70,6 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Ticket 03, commits `20f11667` (código, pruebas, mutaciones, GLOSSARY) y `839ed7a9` (evidencia): codo, tee, cruz, reducción y unión de respaldo con una boca por pata (`parts::fitting_leg_m`, largo de pata sin cambio) y el tubo recortado en ella; pata 1,15 veces el tubo más ancho dibujado (`ConnectedPipes::widest_drawn_pipe_mm`), proporción de dibujo. Válvulas, llaves, hidrantes, símbolo «sin dato», bridas y tapón siguen al centro; accesorio horneado con su ancla. `piece_inputs` toma `drawing_bore_m` de `port_frame` para no cerrar un ciclo. Pruebas de CA-06, D45 y nodos cercanos vistas en rojo; ninguna prueba existente cambiada; 8 mutaciones con `-Solo`, cero sobrevivientes; `check` rápido en verde; solo cambia la huella del `.glb` (resembrada en depuración y release). Todo según el informe del implementador; banco en `evidencia/03-despues.md` (la red del banco no trae accesorios). Capturas `03-ax002-iso.png`, `03-ax002-planta.png`, `03-ax001-iso.png`, pendientes de Jonnathan. Sin medir: costo del recorte en una red con muchos accesorios.
 - 18/12, pregunta de Jonnathan sobre los cuadros del tubo a 12 m: son las juntas del nivel cercano, `caja` alineada a los ejes del mundo en `parts::tuberia_de_material` (la misma del pintor, que la spec deja fuera de alcance). Pendiente su decisión.
 - Adversario corto del 03 sobre `448ecb97` (sonda en release sobre `drawn_axis` y `pieza_con_detalle`, cifras en `evidencia/03-adversario.md`): `check` rápido en verde, sin NaN, paridad GPU/pintor/selección/glTF por `drawn_axis`, sin ciclo. Lo rompió en tres casos, que vuelven al implementador dentro del ticket 03: H1 (FIA) codo con ángulo declarado distinto del de sus tubos: el tubo se recorta hacia su propia dirección y queda a unos 4 cm del cuerpo, suelto (`fallback_wall_offset`); también una tee con ramal a 60°. H2 un tubo con primer tramo vertical en un accesorio se recorta en planta y queda a 0,38 m del cuerpo (`trim_ends`). H3 (REN) el recorte llama a `connected_pipes` por cada extremo y crece O(n²): con 8 000 accesorios la escena pasa de 393 a 1 276 ms (tope 1 000) y la rejilla de selección de 4 a 294 ms (cifras en `evidencia/03-adversario.md`). Menor: la guarda `axis_lift_mm(n, pipes)?` de `fallback_fitting_mouth_m` sin mutación.
+- Segunda pasada del 03, commit `ee2908be`: H1 (el tubo se recorta en la boca solo si en planta va por una pata, tolerancia 4°; si no, llega al centro), H2 (primer tramo sin largo en planta: sin recorte) y H3 (índice nodo → tramos `p.tramos_de`). Rojo visto en los tres; 8 mutaciones nuevas y la guarda `axis_lift_mm` cubierta, cero sobrevivientes; `check` rápido en verde; huellas y capturas sin cambio, según el informe del implementador. Escala con 8 000 accesorios en `evidencia/03-despues.md`. La prueba `a_bend_whose_pipes_turn_another_angle_still_trims_them_at_its_mouth` (de este ticket) pasa a `a_pipe_along_no_leg_of_its_fitting_runs_into_its_body`. Sin correr: `check -Completo`.
+- Hallazgo ajeno al cambio: en HEAD, `mutar.ps1 -Comprobar` falla porque el patrón de `tubo-sin-inclinar` aparece dos veces en `scene3d.rs`; `check` no lo comprueba. Va al registro de hallazgos.
+- 18/12, decisiones de Jonnathan («hazlo», «apruebo»): (1) la FIA de spec, plan y ticket 03 se alinea con H1 y H2; (2) ticket nuevo 09, formas del respaldo (codo curvo con `radio_curvatura` y junta en anillo coaxial), CA-21 a CA-23, después del 04 y antes del 08; la spec saca la forma de la junta de «fuera de alcance». Las capturas `03-ax001-iso.png` y `02-vl110-junta-12m-gpu.png` se rehacen en el 09. Adversario corto de la segunda pasada del 03 lanzado.
