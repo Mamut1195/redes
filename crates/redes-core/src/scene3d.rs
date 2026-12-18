@@ -180,6 +180,18 @@ impl Instance {
         ]
     }
 
+    /// A prototype's normal placed: through the inverse scale, so a stretched part is lit like the
+    /// unstretched one, then tilted and turned like the corners; unit length.
+    pub fn apply_to_normal(&self, n: [f32; 3]) -> [f32; 3] {
+        let [x, y, z] = [0, 1, 2].map(|k| n[k] / self.scale[k]);
+        let [cp, sp] = self.pitch;
+        let (x, z) = (x * cp - z * sp, x * sp + z * cp);
+        let [c, s] = self.rotation;
+        let turned = [x * c - y * s, x * s + y * c, z];
+        let len = turned.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-12);
+        turned.map(|v| v / len)
+    }
+
     fn write_bytes(&self, out: &mut Vec<u8>) {
         let floats = self
             .offset
@@ -330,6 +342,17 @@ impl NearMesh {
             vertex_count: (self.vertices.len() / VERTEX_BYTES) as u32,
         };
         triangles_in(&self.vertices, &self.indices, whole)
+    }
+
+    /// Its triangles with the normal of each corner. For tests and measurements.
+    pub fn lit_triangles(&self) -> Vec<[LitCorner; 3]> {
+        let whole = MeshRange {
+            first_index: 0,
+            index_count: self.index_count(),
+            base_vertex: 0,
+            vertex_count: (self.vertices.len() / VERTEX_BYTES) as u32,
+        };
+        lit_triangles_in(&self.vertices, &self.indices, whole)
     }
 }
 
@@ -492,13 +515,34 @@ impl Scene {
             .flat_map(|run| run.mesh(NEAR_PIPE_LOD).tris)
             .filter(|t| self.batch_grid.cell_of(&t.p) == usize::from(batch.grid_cell));
         let mut mesh = Builder::default();
-        mesh.add_indexed(
-            in_cell.map(|t| (t.p, normal_of(t.p), [t.color[0], t.color[1], t.color[2]])),
-        );
+        mesh.add_indexed_corners(in_cell.flat_map(|t| lit_corners(&t, t.p, |n| n)));
         NearMesh {
             vertices: mesh.vertices,
             indices: mesh.indices.iter().flat_map(|i| i.to_le_bytes()).collect(),
         }
+    }
+
+    /// The placed triangles of an object at `lod`, each corner with its normal turned as the vertex
+    /// shader turns it. For tests and measurements.
+    pub fn object_lit_triangles(&self, object: usize, lod: Lod) -> Vec<[LitCorner; 3]> {
+        let Some(o) = self.objects.get(object) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for inst in &self.instances[as_usize(&o.lods[lod.min(LOD_FULL)])] {
+            let proto = self.prototypes[inst.prototype as usize];
+            out.extend(
+                lit_triangles_in(&self.vertices, &self.indices, proto)
+                    .into_iter()
+                    .map(|t| {
+                        t.map(|c| LitCorner {
+                            pos: inst.apply(c.pos),
+                            normal: inst.apply_to_normal(c.normal),
+                        })
+                    }),
+            );
+        }
+        out
     }
 
     fn triangles_of(&self, m: MeshRange) -> Vec<[[f32; 3]; 3]> {
@@ -508,15 +552,34 @@ impl Scene {
 
 /// The triangles of `m` in packed vertices and little-endian indices.
 fn triangles_in(vertices: &[u8], indices: &[u8], m: MeshRange) -> Vec<[[f32; 3]; 3]> {
+    lit_triangles_in(vertices, indices, m)
+        .into_iter()
+        .map(|t| t.map(|c| c.pos))
+        .collect()
+}
+
+/// A drawn corner: where it is and the normal the pass lights it with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LitCorner {
+    pub pos: [f32; 3],
+    pub normal: [f32; 3],
+}
+
+/// The triangles of `m` with the normal of each corner.
+fn lit_triangles_in(vertices: &[u8], indices: &[u8], m: MeshRange) -> Vec<[LitCorner; 3]> {
     let index = |k: usize| read_u32(indices, k * INDEX_BYTES);
-    let position = |v: u32| -> [f32; 3] {
+    let corner = |v: u32| -> LitCorner {
         let at = (v as i64 + m.base_vertex as i64) as usize * VERTEX_BYTES;
-        [0, 1, 2].map(|k| read_f32(vertices, at + k * 4))
+        let floats = |from: usize| [0, 1, 2].map(|k| read_f32(vertices, at + (from + k) * 4));
+        LitCorner {
+            pos: floats(0),
+            normal: floats(3),
+        }
     };
     (0..m.index_count as usize / 3)
         .map(|t| {
             let k = m.first_index as usize + t * 3;
-            [0, 1, 2].map(|j| position(index(k + j)))
+            [0, 1, 2].map(|j| corner(index(k + j)))
         })
         .collect()
 }
@@ -992,10 +1055,13 @@ impl Builder {
         let prototype = match existing {
             Some(proto) => proto,
             None => {
-                let mesh = self.add_indexed(tris.iter().map(|t| {
-                    let pos = t.p.map(canonical);
-                    (pos, normal_of(pos), [t.color[0], t.color[1], t.color[2]])
-                }));
+                // The canonical frame squeezes heights by `scale_z` and the shader divides the
+                // normal by it again: a wall's normal goes in multiplied by it.
+                let squeezed = |n: [f32; 3]| unit([n[0], n[1], n[2] * scale_z]);
+                let mesh = self.add_indexed_corners(
+                    tris.iter()
+                        .flat_map(|t| lit_corners(t, t.p.map(canonical), squeezed)),
+                );
                 let proto = self.new_prototype(mesh, self.signature.clone());
                 self.by_hash.entry(hash).or_default().push(proto);
                 proto
@@ -1020,6 +1086,13 @@ impl Builder {
             }
             for c in &t.color[..3] {
                 self.signature.push((c * QUANTUM_COLOUR).round() as i32);
+            }
+            // A round wall shares a prototype only with a wall lit the same at every corner.
+            if let Some(round) = &t.round {
+                self.signature.push(i32::MIN);
+                for v in round.normals.iter().flatten() {
+                    self.signature.push((v * NORMAL_QUANTUM).round() as i32);
+                }
             }
         }
     }
@@ -1237,6 +1310,28 @@ fn fx_hash(values: &[i32]) -> u64 {
     values.iter().fold(values.len() as u64, |h, v| {
         (h.rotate_left(5) ^ (*v as u32 as u64)).wrapping_mul(0x517c_c1b7_2722_0a95)
     })
+}
+
+/// The corners of a piece triangle placed at `pos`, as the pass lights them (position, normal,
+/// colour): on a round wall the normal and light of each corner, taken to the frame of `pos` by
+/// `to_frame` (VR-04); on a flat face the normal and light of the face, so its edges stay sharp.
+fn lit_corners(
+    t: &Tri,
+    pos: [[f32; 3]; 3],
+    to_frame: impl Fn([f32; 3]) -> [f32; 3],
+) -> [([f32; 3], [f32; 3], [f32; 3]); 3] {
+    match &t.round {
+        Some(round) => [0, 1, 2].map(|k| (pos[k], to_frame(round.normals[k]), round.colors[k])),
+        None => {
+            let face = normal_of(pos);
+            pos.map(|p| (p, face, [t.color[0], t.color[1], t.color[2]]))
+        }
+    }
+}
+
+fn unit(v: [f32; 3]) -> [f32; 3] {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-9);
+    v.map(|c| c / len)
 }
 
 fn normal_of(tri: [[f32; 3]; 3]) -> [f32; 3] {

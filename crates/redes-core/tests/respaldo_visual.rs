@@ -19,7 +19,7 @@ use redes_core::parts::{Material, tuberia_de_material};
 use redes_core::pipe_layout::drawn_axis_local;
 use redes_core::scene_lod::Focus;
 use redes_core::scene3d::{
-    DrawPlan, GPU_BUDGET, LOD_BOX, LOD_FULL, LOD_SIMPLE, Lod, LodMemory,
+    DrawPlan, GPU_BUDGET, LOD_BOX, LOD_FULL, LOD_SIMPLE, LitCorner, Lod, LodMemory,
     NEAR_BUILD_TRIANGLES_PER_PLAN, PlanOptions, Scene, SceneDetail, plan_with, px_per_metre,
 };
 use redes_core::view::{Camera, Layers};
@@ -639,6 +639,339 @@ fn ca04_a_plan_builds_a_bounded_share_of_the_near_pipes() {
     }
     assert!(plans > 4, "{plans} plans");
     assert_eq!(memory.near_cells(), wanted);
+}
+
+// ---------------------------------------------------------------------------------------------
+// VR-04 · CA-02: the near pipes and the round fallback pieces are lit smooth
+
+/// How far a corner's normal may turn from the one CA-02 asks for.
+const SMOOTH_TOLERANCE_DEG: f64 = 1.0;
+
+fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn unit(a: [f64; 3]) -> [f64; 3] {
+    let len = dot(a, a).sqrt().max(1e-12);
+    a.map(|v| v / len)
+}
+
+fn wide(a: [f32; 3]) -> [f64; 3] {
+    a.map(f64::from)
+}
+
+/// The angle between two lines, whatever their sense: an inner wall is lit towards its axis.
+fn line_angle_deg(a: [f64; 3], b: [f64; 3]) -> f64 {
+    dot(unit(a), unit(b)).abs().min(1.0).acos().to_degrees()
+}
+
+fn face_normal(t: &[LitCorner; 3]) -> [f64; 3] {
+    let [a, b, c] = t.map(|corner| wide(corner.pos));
+    unit(cross(sub(b, a), sub(c, a)))
+}
+
+/// The largest angle between a corner's normal and its triangle's face.
+fn off_face_deg(t: &[LitCorner; 3]) -> f64 {
+    let face = face_normal(t);
+    t.iter()
+        .map(|c| line_angle_deg(wide(c.normal), face))
+        .fold(0.0, f64::max)
+}
+
+/// A line in the scene's frame.
+#[derive(Clone, Copy, Debug)]
+struct Axis {
+    at: [f64; 3],
+    dir: [f64; 3],
+}
+
+impl Axis {
+    fn new(at: [f64; 3], towards: [f64; 3]) -> Axis {
+        Axis {
+            at,
+            dir: unit(towards),
+        }
+    }
+
+    fn along(&self, q: [f64; 3]) -> f64 {
+        dot(sub(q, self.at), self.dir)
+    }
+
+    /// From the axis to `q`, square to it.
+    fn radial(&self, q: [f64; 3]) -> [f64; 3] {
+        let t = self.along(q);
+        sub(q, [0, 1, 2].map(|k| self.at[k] + self.dir[k] * t))
+    }
+
+    fn radius(&self, q: [f64; 3]) -> f64 {
+        dot(self.radial(q), self.radial(q)).sqrt()
+    }
+
+    /// The radius shared by the corners of a wall of a solid of revolution about the axis: a
+    /// triangle whose face runs along the axis with its three corners as far from it.
+    fn wall_radius(&self, t: &[LitCorner; 3]) -> Option<f64> {
+        let radii = t.map(|c| self.radius(wide(c.pos)));
+        let (lo, hi) = radii
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(lo, hi), r| (lo.min(*r), hi.max(*r)));
+        let along_the_axis = dot(face_normal(t), self.dir).abs() < 1e-2;
+        (along_the_axis && lo > 1e-3 && hi - lo < 1e-3).then_some(hi)
+    }
+
+    /// The worst angle between a corner's normal and the line from the axis to it.
+    fn off_radial_deg(&self, t: &[LitCorner; 3]) -> f64 {
+        t.iter()
+            .map(|c| line_angle_deg(wide(c.normal), self.radial(wide(c.pos))))
+            .fold(0.0, f64::max)
+    }
+}
+
+/// How the walls and caps of the solids of revolution about one axis in a piece are lit.
+#[derive(Debug, Default)]
+struct RoundLight {
+    /// Triangles of walls that go all around the axis, and the radii of those walls (mm).
+    walls: usize,
+    radii_mm: Vec<i64>,
+    worst_wall_deg: f64,
+    /// Triangles square to the axis between it and those walls: caps, discs, flange faces, slabs.
+    caps: usize,
+    worst_cap_deg: f64,
+}
+
+/// [`RoundLight`] of the triangles of a piece about `axis`. A wall counts if its triangles go all
+/// around the axis (a bar of the ladder can have a face as far from the shaft's axis at its two
+/// edges, but no ring of them).
+fn round_light(tris: &[[LitCorner; 3]], axis: Axis) -> RoundLight {
+    let across = unit(cross(
+        axis.dir,
+        if axis.dir[2].abs() < 0.9 {
+            [0.0, 0.0, 1.0]
+        } else {
+            [1.0, 0.0, 0.0]
+        },
+    ));
+    let other = cross(axis.dir, across);
+    let octant = |q: [f64; 3]| {
+        let r = axis.radial(q);
+        let turn = dot(r, other).atan2(dot(r, across));
+        ((turn + std::f64::consts::PI) / std::f64::consts::FRAC_PI_4).floor() as usize % 8
+    };
+    let mut rings: std::collections::BTreeMap<i64, (Vec<usize>, [bool; 8])> = Default::default();
+    for (i, t) in tris.iter().enumerate() {
+        if let Some(r) = axis.wall_radius(t) {
+            let ring = rings.entry((r * 1000.0).round() as i64).or_default();
+            ring.0.push(i);
+            for c in t {
+                ring.1[octant(wide(c.pos))] = true;
+            }
+        }
+    }
+    // A side of a ring is two triangles sharing the diagonal of its quad. A triangle alone at
+    // that radius is not on the wall: the eccentric cone of a manhole touches its shaft's
+    // cylinder along one line, so one of its triangles has its three corners on it.
+    let corner_key = |q: [f32; 3]| q.map(|v| (f64::from(v) * 1e4).round() as i64);
+    let slanted_edges = |t: &[LitCorner; 3]| {
+        (0..3)
+            .filter_map(|k| {
+                let (a, b) = (t[k].pos, t[(k + 1) % 3].pos);
+                let edge = sub(wide(b), wide(a));
+                let square = dot(edge, axis.dir).abs() < 1e-2 * dot(edge, edge).sqrt().max(1e-9);
+                (!square).then(|| {
+                    let (a, b) = (corner_key(a), corner_key(b));
+                    if a < b { (a, b) } else { (b, a) }
+                })
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut out = RoundLight::default();
+    for (radius_mm, (all_members, octants)) in rings {
+        if !octants.iter().all(|o| *o) {
+            continue;
+        }
+        let mut edges: std::collections::HashMap<([i64; 3], [i64; 3]), usize> = Default::default();
+        for i in &all_members {
+            for e in slanted_edges(&tris[*i]) {
+                *edges.entry(e).or_default() += 1;
+            }
+        }
+        let members: Vec<usize> = all_members
+            .into_iter()
+            .filter(|i| slanted_edges(&tris[*i]).iter().any(|e| edges[e] >= 2))
+            .collect();
+        out.radii_mm.push(radius_mm);
+        out.walls += members.len();
+        for i in members {
+            out.worst_wall_deg = out.worst_wall_deg.max(axis.off_radial_deg(&tris[i]));
+        }
+    }
+    let on_a_wall_or_the_axis = |q: [f64; 3]| {
+        let r_mm = axis.radius(q) * 1000.0;
+        r_mm < 1.0 || out.radii_mm.iter().any(|w| (*w as f64 - r_mm).abs() <= 1.0)
+    };
+    for t in tris {
+        let square = dot(face_normal(t), axis.dir).abs() > 1.0 - 1e-4;
+        if square && t.iter().all(|c| on_a_wall_or_the_axis(wide(c.pos))) {
+            out.caps += 1;
+            out.worst_cap_deg = out.worst_cap_deg.max(off_face_deg(t));
+        }
+    }
+    out
+}
+
+/// The object of the scene drawn for the node `code`: the smallest whose box holds it in plan.
+fn object_of(p: &Project, scene: &Scene, code: &str) -> usize {
+    let n = p.node_by_code(code).expect("the node");
+    let at = [(n.pos.x - p.origin.x) as f32, (n.pos.y - p.origin.y) as f32];
+    let holds = |b: &redes_core::scene3d::Aabb| {
+        (0..2).all(|k| b.min[k] - 1e-3 <= at[k] && at[k] <= b.max[k] + 1e-3)
+    };
+    let plan_area = |b: &redes_core::scene3d::Aabb| (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]);
+    (0..scene.objects.len())
+        .filter(|o| holds(&scene.objects[*o].bounds))
+        .min_by(|a, b| {
+            plan_area(&scene.objects[*a].bounds).total_cmp(&plan_area(&scene.objects[*b].bounds))
+        })
+        .unwrap_or_else(|| panic!("no object holds {code}"))
+}
+
+/// The straight stretches of every drawn pipe, as the painter lays them, with their outer radius.
+fn pipe_walls(p: &Project) -> Vec<(String, Axis, f64, f64)> {
+    let mut out = Vec::new();
+    for l in p.links.iter().filter(|l| !l.deleted && l.path.len() >= 2) {
+        let axis = drawn_axis_local(p, l, &Default::default());
+        for w in axis.windows(2) {
+            let line = Axis::new(w[0], sub(w[1], w[0]));
+            let length = line.along(w[1]);
+            out.push((l.code.clone(), line, length, l.diametro_exterior_m() * 0.5));
+        }
+    }
+    out
+}
+
+/// CA-02: close up, every corner of the wall of a fallback pipe is lit with the normal radial to
+/// its axis (± 1°), TB-110 and TB-111 beside VL-110 among them; its joints keep the normal of
+/// their faces (a sharp edge).
+#[test]
+fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
+    let p = unbaked_chain();
+    let scene = gpu_scene(&p);
+    let walls = pipe_walls(&p);
+    let wall_of = |t: &[LitCorner; 3]| {
+        walls.iter().find(|(_, axis, length, radius)| {
+            axis.wall_radius(t)
+                .is_some_and(|r| (r - radius).abs() < 2e-3)
+                && t.iter().all(|c| {
+                    let s = axis.along(wide(c.pos));
+                    (-1e-3..=length + 1e-3).contains(&s)
+                })
+        })
+    };
+    let (mut wall, mut beside_the_valve, mut flat) = (0usize, 0usize, 0usize);
+    let (mut worst_wall, mut worst_flat): (f64, f64) = (0.0, 0.0);
+    for cell in 0..scene.batches.len() {
+        for t in scene.near_mesh(cell).lit_triangles() {
+            match wall_of(&t) {
+                Some((code, axis, _, _)) => {
+                    wall += 1;
+                    beside_the_valve += usize::from(PIPES.contains(&code.as_str()));
+                    worst_wall = worst_wall.max(axis.off_radial_deg(&t));
+                }
+                None => {
+                    flat += 1;
+                    worst_flat = worst_flat.max(off_face_deg(&t));
+                }
+            }
+        }
+    }
+    assert!(
+        wall > 1000 && beside_the_valve > 0 && flat > 0,
+        "{wall} wall triangles ({beside_the_valve} of {PIPES:?}), {flat} of joints"
+    );
+    assert!(
+        worst_wall <= SMOOTH_TOLERANCE_DEG,
+        "a pipe wall corner is lit {worst_wall:.2}° off its radius"
+    );
+    assert!(
+        worst_flat <= SMOOTH_TOLERANCE_DEG,
+        "a joint corner is lit {worst_flat:.2}° off its face"
+    );
+}
+
+/// CA-02: the walls of the round fallback pieces in the scene (the round tank TQ-002, the body
+/// and flanges of VL-110 and the shaft of the manhole PZ-301) are lit with the normal radial to
+/// their axis (± 1°) at every corner; their caps, flange faces and slabs keep the normal of their
+/// face. TQ-001, the contact tank the spec names, is a rectangular chamber in the unbaked chain
+/// (its declared plan, `closed_chamber`): it has no round wall, and every corner of it keeps the
+/// normal of its face.
+#[test]
+fn ca02_the_round_fallback_pieces_are_lit_radially_and_their_caps_flat() {
+    let p = unbaked_chain();
+    let scene = gpu_scene(&p);
+    let vertical_at = |code: &str| {
+        let n = p.node_by_code(code).expect("the node");
+        Axis::new(
+            [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_invert],
+            [0.0, 0.0, 1.0],
+        )
+    };
+    // The valve body lies level along its pipe (`parts::valvula`, turned about Z only).
+    let valve_body = {
+        let at = valve_on_axis(&p);
+        let pipe = p.link_by_code(PIPES[0]).expect("its pipe");
+        let path = drawn_axis_local(&p, pipe, &Default::default());
+        let w = path
+            .windows(2)
+            .min_by(|a, b| {
+                let d = |w: &[[f64; 3]]| {
+                    plan_distance(w[0], [at[0], at[1]]).min(plan_distance(w[1], [at[0], at[1]]))
+                };
+                d(a).total_cmp(&d(b))
+            })
+            .expect("a stretch");
+        Axis::new(at, [w[1][0] - w[0][0], w[1][1] - w[0][1], 0.0])
+    };
+    for (code, axis) in [
+        ("TQ-002", vertical_at("TQ-002")),
+        (VALVE, valve_body),
+        ("PZ-301", vertical_at("PZ-301")),
+    ] {
+        let object = object_of(&p, &scene, code);
+        let tris = scene.object_lit_triangles(object, LOD_FULL);
+        let light = round_light(&tris, axis);
+        assert!(
+            light.walls > 0 && light.caps > 0,
+            "{code}: {light:?} of {} triangles",
+            tris.len()
+        );
+        assert!(
+            light.worst_wall_deg <= SMOOTH_TOLERANCE_DEG,
+            "{code}: a wall corner is lit {:.2}° off its radius ({light:?})",
+            light.worst_wall_deg
+        );
+        assert!(
+            light.worst_cap_deg <= SMOOTH_TOLERANCE_DEG,
+            "{code}: a cap corner is lit {:.2}° off its face ({light:?})",
+            light.worst_cap_deg
+        );
+    }
+    let contact = scene.object_lit_triangles(object_of(&p, &scene, "TQ-001"), LOD_FULL);
+    let worst = contact.iter().map(off_face_deg).fold(0.0, f64::max);
+    assert!(
+        !contact.is_empty() && worst <= SMOOTH_TOLERANCE_DEG,
+        "TQ-001: a corner of its walls is lit {worst:.2}° off its face"
+    );
 }
 
 /// The `.glb` of the unbaked chain, seeded on `main` in each profile: its `f32` pipe meshes come

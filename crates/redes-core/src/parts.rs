@@ -53,7 +53,20 @@ pub const LATON: Material = Material::metal(0.68, 0.58, 0.34);
 #[derive(Clone, Copy, Debug)]
 pub struct Tri {
     pub p: [[f32; 3]; 3],
+    /// The light of its face: what the painter fills it with and the `.glb` writes.
     pub color: [f32; 4],
+    /// On the wall of a solid of revolution, how each corner is lit (VR-04); `None` on a flat
+    /// face (caps, discs, slabs, boxes), whose edges stay sharp.
+    pub round: Option<RoundCorners>,
+}
+
+/// The corners of a triangle on a round wall: the normal of each, square to the wall at that
+/// corner (radial on a cylinder), and the colour that normal lights it with. The GPU interpolates
+/// them across the face, so the wall shows no facets.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RoundCorners {
+    pub normals: [[f32; 3]; 3],
+    pub colors: [[f32; 3]; 3],
 }
 
 /// Conjunto de triángulos de una pieza, en coordenadas locales.
@@ -76,18 +89,29 @@ impl Mesh {
 
     /// Appends a triangle shaded with the light of every piece.
     pub fn tri(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], m: Material) {
-        let n = normal(a, b, c);
-        let lambert = (n[0] * LUZ[0] + n[1] * LUZ[1] + n[2] * LUZ[2]).max(0.0);
-        let ambiente = 0.50;
-        let mut k = ambiente + 0.62 * lambert;
-        if m.metal {
-            // Brillo especular barato: la cara que mira a la luz se aclara más.
-            k += 0.22 * lambert.powi(8);
-        }
-        let k = k.min(1.35);
         self.tris.push(Tri {
             p: [a, b, c],
-            color: [m.color[0] * k, m.color[1] * k, m.color[2] * k, 1.0],
+            color: lit(normal(a, b, c), m),
+            round: None,
+        });
+    }
+
+    /// Appends a triangle of a round wall with the normal of the wall at each corner, turned to
+    /// the side its face looks to; the face keeps its own light for the painter.
+    fn round_tri(&mut self, p: [[f32; 3]; 3], wall_normals: [[f32; 3]; 3], m: Material) {
+        let face = normal(p[0], p[1], p[2]);
+        let normals = wall_normals.map(|n| {
+            let towards_face = n[0] * face[0] + n[1] * face[1] + n[2] * face[2];
+            if towards_face < 0.0 { n.map(|v| -v) } else { n }
+        });
+        let colors = normals.map(|n| {
+            let [r, g, b, _] = lit(n, m);
+            [r, g, b]
+        });
+        self.tris.push(Tri {
+            p,
+            color: lit(face, m),
+            round: Some(RoundCorners { normals, colors }),
         });
     }
 
@@ -116,11 +140,15 @@ impl Mesh {
     /// Gira la pieza alrededor de Z (planta), en radianes.
     pub fn girar(mut self, ang: f32) -> Mesh {
         let (s, c) = ang.sin_cos();
+        let turn = |p: &mut [f32; 3]| {
+            let (x, y) = (p[0], p[1]);
+            p[0] = x * c - y * s;
+            p[1] = x * s + y * c;
+        };
         for t in &mut self.tris {
-            for p in &mut t.p {
-                let (x, y) = (p[0], p[1]);
-                p[0] = x * c - y * s;
-                p[1] = x * s + y * c;
+            t.p.iter_mut().for_each(turn);
+            if let Some(round) = &mut t.round {
+                round.normals.iter_mut().for_each(turn);
             }
         }
         self
@@ -133,6 +161,13 @@ impl Mesh {
                 p[1] = -p[1];
             }
             t.p.swap(1, 2);
+            if let Some(round) = &mut t.round {
+                for n in &mut round.normals {
+                    n[1] = -n[1];
+                }
+                round.normals.swap(1, 2);
+                round.colors.swap(1, 2);
+            }
         }
         self
     }
@@ -151,6 +186,32 @@ impl Mesh {
         }
         (lo, hi)
     }
+}
+
+/// The colour `m` takes under the light of every piece on a surface facing `n`.
+fn lit(n: [f32; 3], m: Material) -> [f32; 4] {
+    let lambert = (n[0] * LUZ[0] + n[1] * LUZ[1] + n[2] * LUZ[2]).max(0.0);
+    let ambiente = 0.50;
+    let mut k = ambiente + 0.62 * lambert;
+    if m.metal {
+        // Brillo especular barato: la cara que mira a la luz se aclara más.
+        k += 0.22 * lambert.powi(8);
+    }
+    let k = k.min(1.35);
+    [m.color[0] * k, m.color[1] * k, m.color[2] * k, 1.0]
+}
+
+/// The normal of a swept wall where the circle it runs along (`tangent`) meets the line it is
+/// swept along (`generatrix`); its sense comes from the triangle it lights.
+fn wall_normal(tangent: [f32; 3], generatrix: [f32; 3]) -> [f32; 3] {
+    let [u, v] = [tangent, generatrix];
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
+    [n[0] / l, n[1] / l, n[2] / l]
 }
 
 fn normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
@@ -234,8 +295,10 @@ pub fn tronco(r1: f32, r2: f32, alto: f32, caras: usize, m: Material) -> Mesh {
         let b1 = [r1 * c1, r1 * s1, 0.0];
         let t0 = [r2 * c0, r2 * s0, alto];
         let t1 = [r2 * c1, r2 * s1, alto];
-        mesh.tri(b0, b1, t1, m);
-        mesh.tri(b0, t1, t0, m);
+        let side = |c: f32, s: f32| wall_normal([s, -c, 0.0], [(r2 - r1) * c, (r2 - r1) * s, alto]);
+        let (n0, n1) = (side(c0, s0), side(c1, s1));
+        mesh.round_tri([b0, b1, t1], [n0, n1, n1], m);
+        mesh.round_tri([b0, t1, t0], [n0, n1, n0], m);
         // Tapa superior (si no es un cono cerrado en punta).
         if r2 > 1e-4 {
             mesh.tri([0.0, 0.0, alto], t0, t1, m);
@@ -297,12 +360,13 @@ pub fn tubo(r_ext: f32, r_int: f32, alto: f32, caras: usize, m: Material) -> Mes
         let ib1 = [r_int * c1, r_int * s1, 0.0];
         let it0 = [r_int * c0, r_int * s0, alto];
         let it1 = [r_int * c1, r_int * s1, alto];
+        let (n0, n1) = ([c0, s0, 0.0], [c1, s1, 0.0]);
         // Exterior.
-        mesh.tri(eb0, eb1, et1, m);
-        mesh.tri(eb0, et1, et0, m);
+        mesh.round_tri([eb0, eb1, et1], [n0, n1, n1], m);
+        mesh.round_tri([eb0, et1, et0], [n0, n1, n0], m);
         // Interior (normal hacia dentro: se invierte el orden).
-        mesh.tri(ib0, it1, ib1, m);
-        mesh.tri(ib0, it0, it1, m);
+        mesh.round_tri([ib0, it1, ib1], [n0, n1, n1], m);
+        mesh.round_tri([ib0, it0, it1], [n0, n0, n1], m);
         // Boca superior.
         mesh.tri(et0, et1, it1, m);
         mesh.tri(et0, it1, it0, m);
@@ -337,13 +401,20 @@ pub fn tronco_excentrico(
         let boca = |r: f32, c: f32, s: f32| [dx + r * c, r * s, alto];
         let (eb0, eb1) = (base(r_base, c0, s0), base(r_base, c1, s1));
         let (et0, et1) = (boca(r_boca, c0, s0), boca(r_boca, c1, s1));
-        mesh.tri(eb0, eb1, et1, m);
-        mesh.tri(eb0, et1, et0, m);
+        // The cone is swept along the line from the base to the mouth at each angle.
+        let side = |rb: f32, rt: f32, c: f32, s: f32| {
+            wall_normal([s, -c, 0.0], [dx + (rt - rb) * c, (rt - rb) * s, alto])
+        };
+        let (n0, n1) = (side(r_base, r_boca, c0, s0), side(r_base, r_boca, c1, s1));
+        mesh.round_tri([eb0, eb1, et1], [n0, n1, n1], m);
+        mesh.round_tri([eb0, et1, et0], [n0, n1, n0], m);
         if espesor.is_some() {
             let (ib0, ib1) = (base(r_base - e, c0, s0), base(r_base - e, c1, s1));
             let (it0, it1) = (boca(r_boca - e, c0, s0), boca(r_boca - e, c1, s1));
-            mesh.tri(ib0, it1, ib1, m);
-            mesh.tri(ib0, it0, it1, m);
+            let (rb, rt) = (r_base - e, r_boca - e);
+            let (i0, i1) = (side(rb, rt, c0, s0), side(rb, rt, c1, s1));
+            mesh.round_tri([ib0, it1, ib1], [i0, i1, i1], m);
+            mesh.round_tri([ib0, it0, it1], [i0, i0, i1], m);
             mesh.tri(et0, et1, it1, m);
             mesh.tri(et0, it1, it0, m);
         } else {
@@ -355,11 +426,20 @@ pub fn tronco_excentrico(
 
 /// Barra cilíndrica entre dos puntos (escalera, vástago, pasamanos).
 pub fn barra(a: [f32; 3], b: [f32; 3], radio: f32, caras: usize, m: Material) -> Mesh {
-    bar_sides(a, b, radio, caras.max(4), m)
+    bar_sides(a, b, radio, caras.max(4), m, Sides::Round)
+}
+
+/// How the sides of a bar are lit.
+#[derive(Clone, Copy, PartialEq)]
+enum Sides {
+    /// Smooth around the axis: a round bar.
+    Round,
+    /// Each side with the light of its face: the far pipes, a prism of three or six sides.
+    Faceted,
 }
 
 /// The sides of a bar with `n` faces (three at least): a far pipe can be a triangular prism.
-fn bar_sides(a: [f32; 3], b: [f32; 3], radio: f32, n: usize, m: Material) -> Mesh {
+fn bar_sides(a: [f32; 3], b: [f32; 3], radio: f32, n: usize, m: Material, sides: Sides) -> Mesh {
     let n = n.max(3);
     let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-5);
@@ -398,8 +478,18 @@ fn bar_sides(a: [f32; 3], b: [f32; 3], radio: f32, n: usize, m: Material) -> Mes
         ];
         let q0 = [p0[0] + d[0], p0[1] + d[1], p0[2] + d[2]];
         let q1 = [p1[0] + d[0], p1[1] + d[1], p1[2] + d[2]];
-        mesh.tri(p0, p1, q1, m);
-        mesh.tri(p0, q1, q0, m);
+        match sides {
+            Sides::Round => {
+                let radial = |a: f32| [0, 1, 2].map(|k| v[k] * a.cos() + w[k] * a.sin());
+                let (n0, n1) = (radial(a0), radial(a1));
+                mesh.round_tri([p0, p1, q1], [n0, n1, n1], m);
+                mesh.round_tri([p0, q1, q0], [n0, n1, n0], m);
+            }
+            Sides::Faceted => {
+                mesh.tri(p0, p1, q1, m);
+                mesh.tri(p0, q1, q0, m);
+            }
+        }
     }
     mesh
 }
@@ -1418,7 +1508,8 @@ pub fn tuberia(a: P3, b: P3, d_ext: f32, lod: u8, m: Material) -> Mesh {
 pub const FAR_PIPE_SIDES: usize = 3;
 
 /// Tubería entre dos puntos con juntas cada [`separacion_juntas`]`(material)` metros. Se genera
-/// en coordenadas de mundo. Lados por nivel: 0 → [`FAR_PIPE_SIDES`], 1 → 6, 2 → 12 con juntas.
+/// en coordenadas de mundo. Lados por nivel: 0 → [`FAR_PIPE_SIDES`], 1 → 6, 2 → 12 con juntas y la
+/// pared lisa (VR-04); las juntas, cajas de caras planas.
 pub fn tuberia_de_material(a: P3, b: P3, d_ext: f32, lod: u8, m: Material, material: &str) -> Mesh {
     let paso = separacion_juntas(material);
     let caras = match lod {
@@ -1436,7 +1527,12 @@ pub fn tuberia_de_material(a: P3, b: P3, d_ext: f32, lod: u8, m: Material, mater
     let p0 = [a.x as f32, a.y as f32, a.z as f32];
     let p1 = [b.x as f32, b.y as f32, b.z as f32];
     let mut mesh = Mesh::default();
-    mesh.extend(bar_sides(p0, p1, d_ext * 0.5, caras, m));
+    let sides = if lod >= 2 {
+        Sides::Round
+    } else {
+        Sides::Faceted
+    };
+    mesh.extend(bar_sides(p0, p1, d_ext * 0.5, caras, m, sides));
     if lod >= 2 {
         // Campanas cada `paso` m: anillos cortos y algo más gruesos.
         let n = (largo as f32 / paso).floor() as usize;

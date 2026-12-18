@@ -3302,6 +3302,33 @@ $1self.near_runs.push(run);'
         Que = "una captura no espera a todas las mallas cercanas antes de su cuadro (VR-04, CA-04)"
     }
     @{
+        Nombre = "pared-de-tubo-cercano-facetada"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'let sides = if lod >= 2 \{'
+        Reemplazo = 'let sides = if lod >= 3 {'
+        Prueba = "ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat"
+        Destino = "respaldo_visual"
+        Que = "la pared del tubo cercano vuelve a la normal de su cara (VR-04, CA-02)"
+    }
+    @{
+        Nombre = "tapa-de-barra-con-normal-radial"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'mesh\.tri\(centro, p0, p1, m\);'
+        Reemplazo = 'mesh.round_tri([centro, p0, p1], [p0, p0, p1].map(|q| [0, 1, 2].map(|k| q[k] - centro[k])), m);'
+        Prueba = "ca02_the_round_fallback_pieces_are_lit_radially_and_their_caps_flat"
+        Destino = "respaldo_visual"
+        Que = "la tapa de una barra recibe normales radiales y pierde su arista viva (VR-04, CA-02)"
+    }
+    @{
+        Nombre = "escena-sin-normal-por-esquina"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'match &t\.round \{'
+        Reemplazo = 'match &None::<crate::parts::RoundCorners> {'
+        Prueba = "ca02_the"
+        Destino = "respaldo_visual"
+        Que = "la escena ignora la normal de cada esquina de una pared redonda (VR-04, CA-02)"
+    }
+    @{
         Nombre = "modelo-caja-sin-girar"
         Archivo = "crates/redes-core/src/scene3d.rs"
         Patron = 'offset: full\.apply\(self\.local\.min\),'
