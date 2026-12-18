@@ -3237,8 +3237,8 @@ $1self.near_runs.push(run);'
     @{
         Nombre = "celda-cercana-sin-tope-de-memoria"
         Archivo = "crates/redes-core/src/scene3d.rs"
-        Patron = 'if resident \+ triangles > limits\.resident \{'
-        Reemplazo = 'if resident + triangles > limits.resident.max(u64::MAX) {'
+        Patron = '&& resident \+ triangles > limits\.resident \{'
+        Reemplazo = '&& resident + triangles > limits.resident.max(u64::MAX) {'
         Prueba = "scene3d::tests::ca04_the_near_pipes_kept_at_once_are_bounded"
         Que = "las mallas cercanas guardadas a la vez no tienen tope de memoria (VR-04, CA-04)"
     }
@@ -3255,8 +3255,24 @@ $1self.near_runs.push(run);'
         Archivo = "crates/redes-core/src/scene3d.rs"
         Patron = ' \|\| self\.near_scene != scene_id \{'
         Reemplazo = ' {'
-        Prueba = "scene3d::tests::the_near_pipes_of_another_scene_are_not_drawn"
+        Prueba = "scene3d::tests::the_near_pipes_of_a_scene_let_go_are_not_drawn_in_the_next"
         Que = "una memoria dibuja en una escena las mallas cercanas de otra de la misma forma (VR-04)"
+    }
+    @{
+        Nombre = "celda-cercana-de-escena-sin-identidad"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'generation: SCENES_BUILT\.fetch_add\(1, Ordering::Relaxed\) \+ 1,'
+        Reemplazo = 'generation: SCENES_BUILT.load(Ordering::Relaxed) + 1,'
+        Prueba = "scene3d::tests::the_near_pipes_of_a_scene_let_go_are_not_drawn_in_the_next"
+        Que = "todas las escenas llevan la misma identidad y la memoria no distingue la nueva de la soltada (VR-04)"
+    }
+    @{
+        Nombre = "celda-cercana-primera-bajo-el-tope"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'if resident > 0 && resident \+ triangles > limits\.resident \{'
+        Reemplazo = 'if resident + triangles > limits.resident {'
+        Prueba = "scene3d::tests::ca04_the_near_cell_that_matters_most_is_drawn_even_over_the_bound"
+        Que = "la celda de mayor prioridad se queda en seis caras si ella sola pasa el tope de memoria (VR-04, CA-04)"
     }
     @{
         Nombre = "cerca-sin-dibujar-en-la-gpu"

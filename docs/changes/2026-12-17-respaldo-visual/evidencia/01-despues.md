@@ -60,8 +60,12 @@ Medido leyendo los rangos de malla de la escena (prueba temporal, no versionada;
   repetirlo no baja nada aquí. Todo el exceso (109,1 de 154,0 millones de bytes) son los tubos
   cercanos.
 - Por tramo, el tubo cercano son 64 triángulos y 129,5 vértices: la pared de 12 caras (24
-  triángulos, 48 vértices porque cada cara lleva su normal: 2 016 B, el 37 %) y unas 3,3 juntas
-  (cajas de 12 triángulos y 24 vértices, 1 008 B cada una: ~3 414 B, el 63 %).
+  triángulos, 48 vértices porque cada cara lleva su normal: 2 016 B, el 37 %) y 4 juntas, una
+  cada 6 m en un tramo de 30 m recortado en los pozos (cajas sin fondo de 10 triángulos y 20
+  vértices, 840 B cada una: 3 360 B, el 63 %). Corregido el 17/12: antes decía «unas 3,3 juntas de
+  12 triángulos»; 24 + 4 × 10 = 64 triángulos, y lo confirma `parts::tuberia_de_material`. Esas
+  cuentas dan 128 vértices y 5 376 B; la media medida (129,5 vértices, 5 429,6 B) queda un 1 % por
+  encima y no se buscó de dónde sale la diferencia.
 - El tope deja 4 000 − 2 216 = 1 784 B por objeto para el nivel nuevo. Solo la pared de 12 caras
   (2 016 B por tramo) ya lo pasa, sin ninguna junta.
 
@@ -202,3 +206,31 @@ celda cercana por armar) y distintas de la de `main` (624 triángulos de malla f
   detalle y la histéresis de F21-12.
 - Sin verificar: el tiempo de un cuadro en la ventana interactiva al orbitar (solo se midió el plan
   en el núcleo y el primer cuadro de `--snap`).
+
+## Adversario corto (17/12)
+Medido por el adversario, no por el implementador, sobre `688d7b94`, con `main` recompilado desde
+`3f36a817`. La máquina medía más lento que en `01-antes.md`: del primer cuadro solo vale la
+comparación lado a lado, no la cifra absoluta.
+
+Banco en release (`cargo test --release -p redes-core --test banco -- --nocapture --test-threads=1`):
+
+| Medida | Valor | Tope |
+|---|---|---|
+| Armar la escena de 20k tramos | 417,9 ms | < 1 000 ms |
+| Bytes de GPU por objeto | 2 216,2 B | < 4 000 B |
+| Memoria de GPU | 42,7 MB | sin aviso de presupuesto |
+
+Primer cuadro de `--snap --scene iso` con la red de 20k, dos series de 7 corridas alternadas:
+
+| Serie | `main` (ms) | Rama (ms) | Diferencia | Tope |
+|---|---|---|---|---|
+| A | 3 721,62 | 3 883,88 | +4,4 % | +20 % |
+| B | 4 404,87 | 4 542,28 | +3,1 % | +20 % |
+
+- Juntas: 4 por tramo de 30 m, de 10 triángulos cada una (64 triángulos por tramo con la pared).
+- Después de estas medidas el ticket cambió dos cosas del plan de dibujo, sin volver a medir el
+  primer cuadro: la memoria distingue una escena de otra por una identidad propia de cada escena
+  (antes, por la dirección de sus vértices) y la celda de mayor prioridad se arma de cerca aunque
+  ella sola pase `NEAR_RESIDENT_TRIANGLES`.
+  El banco en release sí se volvió a correr con esos dos cambios (medido por el implementador):
+  422,2 ms de armar, 2 216,2 B por objeto, 42,7 MB, sin aviso.

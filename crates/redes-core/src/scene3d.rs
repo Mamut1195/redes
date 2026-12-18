@@ -32,6 +32,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::gltf::{NEAR_PIPE_LOD, PipeRun, Triangulo, Vertice};
 use crate::mallas::CachePiezas;
@@ -361,7 +362,14 @@ pub struct Scene {
     pub requested_bytes: u64,
     /// Status-bar text when the scene does not fit the budget.
     pub warning: Option<String>,
+    /// Which build this scene came out of: what a [`LodMemory`] tells one scene from the next
+    /// by. A clone is the same scene; the empty one is build 0.
+    pub generation: u64,
 }
+
+/// Builds counted so far: an address would not do, a scene is often built where the one just
+/// let go was.
+static SCENES_BUILT: AtomicU64 = AtomicU64::new(0);
 
 impl Scene {
     /// GPU bytes actually uploaded: vertices, indices and the instance buffer.
@@ -1217,6 +1225,7 @@ impl Builder {
             max_instances,
             requested_bytes,
             warning,
+            generation: SCENES_BUILT.fetch_add(1, Ordering::Relaxed) + 1,
         }
     }
 }
@@ -1309,8 +1318,9 @@ impl DrawPlan {
 /// instead of one frozen frame. The first cell a plan needs is always built, whatever its size.
 pub const NEAR_BUILD_TRIANGLES_PER_PLAN: u64 = 20_000;
 /// Triangles of near pipes kept at once (about 50 MB at 85 bytes a triangle, on the CPU and again
-/// on the GPU): past it the cells that matter least stay six-sided. Going along the network never
-/// piles up more, because a cell lets go of its mesh when a plan stops drawing it near.
+/// on the GPU): past it the cells that matter least stay six-sided. The cell that matters most is
+/// drawn near even if it alone is more. Going along the network never piles up more, because a
+/// cell lets go of its mesh when a plan stops drawing it near.
 pub const NEAR_RESIDENT_TRIANGLES: u64 = 600_000;
 
 /// How many near pipes a plan may build and keep.
@@ -1343,8 +1353,8 @@ pub struct LodMemory {
     objects: Vec<Option<Lod>>,
     batches: Vec<Option<Lod>>,
     near: Vec<Option<Arc<NearMesh>>>,
-    /// The scene the near pipes are of, by the address of its vertices.
-    near_scene: usize,
+    /// The scene the near pipes are of ([`Scene::generation`]).
+    near_scene: u64,
 }
 
 impl LodMemory {
@@ -1353,7 +1363,7 @@ impl LodMemory {
             self.objects = vec![None; scene.objects.len()];
             self.batches = vec![None; scene.batches.len()];
         }
-        let scene_id = scene.vertices.as_ptr() as usize;
+        let scene_id = scene.generation;
         if self.near.len() != scene.batches.len() || self.near_scene != scene_id {
             self.near = vec![None; scene.batches.len()];
             self.near_scene = scene_id;
@@ -1489,8 +1499,9 @@ fn draw_at(
 /// Draws the cells that got the near level, the one that matters most first (`priority`): with
 /// the near pipes memory already has, or building them, until the plan has built its share
 /// (`limits.build_per_plan`; the cells left wait six-sided and the plan says how many). A cell
-/// whose pipes would take the ones kept at once past `limits.resident` stays six-sided. The near
-/// pipes of a cell this plan does not draw are let go.
+/// whose pipes would take the ones kept at once past `limits.resident` stays six-sided, but for
+/// the first, which is drawn near whatever its size. The near pipes of a cell this plan does not
+/// draw are let go.
 fn draw_near_cells(
     scene: &Scene,
     mut cells: Vec<(f64, usize)>,
@@ -1504,7 +1515,7 @@ fn draw_near_cells(
     for (_, cell) in cells {
         let batch = &scene.batches[cell];
         let triangles = u64::from(batch.near_triangles);
-        let mesh = if resident + triangles > limits.resident {
+        let mesh = if resident > 0 && resident + triangles > limits.resident {
             plan.lowered_by_budget += 1;
             None
         } else if let Some(kept) = &memory.near[cell] {
@@ -2180,12 +2191,16 @@ mod tests {
 
     impl ChainFromAbove {
         fn new() -> ChainFromAbove {
-            let p = crate::demo_cadena::cadena().unwrap();
+            ChainFromAbove::of(&crate::demo_cadena::cadena().unwrap())
+        }
+
+        /// The same view of a project with the nodes of the chain.
+        fn of(p: &Project) -> ChainFromAbove {
             let layers = Layers {
                 terreno: false,
                 ..Layers::default()
             };
-            let scene = Scene::build(&p, layers, &[], &mut CachePiezas::default(), GPU_BUDGET);
+            let scene = Scene::build(p, layers, &[], &mut CachePiezas::default(), GPU_BUDGET);
             let valve = p.node_by_code("VL-110").unwrap();
             let cam = Camera {
                 viewport: [900.0, 600.0],
@@ -2354,6 +2369,60 @@ mod tests {
                 a.cell
             );
         }
+    }
+
+    /// A memory that planned a scene since let go does not draw its near pipes in the scene built
+    /// next: one of the same shape, which often lands where the other was.
+    #[test]
+    fn the_near_pipes_of_a_scene_let_go_are_not_drawn_in_the_next() {
+        let chain = crate::demo_cadena::cadena().unwrap();
+        let mut raised = chain.clone();
+        for vertex in raised.links.iter_mut().flat_map(|l| &mut l.path) {
+            vertex.z += 1.0;
+        }
+        let mut memory = LodMemory::default();
+        for round in 0..6 {
+            let view = ChainFromAbove::of(if round % 2 == 0 { &chain } else { &raised });
+            let plan = view.plan(NO_LIMITS, &mut memory);
+            assert!(!plan.near_draws.is_empty());
+            for draw in &plan.near_draws {
+                assert!(
+                    *draw.mesh == view.scene.near_mesh(draw.cell),
+                    "round {round}: cell {} draws the near pipes of the scene before",
+                    draw.cell
+                );
+            }
+        }
+    }
+
+    /// CA-04: the cell that matters most gets its near pipes even when they alone are more than
+    /// the ones kept at once; the others stay six-sided.
+    #[test]
+    fn ca04_the_near_cell_that_matters_most_is_drawn_even_over_the_bound() {
+        let mut chain = ChainFromAbove::new();
+        let free = chain.plan(NO_LIMITS, &mut LodMemory::default());
+        let wanted = free.near_draws.len();
+        let pivot = free.near_draws[wanted - 1].cell;
+        chain.options.focus = Some(Focus {
+            point: chain.scene.batches[pivot].bounds.centre().map(f64::from),
+            eye_distance: 400.0,
+        });
+        let first = chain.plan(NO_LIMITS, &mut LodMemory::default()).near_draws[0].cell;
+        let less_than_a_cell = NearLimits {
+            build_per_plan: u64::MAX,
+            resident: 1,
+        };
+        let mut memory = LodMemory::default();
+        let bounded = chain.plan(less_than_a_cell, &mut memory);
+        let near: Vec<usize> = bounded.near_draws.iter().map(|d| d.cell).collect();
+        assert_eq!(near, vec![first]);
+        assert_eq!(bounded.lowered_by_budget, wanted - 1);
+        assert_eq!(memory.near_cells(), 1);
+        assert_eq!(
+            chain.cells_with_pipes(&bounded),
+            chain.cells_with_pipes(&free),
+            "no cell disappears"
+        );
     }
 
     fn plan_at(
