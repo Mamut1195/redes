@@ -1398,9 +1398,140 @@ fn a_pipe_rising_straight_from_a_bend_starts_at_its_centre() {
         P3::new(505.0, 0.0, 101.0),
     ];
     assert_eq!(offset_into(&p, "L2", "C1"), 0.0);
+    // The rise over the trim would also keep it at the centre (ADV2-01); the fitting itself gives
+    // no mouth to a pipe without a direction in plan.
+    let c1 = p.node_by_code("C1").unwrap();
+    let riser = p.links.iter().find(|l| l.code == "L2").unwrap();
+    let toward = redes_core::piece_inputs::pipe_direction_at(riser, c1.id);
+    let pipes = redes_core::piece_inputs::connected_pipes(&p, c1);
+    assert_eq!(
+        redes_core::piece_inputs::fallback_fitting_mouth_m(c1, pipes, toward),
+        None
+    );
     let start = pipe_end_in_piece(&p, "L2", "C1");
     assert!(start[2].abs() < 1e-9, "the riser starts {} m up", start[2]);
     every_pipe_touches_its_fitting(&p, &["C1"]);
+}
+
+/// VR-05 (ADV2-01 del adversario): a riser that leans a little in plan points along a leg of the
+/// bend, but trimmed at its mouth it would start 0.45 m up its riser, 0.38 m off the body. It rises
+/// more over the trim than its outer diameter, so it starts at the bend's centre, as a riser
+/// straight up does (H2).
+#[test]
+fn a_pipe_rising_almost_straight_from_a_bend_starts_at_its_centre() {
+    for (i, lean_m) in [1e-4, 1e-2].into_iter().enumerate() {
+        let mut p = Project::new("codo", "EPSG:32717");
+        let dn = [("diametro_nominal", 110.0), ("angulo", 90.0)];
+        let bend = add(
+            &mut p,
+            at(500.0, 0.0, node("comun.accesorio", "codo", "C1", 0.0, &dn)),
+        );
+        let west = add(
+            &mut p,
+            at(
+                490.0,
+                0.0,
+                node("agua.valvula", "compuerta", "V1", 0.0, &[]),
+            ),
+        );
+        let north = add(
+            &mut p,
+            at(
+                500.0,
+                5.0,
+                node("agua.valvula", "compuerta", "V2", 0.0, &[]),
+            ),
+        );
+        main_pipe(&mut p, "L1", west, bend, 110);
+        main_pipe(&mut p, "L2", bend, north, 110);
+        let riser = p.links.iter_mut().find(|l| l.code == "L2").unwrap();
+        riser.path = vec![
+            P3::new(500.0, 0.0, 100.0),
+            P3::new(500.0, lean_m, 101.0),
+            P3::new(500.0, 5.0, 101.0),
+        ];
+        assert!(
+            offset_into(&p, "L1", "C1") > 0.1,
+            "case {i}: L1 at its mouth"
+        );
+        assert_eq!(
+            offset_into(&p, "L2", "C1"),
+            0.0,
+            "case {i}: leaning {lean_m} m"
+        );
+        every_pipe_touches_its_fitting(&p, &["C1"]);
+    }
+}
+
+/// VR-05 (ADV2-02 del adversario): a pipe along a leg of a union is trimmed at its mouth while it
+/// rises over the trim no more than its outer diameter, so its end still touches the leg; a
+/// steeper one runs to the centre. DN 110 at 30 % and 50 % and DN 20 at 25 % stop at the mouth
+/// (DN 20 at 30 % rises exactly its diameter, 0.036 m, so it is left out); DN 110 at 100 % and
+/// DN 20 at 60 % would stop 0.17 m and 0.05 m off the body, and run to the centre.
+#[test]
+fn a_steep_pipe_along_a_leg_runs_to_the_centre_and_a_gentle_one_stops_at_the_mouth() {
+    let cases = [
+        (110u32, 0.3, true),
+        (110, 0.5, true),
+        (110, 1.0, false),
+        (20, 0.25, true),
+        (20, 0.6, false),
+    ];
+    let mut p = Project::new("pendiente", "EPSG:32717");
+    let mut unions = Vec::new();
+    for (i, (dn, slope, at_mouth)) in cases.into_iter().enumerate() {
+        let y = i as f64 * 20.0;
+        let code = format!("U{i}");
+        let union = add(
+            &mut p,
+            at(
+                0.0,
+                y,
+                node(
+                    "comun.accesorio",
+                    "union",
+                    &code,
+                    0.0,
+                    &[("diametro_nominal", f64::from(dn))],
+                ),
+            ),
+        );
+        let west = add(
+            &mut p,
+            at(
+                -10.0,
+                y,
+                node("agua.valvula", "compuerta", &format!("W{i}"), 0.0, &[]),
+            ),
+        );
+        let east = add(
+            &mut p,
+            at(
+                10.0,
+                y,
+                node("agua.valvula", "compuerta", &format!("E{i}"), 0.0, &[]),
+            ),
+        );
+        main_pipe(&mut p, &format!("A{i}"), west, union, dn);
+        main_pipe(&mut p, &format!("B{i}"), union, east, dn);
+        let steep = p
+            .links
+            .iter_mut()
+            .find(|l| l.code == format!("B{i}"))
+            .unwrap();
+        steep.path[1].z += slope * 10.0;
+        let mouth = offset_into(&p, &format!("A{i}"), &code);
+        assert!(mouth > 0.1, "{code}: the level pipe at the mouth");
+        let expected = if at_mouth { mouth } else { 0.0 };
+        assert_eq!(
+            offset_into(&p, &format!("B{i}"), &code),
+            expected,
+            "DN {dn} at {slope}"
+        );
+        unions.push(code);
+    }
+    let unions: Vec<&str> = unions.iter().map(String::as_str).collect();
+    every_pipe_touches_its_fitting(&p, &unions);
 }
 
 /// VR-05 (FIA): a pipe between a fitting and a node very close to it is still trimmed only up to

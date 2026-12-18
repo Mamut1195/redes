@@ -1064,6 +1064,15 @@ $mutaciones = @(
         Que = "un tubo cuyo primer tramo sube en vertical desde el codo se recorta midiendo en planta y queda lejos del cuerpo (VR-05, H2)"
     },
     @{
+        Nombre = "tubo-empinado-recorta-en-la-boca"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = '\r?\n\s*\.filter\(\|&mouth\| !rises_off_its_leg\(link, n\.id, mouth\)\)'
+        Reemplazo = ''
+        Prueba = "a_pipe_rising_almost_straight_from_a_bend_starts_at_its_centre"
+        Destino = "piezas_de_respaldo"
+        Que = "un tubo casi vertical o empinado por una pata se recorta en la boca y su extremo queda lejos del cuerpo (VR-05, ADV2-01)"
+    },
+    @{
         Nombre = "accesorio-sin-eje-recorta"
         Archivo = "crates/redes-core/src/piece_inputs.rs"
         Patron = '    axis_lift_mm\(n, pipes\)\?;\r?\n'

@@ -487,18 +487,43 @@ fn port_anchor_offset(
 /// Without a baked piece the pipe stops at the edge of a chamber's fallback piece, and at the mouth
 /// of its leg of a fitting's when it runs along one (VR-05). A valve, a cock or a hydrant has no
 /// wall: the pipe runs to its centre and the piece covers the joint (RD-M10b: the cock too), as it
-/// does into a fitting drawn as the «sin dato» symbol or along none of its legs.
+/// does into a fitting drawn as the «sin dato» symbol or along none of its legs, or so steeply that
+/// its end would leave the leg (see [`rises_off_its_leg`]).
 fn fallback_wall_offset(p: &Project, n: &crate::model::Node, link: &Link) -> f64 {
     use crate::family_key::Family;
     use crate::piece_inputs::{connected_pipes, fallback_fitting_mouth_m, pipe_direction_at};
     match Family::of(&n.family) {
         Some(Family::Fitting) => {
             let toward = pipe_direction_at(link, n.id);
-            fallback_fitting_mouth_m(n, connected_pipes(p, n), toward).unwrap_or(0.0)
+            fallback_fitting_mouth_m(n, connected_pipes(p, n), toward)
+                .filter(|&mouth| !rises_off_its_leg(link, n.id, mouth))
+                .unwrap_or(0.0)
         }
         Some(Family::Valve | Family::Cock | Family::Hydrant) => 0.0,
         _ => n.drawing_diameter_m() * 0.5 + FALLBACK_WALL_GAP_M,
     }
+}
+
+/// Whether `link`, trimmed at the mouth `mouth_m` (plan) of its fitting's leg, would rise or fall
+/// there more than its outer diameter (VR-05, ADV2-01 and ADV2-02): its end would then be off the
+/// leg, which is level and at least as thick as the pipe (`parts::FITTING_BODY_OVER_PIPE`), by more
+/// than its radius. A riser that leans a little in plan (0.45 m up a DN 110 bend's riser) and a
+/// pipe at 100 % (0.24 m over a DN 110 union's mouth) run to the centre instead, as a riser
+/// straight up does; a DN 110 at 30 % (0.07 m) still stops at the mouth.
+fn rises_off_its_leg(link: &Link, node: ElementId, mouth_m: f64) -> bool {
+    let path = &link.path;
+    let (end, next) = if link.from == node {
+        (path.first(), path.get(1))
+    } else {
+        (
+            path.last(),
+            path.len().checked_sub(2).and_then(|i| path.get(i)),
+        )
+    };
+    let (Some(&end), Some(&next)) = (end, next) else {
+        return false;
+    };
+    (trimmed_end(end, next, mouth_m).z - end.z).abs() > link.diametro_exterior_m()
 }
 
 /// The axis of a link as drawn (UTM, real elevations): the declared path moved from its reference
@@ -534,17 +559,19 @@ pub fn trim_ends(pts: &mut [P3], r0: f64, r1: f64) {
         return;
     }
     let n = pts.len();
-    let towards = |from: P3, to: P3, r: f64| {
-        let d = from.p2().dist(to.p2()).max(1e-6);
-        let t = (r / d).min(MAX_TRIM_SHARE);
-        P3::new(
-            from.x + (to.x - from.x) * t,
-            from.y + (to.y - from.y) * t,
-            from.z + (to.z - from.z) * t,
-        )
-    };
-    pts[0] = towards(pts[0], pts[1], r0);
-    pts[n - 1] = towards(pts[n - 1], pts[n - 2], r1);
+    pts[0] = trimmed_end(pts[0], pts[1], r0);
+    pts[n - 1] = trimmed_end(pts[n - 1], pts[n - 2], r1);
+}
+
+/// `end` moved toward `next` by a plan distance `r`, never past [`MAX_TRIM_SHARE`] of the run.
+fn trimmed_end(end: P3, next: P3, r: f64) -> P3 {
+    let d = end.p2().dist(next.p2()).max(1e-6);
+    let t = (r / d).min(MAX_TRIM_SHARE);
+    P3::new(
+        end.x + (next.x - end.x) * t,
+        end.y + (next.y - end.y) * t,
+        end.z + (next.z - end.z) * t,
+    )
 }
 
 #[cfg(test)]

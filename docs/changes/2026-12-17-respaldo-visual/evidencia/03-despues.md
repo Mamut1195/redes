@@ -166,3 +166,38 @@ release sin resembrar. Las capturas de AX-002 y AX-001 no se rehacen: dibujan lo
   `cota_eje` y tubos que no concuerdan en la cota es el símbolo «sin dato», y sus tubos llegan al
   centro.
 - Las nueve: detectadas, cero sobrevivientes.
+
+## Tercera pasada: el tubo que sube más de lo que cubre la pata (ADV2-01 y ADV2-02)
+
+Regla: antes de recortar un tubo en la boca de su pata, se mide cuánto sube o baja en ese recorte,
+con el mismo cálculo que el recorte (`trimmed_end`, incluido el tope de 0,45 del tramo). Si sube más
+que su diámetro exterior, no se recorta y llega al centro (`rises_off_its_leg` en `pipe_layout`). La
+pata es horizontal y al menos 1,15 veces más gruesa que el tubo (`FITTING_BODY_OVER_PIPE`), así que,
+recortado, el extremo queda a menos de su radio de la malla. La regla del adversario (subida menor
+que radio de la pata menos radio del tubo, 0,0095 m en DN 110) dejaba en el centro la unión DN 110 al
+30 % (sube 0,0726 m), que debía seguir en la boca; por eso se mide hasta el diámetro. El tubo
+vertical (H2) queda como caso límite: sube 0,45 m en el recorte.
+
+Huecos medidos con una sonda temporal en `piezas_de_respaldo.rs` (borrada), con
+`pieza_con_detalle` en los niveles 1 y 2 y la misma distancia que `every_pipe_touches_its_fitting`:
+
+| Caso | Recorte (m) | Hueco (m) | Radio del tubo (m) |
+|---|---|---|---|
+| Codo DN 110, montante desplazado 0, 1e-7, 1e-5, 1e-4, 1e-3 y 1e-2 m | 0 | 0 (niveles 1 y 2) | 0,063 |
+| Unión DN 110 al 30 % | 0,242 | 0,0002 | 0,063 |
+| Unión DN 110 al 50 % | 0,242 | 0,0486 | 0,063 |
+| Unión DN 110 al 100 % | 0 | 0 | 0,063 |
+| Unión DN 20 al 30 % | 0,120 | 0,0147 | 0,018 |
+| Unión DN 20 al 60 % | 0 | 0 | 0,018 |
+
+DN 20 al 30 % sube justo su diámetro (0,036 m): la prueba usa 25 % para no quedar en el borde.
+Pruebas nuevas: `a_pipe_rising_almost_straight_from_a_bend_starts_at_its_centre` (1e-4 y 1e-2 m) y
+`a_steep_pipe_along_a_leg_runs_to_the_centre_and_a_gentle_one_stops_at_the_mouth`; las dos vieron
+rojo antes del arreglo (recorte 0,242 m donde se esperaba 0).
+
+Mutaciones (`scripts/mutar.ps1 -Solo`, una por una): nueva `tubo-empinado-recorta-en-la-boca` (quita
+la comprobación de altura), detectada. `tubo-vertical-recorta-en-planta` sobrevivió al principio,
+porque la regla nueva ya deja el montante vertical en el centro; ahora
+`a_pipe_rising_straight_from_a_bend_starts_at_its_centre` exige además que
+`fallback_fitting_mouth_m` no dé boca a un tubo sin dirección en planta, y la detecta. Las dos: cero
+sobrevivientes.
