@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: ticket 04, rótula en los quiebres; luego el 09 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: adversario corto del 04; luego el ticket 09 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -15,7 +15,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 01 | construido | cambio/respaldo-visual | e8b66b01 |
 | 02 | construido | cambio/respaldo-visual | 50a415f6 |
 | 03 | construido | cambio/respaldo-visual | e6370e4f |
-| 04 | en curso | cambio/respaldo-visual | — |
+| 04 | en adversario | cambio/respaldo-visual | fa0c07ec |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
 | 07 | listo | — | — |
@@ -76,3 +76,5 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Adversario corto de la segunda pasada (sobre `ee2908be`, cifras en `evidencia/03-adversario.md`): aguantan la tolerancia de 4° (DN 20 a 400), codos girados y en espejo, tee y cruz mezcladas, el índice `tramos_de`, la paridad por `drawn_axis` y la escala con 8 000 accesorios; `check` rápido en verde y 3 mutaciones confirmadas. ADV2-01 (bloquea, FIA del 03): el arreglo de H2 solo cubre el tubo exactamente vertical; con un desvío en planta de 1e-5 m o más, un tubo que sube 1 m se recorta 0,242 m y arranca a 0,38 m del cuerpo (`piece_inputs.rs` `leg_direction`, umbral 1e-6 m). ADV2-02 (observación, de la primera pasada): un tubo empinado que va por una pata deja hueco mayor que su radio desde ciertas pendientes (tabla en `evidencia/03-adversario.md`). Vuelven al implementador: recorte 0 si la altura que gana el tubo en el recorte supera lo que cubre la pata.
 - Tercera pasada del 03, commit `e6370e4f`: un tubo que en el recorte sube más que su diámetro exterior no se recorta en la boca y llega al centro (`rises_off_its_leg`, con el mismo cálculo que el recorte real); el tubo vertical de H2 queda como caso límite. No se usó la regla del adversario («radio de la pata menos el del tubo») porque mandaba al centro la unión DN 110 al 30 %, que debe quedar en la boca (casos en `evidencia/03-despues.md`). Rojo visto en las dos pruebas nuevas; mutación `tubo-empinado-recorta-en-la-boca` detectada y `tubo-vertical-recorta-en-planta` vuelta a cubrir con una comprobación nueva en su prueba (del mismo ticket, nada relajado); huellas sin cambio en depuración; `check` rápido en verde, según el informe del implementador. Huecos después en `evidencia/03-despues.md`: ninguno pasa del radio del tubo. Sin correr: huella en release, `check -Completo`, `mutar` completo.
 - Decisión del orquestador: el 03 queda construido sin otra pasada del adversario (el arreglo es estrecho y sus pruebas son los casos del propio adversario); la revisión del cambio lo vuelve a sondear. Se lanza el ticket 04.
+- Ticket 04, commits `fa0c07ec` (código) y `d6bdb102` (evidencia): rótula del diámetro exterior en cada vértice que gira más de 0,5° (`pipe_layout::ball_joint_vertices` sobre el eje dibujado, esfera de `parts::ball_joint`), en los niveles simple y cercano de la GPU, el glTF y el pintor; sin rótula lejos, en tramos horneados, en tramos dibujados como línea ni en Blender. Rojo visto en las cinco pruebas nuevas; 6 mutaciones detectadas; huella del `.glb` resembrada en depuración y release; banco dentro de los topes; `check` rápido en verde (todo en `evidencia/04-despues.md`). Cambiaron dos ayudantes de prueba de los tickets 01 y 02 del mismo cambio para contar la rótula, sin tocar sus aserciones. Capturas `out/respaldo-visual/04-tb003-quiebre.png` y `04-tb003-quiebre-perfil.png`, pendientes de Jonnathan (CA-08).
+- Decisión del orquestador sobre la duda 1 del 04: se acepta `routing::runs_straight`, una sola función de «sigue recto» para la regla `cambio_direccion` y la rótula, con el redondeo de 1e-6° que `routing` ya tenía; la regla solo cambia en giros entre 0,5° y 0,500001° y la huella de `validar` no se movió. Duda 2: el patrón de la mutación `accesorio-respaldo-recorta-en-el-centro` del 03 había dejado de aplicar desde `e6370e4f`; el implementador lo corrigió. Duda 3 (el `.glb` dibuja rótula también en tramos con segmento horneado, porque la exportación no conoce los segmentos) queda como observación para la revisión. Se lanza el adversario corto del 04.
