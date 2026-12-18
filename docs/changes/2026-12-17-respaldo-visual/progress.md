@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: ticket 02, normales lisas · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: adversario corto del ticket 02 y decisiones de Jonnathan sobre CA-02/CA-03 · lanza: agente · puerta pendiente: aprobar capturas del CA-03
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -13,7 +13,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | # | Estado | Rama | Commit |
 |---|---|---|---|
 | 01 | construido | cambio/respaldo-visual | e8b66b01 |
-| 02 | en curso | cambio/respaldo-visual | — |
+| 02 | construido (falta adversario y aprobar capturas) | cambio/respaldo-visual | df4230e7 |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
@@ -60,3 +60,5 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Decisión de Jonnathan: el ticket 01 queda construido en `e8b66b01` sin otra pasada del adversario; se lanza el ticket 02 (normales lisas).
 - Siguiente: ticket 02, implementador nuevo en la rama, sin worktree; al terminar, adversario corto si toca zona sensible.
 - Bloqueos: ninguno.
+- Ticket 02, commits `2648786e` (código) y `df4230e7` (evidencia): `parts::Tri` lleva normal y color por esquina (`round`) solo en paredes redondas y en el tubo cercano; tapas, discos, cajas y caras de bridas y losas conservan la de su cara. `.glb` y huellas sin cambios. Dos pruebas de CA-02 vistas en rojo antes del código; 3 mutaciones nuevas con `-Solo`, cero sobrevivientes; `check` rápido en verde, según el informe del implementador. Banco en release dentro de los topes del 01 (cifras en `evidencia/02-despues.md`). Capturas `out/respaldo-visual/02-vl110-cerca-gpu.png` y `02-vl110-cerca-cpu.png`: GPU lisa, CPU por cara. Sin correr: huella del `.glb` en release, primer cuadro `--snap --scene iso` con 20 000 tramos, costo de armar la malla cercana al acercarse.
+- Dudas del 02 para Jonnathan: (1) TQ-001 en la cadena sin hornear es cámara rectangular, no tiene pared redonda (la prueba usa TQ-002); (2) el pintor solo rellena polígonos de un color, así que «la GPU y el pintor sombrean igual» no se cumple: la CPU sigue por cara; (3) a 2,5 m de VL-110 no cae ninguna junta (cada 6 m en PVC), y el CA-03 pide «tubos redondos con su junta»; (4) toda pared redonda de las piezas de respaldo sale lisa (bordes de bridas, solera, cono del pozo, barras), como en `shade_round` de las recetas horneadas.
