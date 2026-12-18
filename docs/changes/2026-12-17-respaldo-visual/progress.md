@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: segunda pasada del 04 (rótula solo de cerca, ADV-04-01); luego el ticket 09 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: ticket 09, formas del respaldo (codo curvo y junta en anillo); luego 05, 06 y 07 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -15,12 +15,12 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 01 | construido | cambio/respaldo-visual | e8b66b01 |
 | 02 | construido | cambio/respaldo-visual | 50a415f6 |
 | 03 | construido | cambio/respaldo-visual | e6370e4f |
-| 04 | en curso (segunda pasada) | cambio/respaldo-visual | fa0c07ec |
+| 04 | construido | cambio/respaldo-visual | 17360a5d |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
 | 07 | listo | — | — |
 | 08 | listo | — | — |
-| 09 | listo | — | — |
+| 09 | en curso | cambio/respaldo-visual | — |
 
 ## Notas
 - Entrada: `out/inv-vista-2026-12-16/LEEME.md` (síntomas 1, 2b, 3 y 4) y docs/18 §VR.
@@ -80,3 +80,5 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Decisión del orquestador sobre la duda 1 del 04: se acepta `routing::runs_straight`, una sola función de «sigue recto» para la regla `cambio_direccion` y la rótula, con el redondeo de 1e-6° que `routing` ya tenía; la regla solo cambia en giros entre 0,5° y 0,500001° y la huella de `validar` no se movió. Duda 2: el patrón de la mutación `accesorio-respaldo-recorta-en-el-centro` del 03 había dejado de aplicar desde `e6370e4f`; el implementador lo corrigió. Duda 3 (el `.glb` dibuja rótula también en tramos con segmento horneado, porque la exportación no conoce los segmentos) queda como observación para la revisión. Se lanza el adversario corto del 04.
 - Adversario corto del 04 (hallazgos en `evidencia/04-adversario.md`): aguantan el umbral en planta, perfil y mixto con UTM grandes y pequeñas, los niveles, las normales, los tramos raros, el tramo horneado y 3 mutaciones. ADV-04-01 (bloquea, REN): con 20 000 tramos de 10 vértices quebrados la GPU pasa el presupuesto y parte de la red deja de dibujarse (cifras en `evidencia/04-adversario.md`), porque la rótula va también en el nivel simple. Observaciones: ADV-04-02 vértice repetido (falta o se duplica la rótula; la regla sí los quita), ADV-04-03 rótulas en la GPU sobre tramos que el pintor dibuja como línea (de antes del ticket, choca con F12-03), ADV-04-04 el pintor pega la rótula solo al tramo que llega, ADV-04-05 cota NaN.
 - 18/12, decisión de Jonnathan sobre ADV-04-01: la rótula va solo en el nivel cercano de la GPU y en el pintor; CA-07 y el ticket 04 cambian, y el banco suma una red con quiebres y tope de memoria. Vuelven al implementador ADV-04-01, ADV-04-02 y ADV-04-04, y la frase de ADV-04-03 en `04-despues.md`; ADV-04-03 (fondo) y ADV-04-05 quedan abiertos para la revisión.
+- Segunda pasada del 04, commits `17360a5d` (código) y `57d17116` (evidencia): la rótula va solo en el nivel cercano; `ball_joint_vertices` ignora vértices repetidos en el espacio; el pintor dibuja la rótula en el primero de los dos tramos del quiebre que sale como tubo; la huella del `.glb` vuelve a la del ticket 03. El banco suma 20 000 tramos de 10 vértices quebrados con tope de 512 MB de GPU y de 1,5 veces el armado de la red recta, visto en rojo antes del arreglo (cifras en `evidencia/04-despues.md`). 12 mutaciones de la rótula detectadas (`pintor-sin-rotula` sobrevivía tras el arreglo y se rehízo); `check` rápido en verde; capturas del quiebre rehechas, pendientes de Jonnathan (CA-08).
+- Decisiones del orquestador sobre las dudas de la segunda pasada: (1) se acepta quitar el vértice repetido en el espacio y no en planta, para que una subida vertical dentro del tramo conserve sus dos rótulas; la diferencia con `distinct_points` de la regla queda anotada para la revisión. (2) El banco quebrado sigue también en depuración dentro de `check` (el `check` rápido apenas creció, cifras en `evidencia/04-despues.md`). El 04 queda construido sin otra pasada del adversario: su bloqueo lo vigila ahora una prueba de banco con tope que se vio fallar. Se lanza el ticket 09.
