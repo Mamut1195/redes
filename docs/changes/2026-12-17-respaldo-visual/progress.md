@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: adversario corto del ticket 03 y aprobación de sus capturas · lanza: agente · puerta pendiente: aprobar capturas del 03
+Siguiente paso: segunda pasada del ticket 03 (H1–H3 del adversario) · lanza: agente · puerta pendiente: aprobar capturas del 03
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -14,7 +14,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 |---|---|---|---|
 | 01 | construido | cambio/respaldo-visual | e8b66b01 |
 | 02 | construido | cambio/respaldo-visual | 50a415f6 |
-| 03 | construido (falta adversario y aprobar capturas) | cambio/respaldo-visual | 839ed7a9 |
+| 03 | en curso (segunda pasada H1–H3) | cambio/respaldo-visual | 839ed7a9 |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
@@ -68,3 +68,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Siguiente: ticket 03 (accesorio con bocas), implementador nuevo en la rama; al terminar, adversario corto (zona sensible `pipe_layout`).
 - Ticket 03, commits `20f11667` (código, pruebas, mutaciones, GLOSSARY) y `839ed7a9` (evidencia): codo, tee, cruz, reducción y unión de respaldo con una boca por pata (`parts::fitting_leg_m`, largo de pata sin cambio) y el tubo recortado en ella; pata 1,15 veces el tubo más ancho dibujado (`ConnectedPipes::widest_drawn_pipe_mm`), proporción de dibujo. Válvulas, llaves, hidrantes, símbolo «sin dato», bridas y tapón siguen al centro; accesorio horneado con su ancla. `piece_inputs` toma `drawing_bore_m` de `port_frame` para no cerrar un ciclo. Pruebas de CA-06, D45 y nodos cercanos vistas en rojo; ninguna prueba existente cambiada; 8 mutaciones con `-Solo`, cero sobrevivientes; `check` rápido en verde; solo cambia la huella del `.glb` (resembrada en depuración y release). Todo según el informe del implementador; banco en `evidencia/03-despues.md` (la red del banco no trae accesorios). Capturas `03-ax002-iso.png`, `03-ax002-planta.png`, `03-ax001-iso.png`, pendientes de Jonnathan. Sin medir: costo del recorte en una red con muchos accesorios.
 - 18/12, pregunta de Jonnathan sobre los cuadros del tubo a 12 m: son las juntas del nivel cercano, `caja` alineada a los ejes del mundo en `parts::tuberia_de_material` (la misma del pintor, que la spec deja fuera de alcance). Pendiente su decisión.
+- Adversario corto del 03 sobre `448ecb97` (sonda en release sobre `drawn_axis` y `pieza_con_detalle`, cifras en `evidencia/03-adversario.md`): `check` rápido en verde, sin NaN, paridad GPU/pintor/selección/glTF por `drawn_axis`, sin ciclo. Lo rompió en tres casos, que vuelven al implementador dentro del ticket 03: H1 (FIA) codo con ángulo declarado distinto del de sus tubos: el tubo se recorta hacia su propia dirección y queda a unos 4 cm del cuerpo, suelto (`fallback_wall_offset`); también una tee con ramal a 60°. H2 un tubo con primer tramo vertical en un accesorio se recorta en planta y queda a 0,38 m del cuerpo (`trim_ends`). H3 (REN) el recorte llama a `connected_pipes` por cada extremo y crece O(n²): con 8 000 accesorios la escena pasa de 393 a 1 276 ms (tope 1 000) y la rejilla de selección de 4 a 294 ms (cifras en `evidencia/03-adversario.md`). Menor: la guarda `axis_lift_mm(n, pipes)?` de `fallback_fitting_mouth_m` sin mutación.
