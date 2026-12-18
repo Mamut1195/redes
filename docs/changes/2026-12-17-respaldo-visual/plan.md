@@ -28,8 +28,8 @@ paralelo, el pintor (`view::dibujar_tramo`, que ya tiene el nivel 2). Nada es un
   literales de `Tri`). Las superficies de revolución del respaldo (`bar_sides`, `cilindro`,
   `barra_tapada` en su pared) las rellenan radiales a su eje en el nivel 2; tapas, discos, anillos,
   bridas y losas quedan sin normales (la del triángulo: arista viva). La escena (`add_indexed` de
-  piezas y celdas) y `glb::Triangulo` usan la normal por vértice cuando la hay; el pintor también,
-  para que `--cpu` y la GPU sombreen igual. Es dibujo (D21): cantidades y despiece no leen normales.
+  piezas y celdas) y `glb::Triangulo` usan la normal por vértice cuando la hay; el pintor sigue
+  por cara (18/12, Jonnathan: la vista lisa es solo de la GPU). Es dibujo (D21): cantidades y despiece no leen normales.
 
 ### VR-05 · Respaldo de accesorio con bocas — tickets 03 y 04
 - **Cuerpo con bocas (03).** `parts::accesorio` (codo, tee, cruz, reducción, unión) recibe, además

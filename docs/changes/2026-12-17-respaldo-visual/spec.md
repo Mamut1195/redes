@@ -98,12 +98,17 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
   baja el presupuesto ve el nivel cercano ceder primero lejos del pivote).
 - CA-02 DADO la escena del CA-01 CUANDO se leen las normales del nivel cercano ENTONCES la normal de
   cada vértice de la pared de un tubo de respaldo es radial a su eje (± 1°) y lo mismo en la pared
-  del tanque TQ-001, el cuerpo de VL-110 y el fuste de un pozo de respaldo, mientras las tapas, las
-  bridas y las losas conservan la normal de su cara (arista viva).
+  del tanque TQ-002, el cuerpo de VL-110 y el fuste de un pozo de respaldo, mientras las tapas, las
+  caras de las bridas y las losas conservan la normal de su cara (arista viva); la normal de cada
+  vértice mira al mismo lado que su cara. (18/12, Jonnathan: TQ-002 en vez de TQ-001, que en la
+  cadena sin hornear es una cámara rectangular; toda pared redonda de las piezas de respaldo sale
+  lisa, como `shade_round` en las recetas horneadas.)
 - CA-03 DADO la cadena sin hornear CUANDO se captura `--snap --scene validar --objeto VL-110
   --sin-terreno --distancia 2.5` (vista GPU) ENTONCES se ven los tubos redondos con su junta y la
   válvula sin facetas (captura aprobada por Jonnathan), y la misma orden con `--cpu` muestra el mismo
-  tubo del pintor.
+  tubo del pintor, sombreado por cara. La junta se comprueba en una segunda captura a `--distancia
+  12`, porque a 2,5 m de VL-110 no cae ninguna. (18/12, Jonnathan: la vista lisa es solo de la GPU;
+  el pintor rellena cada polígono con un color y sigue por cara.)
 - CA-04 DADO la red sintética de 20 000 tramos del banco CUANDO se arma la escena y se dibuja el
   primer cuadro ENTONCES el tiempo de armarla sigue bajo el umbral del banco (1 000 ms) y los bytes
   por objeto bajo su tope (4 000), la escena cabe en el presupuesto de GPU sin aviso, y el tiempo

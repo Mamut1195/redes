@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: adversario corto del ticket 02 y decisiones de Jonnathan sobre CA-02/CA-03 · lanza: agente · puerta pendiente: aprobar capturas del CA-03
+Siguiente paso: pasada corta del ticket 02 (H2 y captura de la junta a 12 m) · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -13,7 +13,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | # | Estado | Rama | Commit |
 |---|---|---|---|
 | 01 | construido | cambio/respaldo-visual | e8b66b01 |
-| 02 | construido (falta adversario y aprobar capturas) | cambio/respaldo-visual | df4230e7 |
+| 02 | en curso (pasada corta H2) | cambio/respaldo-visual | df4230e7 |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
@@ -63,3 +63,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Ticket 02, commits `2648786e` (código) y `df4230e7` (evidencia): `parts::Tri` lleva normal y color por esquina (`round`) solo en paredes redondas y en el tubo cercano; tapas, discos, cajas y caras de bridas y losas conservan la de su cara. `.glb` y huellas sin cambios. Dos pruebas de CA-02 vistas en rojo antes del código; 3 mutaciones nuevas con `-Solo`, cero sobrevivientes; `check` rápido en verde, según el informe del implementador. Banco en release dentro de los topes del 01 (cifras en `evidencia/02-despues.md`). Capturas `out/respaldo-visual/02-vl110-cerca-gpu.png` y `02-vl110-cerca-cpu.png`: GPU lisa, CPU por cara. Sin correr: huella del `.glb` en release, primer cuadro `--snap --scene iso` con 20 000 tramos, costo de armar la malla cercana al acercarse.
 - Dudas del 02 para Jonnathan: (1) TQ-001 en la cadena sin hornear es cámara rectangular, no tiene pared redonda (la prueba usa TQ-002); (2) el pintor solo rellena polígonos de un color, así que «la GPU y el pintor sombrean igual» no se cumple: la CPU sigue por cara; (3) a 2,5 m de VL-110 no cae ninguna junta (cada 6 m en PVC), y el CA-03 pide «tubos redondos con su junta»; (4) toda pared redonda de las piezas de respaldo sale lisa (bordes de bridas, solera, cono del pozo, barras), como en `shade_round` de las recetas horneadas.
 - Adversario corto del 02 sobre `7ea2b521`: sin bloqueantes. `check` rápido en verde y las 3 mutaciones del ticket detectadas, según su informe. Sonda de normales sobre primitivas extremas, las 21 familias de la cadena y la escena GPU completa: 0 NaN, 0 sin normalizar, 0 hacia dentro. Hallazgo H2 (no bloquea, hueco de prueba): las pruebas del CA-02 miden el ángulo sin sentido (`.abs()`), así que sobrevive la mutación que quita el volteo de la normal en `round_tri` (`if false && towards_face < 0.0`); con ella, 11 448 esquinas de la cadena quedan hacia dentro (paredes interiores de pozos, filtro, `tubo`, `tronco_excentrico`). Arreglo propuesto: exigir que la normal de cada esquina mire al lado de su cara y añadir la mutación a `mutar.ps1`. Sin correr por el adversario: banco en release, huella del `.glb` en release, primer cuadro iso, capturas, `check -Completo`. La cadena no trae hidrante: sin probar.
+- 18/12, decisiones de Jonnathan (acepta las recomendaciones): capturas `02-vl110-cerca-gpu.png` y `02-vl110-cerca-cpu.png` aprobadas; (1) CA-02 nombra TQ-002; (2) la vista lisa es solo de la GPU, el pintor sigue por cara; (3) la junta se comprueba en una captura GPU a 12 m; (4) toda pared redonda de las piezas de respaldo sale lisa. Spec, plan y ticket 02 corregidos. Pasada corta del 02: prueba del sentido de la normal y su mutación (H2), y la captura a 12 m.
