@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: adversario corto del 04; luego el ticket 09 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: segunda pasada del 04 (rótula solo de cerca, ADV-04-01); luego el ticket 09 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -15,7 +15,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 01 | construido | cambio/respaldo-visual | e8b66b01 |
 | 02 | construido | cambio/respaldo-visual | 50a415f6 |
 | 03 | construido | cambio/respaldo-visual | e6370e4f |
-| 04 | en adversario | cambio/respaldo-visual | fa0c07ec |
+| 04 | en curso (segunda pasada) | cambio/respaldo-visual | fa0c07ec |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
 | 07 | listo | — | — |
@@ -78,3 +78,5 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Decisión del orquestador: el 03 queda construido sin otra pasada del adversario (el arreglo es estrecho y sus pruebas son los casos del propio adversario); la revisión del cambio lo vuelve a sondear. Se lanza el ticket 04.
 - Ticket 04, commits `fa0c07ec` (código) y `d6bdb102` (evidencia): rótula del diámetro exterior en cada vértice que gira más de 0,5° (`pipe_layout::ball_joint_vertices` sobre el eje dibujado, esfera de `parts::ball_joint`), en los niveles simple y cercano de la GPU, el glTF y el pintor; sin rótula lejos, en tramos horneados, en tramos dibujados como línea ni en Blender. Rojo visto en las cinco pruebas nuevas; 6 mutaciones detectadas; huella del `.glb` resembrada en depuración y release; banco dentro de los topes; `check` rápido en verde (todo en `evidencia/04-despues.md`). Cambiaron dos ayudantes de prueba de los tickets 01 y 02 del mismo cambio para contar la rótula, sin tocar sus aserciones. Capturas `out/respaldo-visual/04-tb003-quiebre.png` y `04-tb003-quiebre-perfil.png`, pendientes de Jonnathan (CA-08).
 - Decisión del orquestador sobre la duda 1 del 04: se acepta `routing::runs_straight`, una sola función de «sigue recto» para la regla `cambio_direccion` y la rótula, con el redondeo de 1e-6° que `routing` ya tenía; la regla solo cambia en giros entre 0,5° y 0,500001° y la huella de `validar` no se movió. Duda 2: el patrón de la mutación `accesorio-respaldo-recorta-en-el-centro` del 03 había dejado de aplicar desde `e6370e4f`; el implementador lo corrigió. Duda 3 (el `.glb` dibuja rótula también en tramos con segmento horneado, porque la exportación no conoce los segmentos) queda como observación para la revisión. Se lanza el adversario corto del 04.
+- Adversario corto del 04 (hallazgos en `evidencia/04-adversario.md`): aguantan el umbral en planta, perfil y mixto con UTM grandes y pequeñas, los niveles, las normales, los tramos raros, el tramo horneado y 3 mutaciones. ADV-04-01 (bloquea, REN): con 20 000 tramos de 10 vértices quebrados la GPU pasa el presupuesto y parte de la red deja de dibujarse (cifras en `evidencia/04-adversario.md`), porque la rótula va también en el nivel simple. Observaciones: ADV-04-02 vértice repetido (falta o se duplica la rótula; la regla sí los quita), ADV-04-03 rótulas en la GPU sobre tramos que el pintor dibuja como línea (de antes del ticket, choca con F12-03), ADV-04-04 el pintor pega la rótula solo al tramo que llega, ADV-04-05 cota NaN.
+- 18/12, decisión de Jonnathan sobre ADV-04-01: la rótula va solo en el nivel cercano de la GPU y en el pintor; CA-07 y el ticket 04 cambian, y el banco suma una red con quiebres y tope de memoria. Vuelven al implementador ADV-04-01, ADV-04-02 y ADV-04-04, y la frase de ADV-04-03 en `04-despues.md`; ADV-04-03 (fondo) y ADV-04-05 quedan abiertos para la revisión.

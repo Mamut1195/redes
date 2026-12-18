@@ -126,10 +126,12 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
   dentro del cuerpo del accesorio; la orientación de las patas y el ángulo dibujado del codo son los
   de hoy.
 - CA-07 DADO un tramo de respaldo con un vértice interno donde gira más de 0,5° (en la cadena, el
-  quiebre de TB-003) CUANDO se dibuja en los niveles simple y cercano de la GPU y en el pintor
+  quiebre de TB-003) CUANDO se dibuja en el nivel cercano de la GPU y en el pintor
   ENTONCES hay una rótula esférica del diámetro exterior dibujado del tubo centrada en el vértice;
-  un vértice donde gira 0,5° o menos no la lleva, el nivel lejano no la lleva, y un tramo con
-  segmento horneado no la lleva.
+  un vértice donde gira 0,5° o menos no la lleva, los niveles simple y lejano no la llevan, y un
+  tramo con segmento horneado no la lleva. Con una red de 20 000 tramos de 10 vértices quebrados
+  cada uno, el banco sigue dentro del presupuesto de memoria de la GPU (decisión de Jonnathan del
+  18/12 tras ADV-04-01, cifras en `evidencia/04-adversario.md`).
 - CA-08 DADO la cadena sin hornear CUANDO se captura `--snap --scene validar --sin-terreno` de
   AX-002 a 3 m (iso y planta), de AX-001 a 3 m y del quiebre de TB-003 a 3 m ENTONCES no se ve tubo
   dentro del cuerpo ni asomando por él, y el quiebre no muestra inglete (capturas aprobadas por
