@@ -552,6 +552,18 @@ pub fn drawn_axis_local(p: &Project, link: &Link, anchors: &NodeAnchors) -> Vec<
         .collect()
 }
 
+/// The inner vertices of a drawn axis (indices into `axis`) that a ball joint caps (VR-05): where
+/// the pipe turns, in space, more than 0.5° (`routing::STRAIGHT_DEG`, the same «runs straight» as
+/// `cambio_direccion`). Without it the two straight pipes leave a mitre open there. Drawing only:
+/// the callers leave out the links laid with a baked segment, whose pieces draw the bend.
+pub fn ball_joint_vertices(axis: &[P3]) -> impl Iterator<Item = usize> + '_ {
+    let leg = |from: P3, to: P3| [to.x - from.x, to.y - from.y, to.z - from.z];
+    axis.windows(3).enumerate().filter_map(move |(k, w)| {
+        let turn_deg = crate::routing::angle_between(leg(w[0], w[1]), leg(w[1], w[2]));
+        (!crate::routing::runs_straight(turn_deg)).then_some(k + 1)
+    })
+}
+
 /// Moves the first and last vertex of a polyline inwards by a plan distance, so the pipe is born
 /// and dies at the node wall instead of crossing the node.
 pub fn trim_ends(pts: &mut [P3], r0: f64, r1: f64) {
@@ -577,6 +589,55 @@ fn trimmed_end(end: P3, next: P3, r: f64) -> P3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An axis in UTM coordinates that leaves each inner vertex turned by the next angle: in plan
+    /// (degrees to the left) or, for a `true`, up in a vertical plane.
+    fn axis_turning(turns: &[(f64, bool)]) -> Vec<P3> {
+        let mut at = P3::new(712_345.678, 9_876_543.21, 2_510.0);
+        let (mut heading, mut slope) = (0.0f64, 0.0f64);
+        let mut axis = vec![at];
+        let step = |at: &mut P3, heading: f64, slope: f64| {
+            let (h, s) = (heading.to_radians(), slope.to_radians());
+            *at = P3::new(
+                at.x + 8.0 * s.cos() * h.cos(),
+                at.y + 8.0 * s.cos() * h.sin(),
+                at.z + 8.0 * s.sin(),
+            );
+        };
+        step(&mut at, heading, slope);
+        axis.push(at);
+        for (deg, vertical) in turns {
+            if *vertical {
+                slope += deg;
+            } else {
+                heading += deg;
+            }
+            step(&mut at, heading, slope);
+            axis.push(at);
+        }
+        axis
+    }
+
+    /// CA-07: a ball joint goes on the inner vertices that turn more than 0.5° (the «runs straight»
+    /// of `cambio_direccion`), in plan or in a vertical plane, and on no other: not at 0.5°, not
+    /// on a straight one, never on the ends.
+    #[test]
+    fn a_ball_joint_caps_only_the_vertices_that_turn_more_than_straight_on() {
+        let axis = axis_turning(&[
+            (0.5, false),
+            (0.51, false),
+            (0.0, false),
+            (30.0, false),
+            (-0.5, true),
+            (2.0, true),
+            (0.49, true),
+        ]);
+        let joints: Vec<usize> = ball_joint_vertices(&axis).collect();
+        assert_eq!(joints, vec![2, 4, 6]);
+        assert_eq!(crate::routing::STRAIGHT_DEG, 0.5);
+        assert_eq!(ball_joint_vertices(&axis[..2]).count(), 0);
+        assert_eq!(ball_joint_vertices(&[]).count(), 0);
+    }
 
     /// F20-07e: a baked pipe keeps the smooth normals of its round barrel.
     #[test]

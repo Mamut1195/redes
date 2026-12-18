@@ -17,11 +17,19 @@ use crate::model::{COTA_SOLERA, COTA_VERTICES, Link, Node, Project};
 use crate::pieces::{Piece, piece};
 
 /// Below this the pipe runs straight: a drawing kink, not a change of direction. It is the
-/// tolerance the catalogue uses to match a drawn elbow angle (F20-00c).
-const STRAIGHT_DEG: f64 = 0.5;
+/// tolerance the catalogue uses to match a drawn elbow angle (F20-00c), and the drawing caps with a
+/// ball joint only the vertices that turn more ([`runs_straight`], VR-05).
+pub(crate) const STRAIGHT_DEG: f64 = 0.5;
 
 /// Rounding of an angle measured on UTM coordinates (~1e-9°): 47° drawn is 47° plus noise.
 const ROUNDING_DEG: f64 = 1e-6;
+
+/// Whether a pipe that deflects `angle_deg` runs straight on: [`STRAIGHT_DEG`] or less, with the
+/// rounding of a measure on UTM coordinates (0.5° drawn measures 0.5° plus noise). The rule and
+/// the ball joints of the drawing (VR-05) tell a turn with it.
+pub(crate) fn runs_straight(angle_deg: f64) -> bool {
+    angle_deg <= STRAIGHT_DEG + ROUNDING_DEG
+}
 
 /// A change of direction of the drawn pipes: inside a link's path, or at a piece joining two.
 #[derive(Clone, Debug)]
@@ -195,7 +203,7 @@ fn turn_at<'a>(
     } else {
         (plan_deg, None, (a[0].hypot(a[1]), b[0].hypot(b[1])))
     };
-    if angle_deg <= STRAIGHT_DEG {
+    if runs_straight(angle_deg) {
         return None;
     }
     let shorter_leg = legs.0.min(legs.1);
@@ -215,7 +223,8 @@ fn norm(v: [f64; 3]) -> f64 {
     (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
 }
 
-fn angle_between(a: [f64; 3], b: [f64; 3]) -> f64 {
+/// The angle between two directions (degrees, 0 = the same way).
+pub(crate) fn angle_between(a: [f64; 3], b: [f64; 3]) -> f64 {
     let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let cross = [
         a[1] * b[2] - a[2] * b[1],

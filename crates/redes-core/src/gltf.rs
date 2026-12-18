@@ -176,19 +176,30 @@ pub struct PipeRun {
     pub colour: parts::Material,
     /// `attrs.material` of its link: it sets the spacing of the joints.
     pub material: Arc<str>,
+    /// Whether the pipe turns at its end, which a ball joint caps (VR-05).
+    pub ball_joint_at_end: bool,
 }
 
 impl PipeRun {
     /// Its pipe at `lod` ([`NEAR_PIPE_LOD`]: twelve sides and joints; 1: six sides; 0: three).
     pub fn mesh(&self, lod: u8) -> parts::Mesh {
-        parts::tuberia_de_material(
+        let mut mesh = parts::tuberia_de_material(
             self.from,
             self.to,
             self.outer_diameter_m,
             lod,
             self.colour,
             &self.material,
-        )
+        );
+        if self.ball_joint_at_end {
+            mesh.extend(parts::ball_joint(
+                self.to,
+                self.outer_diameter_m,
+                lod,
+                self.colour,
+            ));
+        }
+        mesh
     }
 }
 
@@ -253,15 +264,18 @@ fn runs_of<'a>(
     let outer_diameter_m = l.diametro_exterior_m() as f32;
     let material: Arc<str> = Arc::from(l.get("material").and_then(|v| v.as_str()).unwrap_or(""));
     crate::pipe_layout::drawn_axis(p, l, anchors, axis);
+    let axis: &'a [P3] = axis;
+    let mut joints = crate::pipe_layout::ball_joint_vertices(axis).peekable();
     let origin = p.origin;
     // En local: construir tubos con coordenadas UTM en f32 los colapsa. `tuberia` devuelve esas
     // mismas coordenadas locales (x, y) y la z absoluta: no hay que volver a restar el origen.
-    axis.windows(2).map(move |w| PipeRun {
+    axis.windows(2).enumerate().map(move |(i, w)| PipeRun {
         from: P3::new(w[0].x - origin.x, w[0].y - origin.y, w[0].z),
         to: P3::new(w[1].x - origin.x, w[1].y - origin.y, w[1].z),
         outer_diameter_m,
         colour,
         material: Arc::clone(&material),
+        ball_joint_at_end: joints.next_if_eq(&(i + 1)).is_some(),
     })
 }
 

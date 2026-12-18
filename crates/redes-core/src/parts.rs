@@ -1604,9 +1604,100 @@ pub fn tuberia_de_material(a: P3, b: P3, d_ext: f32, lod: u8, m: Material, mater
     mesh
 }
 
+/// The ball joint that caps the mitre where a pipe turns (VR-05): a sphere of the pipe's outer
+/// diameter centred on the vertex, a drawing convention of the fallback pipe, never data. None at
+/// level 0, where the pipe is a thin prism from afar; at 1 faceted with the six-sided pipe, at 2
+/// smooth with the twelve-sided one, every face looking outward.
+pub fn ball_joint(centre: P3, outer_diameter_m: f32, lod: u8, m: Material) -> Mesh {
+    let mut mesh = Mesh::default();
+    let (around, bands) = match lod {
+        0 => return mesh,
+        1 => (6, 3),
+        _ => (12, 6),
+    };
+    let radius = outer_diameter_m * 0.5;
+    let c = [centre.x as f32, centre.y as f32, centre.z as f32];
+    // Band 0 is the top pole; the angle around grows to the left seen from above.
+    let direction = |band: usize, k: usize| {
+        let down = std::f32::consts::PI * band as f32 / bands as f32;
+        let round = std::f32::consts::TAU * (k % around) as f32 / around as f32;
+        [
+            down.sin() * round.cos(),
+            down.sin() * round.sin(),
+            down.cos(),
+        ]
+    };
+    let point = |n: [f32; 3]| [0, 1, 2].map(|i| c[i] + radius * n[i]);
+    for band in 0..bands {
+        for k in 0..around {
+            let n = [
+                direction(band, k),
+                direction(band, k + 1),
+                direction(band + 1, k),
+                direction(band + 1, k + 1),
+            ];
+            let mut face = |corners: [usize; 3]| {
+                let wall = corners.map(|i| n[i]);
+                let p = wall.map(point);
+                if lod >= 2 {
+                    mesh.round_tri(p, wall, m);
+                } else {
+                    mesh.tri(p[0], p[1], p[2], m);
+                }
+            };
+            // Below the top pole and above the bottom one: the triangle there would have no area.
+            if band + 1 < bands {
+                face([0, 2, 3]);
+            }
+            if band > 0 {
+                face([0, 3, 1]);
+            }
+        }
+    }
+    mesh
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// CA-07: the ball joint is a closed sphere of the outer diameter around its vertex, faces
+    /// outward, smooth at level 2 and faceted at 1, and absent from afar (level 0).
+    #[test]
+    fn a_ball_joint_is_a_sphere_of_the_outer_diameter_looking_outward() {
+        let centre = P3::new(123.4, -56.7, 2510.25);
+        let (d, m) = (0.268f32, Material::new(0.5, 0.5, 0.5));
+        assert!(ball_joint(centre, d, 0, m).is_empty(), "no joint from afar");
+        let c = [centre.x as f32, centre.y as f32, centre.z as f32];
+        let from_centre = |v: [f32; 3]| [0, 1, 2].map(|k| f64::from(v[k] - c[k]));
+        for lod in [1, 2] {
+            let joint = ball_joint(centre, d, lod, m);
+            assert!(joint.len() >= 24, "lod {lod}: {} triangles", joint.len());
+            for t in &joint.tris {
+                for v in t.p {
+                    let r = from_centre(v).iter().map(|x| x * x).sum::<f64>().sqrt();
+                    assert!(
+                        (r - f64::from(d) / 2.0).abs() < 1e-4,
+                        "lod {lod}: radius {r}"
+                    );
+                }
+                let face = normal(t.p[0], t.p[1], t.p[2]);
+                let mid = from_centre([0, 1, 2].map(|k| (t.p[0][k] + t.p[1][k] + t.p[2][k]) / 3.0));
+                let outward: f64 = (0..3).map(|k| f64::from(face[k]) * mid[k]).sum();
+                assert!(outward > 0.0, "lod {lod}: a face looks inward");
+                assert_eq!(
+                    t.round.is_some(),
+                    lod == 2,
+                    "lod {lod}: smooth only up close"
+                );
+            }
+            let (lo, hi) = joint.bbox();
+            for k in 0..3 {
+                assert!(hi[k] - lo[k] > d * 0.7, "lod {lod}: flat along {k}");
+            }
+        }
+        assert!(ball_joint(centre, d, 2, m).len() > ball_joint(centre, d, 1, m).len());
+    }
 
     #[test]
     fn las_juntas_dependen_del_material() {

@@ -958,7 +958,7 @@ $mutaciones = @(
     @{
         Nombre = "accesorio-respaldo-recorta-en-el-centro"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = 'fallback_fitting_mouth_m\(n, connected_pipes\(p, n\), toward\)\.unwrap_or\(0\.0\)'
+        Patron = 'fallback_fitting_mouth_m\(n, connected_pipes\(p, n\), toward\)\r?\n\s*\.filter\(\|&mouth\| !rises_off_its_leg\(link, n\.id, mouth\)\)\r?\n\s*\.unwrap_or\(0\.0\)'
         Reemplazo = '0.0'
         Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
         Destino = "respaldo_visual"
@@ -1071,6 +1071,57 @@ $mutaciones = @(
         Prueba = "a_pipe_rising_almost_straight_from_a_bend_starts_at_its_centre"
         Destino = "piezas_de_respaldo"
         Que = "un tubo casi vertical o empinado por una pata se recorta en la boca y su extremo queda lejos del cuerpo (VR-05, ADV2-01)"
+    },
+    @{
+        Nombre = "rotula-en-vertices-rectos"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = '\(!crate::routing::runs_straight\(turn_deg\)\)\.then_some\(k \+ 1\)'
+        Reemplazo = 'turn_deg.is_finite().then_some(k + 1)'
+        Prueba = "a_ball_joint_caps_only_the_vertices_that_turn_more_than_straight_on"
+        Que = "la rotula va tambien en los vertices que no giran: sin umbral de 0,5 grados (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "rotula-en-el-nivel-lejano"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = '0 => return mesh,'
+        Reemplazo = '0 => (3, 2),'
+        Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
+        Destino = "respaldo_visual"
+        Que = "la rotula se dibuja tambien en el nivel lejano de las celdas (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "rotula-del-dn-en-el-pintor"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'crate::parts::ball_joint\(wb, d_ext as f32, lod, mat\)'
+        Reemplazo = 'crate::parts::ball_joint(wb, l.d_mm as f32 / 1000.0, lod, mat)'
+        Prueba = "the_painter_caps_the_turn_of_a_pipe_with_its_ball_joint"
+        Que = "el pintor dibuja la rotula del DN y no del diametro exterior (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "rotula-de-otro-diametro-en-la-escena"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'parts::ball_joint\(\r?\n\s+self\.to,\r?\n\s+self\.outer_diameter_m,'
+        Reemplazo = 'parts::ball_joint(self.to, self.outer_diameter_m * 0.95,'
+        Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
+        Destino = "respaldo_visual"
+        Que = "la escena GPU dibuja la rotula de otro diametro que el exterior del tubo (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "pintor-sin-rotula"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if ball_joint_at_end && t1 >= 1\.0 \{'
+        Reemplazo = 'if ball_joint_at_end && t1 > 1.0 {'
+        Prueba = "the_painter_caps_the_turn_of_a_pipe_with_its_ball_joint"
+        Que = "el pintor no dibuja la rotula en el quiebre (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "escena-sin-rotula"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'ball_joint_at_end: joints\.next_if_eq\(&\(i \+ 1\)\)\.is_some\(\),'
+        Reemplazo = 'ball_joint_at_end: joints.next_if_eq(&(i + 1)).is_none(),'
+        Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
+        Destino = "respaldo_visual"
+        Que = "la escena GPU pone la rotula en el tramo equivocado o no la pone (VR-05, CA-07)"
     },
     @{
         Nombre = "accesorio-sin-eje-recorta"

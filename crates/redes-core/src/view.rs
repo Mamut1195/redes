@@ -1492,7 +1492,9 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
 
     // Los tubos se construyen en coordenadas LOCALES: con UTM en f32 el paso es ~1 m y la
     // sección colapsaría (los tubos se verían como cintas).
-    for w in traza.windows(2) {
+    let mut joints = crate::pipe_layout::ball_joint_vertices(traza).peekable();
+    for (i, w) in traza.windows(2).enumerate() {
+        let ball_joint_at_end = joints.next_if_eq(&(i + 1)).is_some();
         let wa = P3::new(w[0].x - cx.p.origin.x, w[0].y - cx.p.origin.y, w[0].z);
         let wb = P3::new(w[1].x - cx.p.origin.x, w[1].y - cx.p.origin.y, w[1].z);
         let a = cx.local(w[0]);
@@ -1550,8 +1552,12 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
         // De cerca, tubo con juntas.
         let lod = if r_px > 6.0 { 2 } else { 1 };
         let link_material = l.get("material").and_then(|v| v.as_str()).unwrap_or("");
-        let malla =
+        let mut malla =
             crate::parts::tuberia_de_material(wa, wb, d_ext as f32, lod, mat, link_material);
+        // The joint caps the mitre where the pipe turns, when its vertex is in front (VR-05).
+        if ball_joint_at_end && t1 >= 1.0 {
+            malla.extend(crate::parts::ball_joint(wb, d_ext as f32, lod, mat));
+        }
         for tri in &malla.tris {
             // La malla ya está en local: se aplica solo la exageración vertical.
             let verts = [
@@ -3295,6 +3301,69 @@ mod tests {
             .filter(|prim| matches!(prim, Prim::Poly { .. }))
             .count();
         assert!(tube_faces > 0, "the pipe vanished up close");
+    }
+
+    /// CA-07: up close, the painter caps the turn of TB-003 with the ball joint of its outer
+    /// diameter centred on the vertex: every triangle of the joint is painted where it projects.
+    #[test]
+    fn the_painter_caps_the_turn_of_a_pipe_with_its_ball_joint() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        let l = p.link_by_code("TB-003").unwrap();
+        let mut axis = Vec::new();
+        crate::pipe_layout::drawn_axis(&p, l, &Default::default(), &mut axis);
+        let i = crate::pipe_layout::ball_joint_vertices(&axis)
+            .next()
+            .expect("a turn");
+        let at = P3::new(axis[i].x - p.origin.x, axis[i].y - p.origin.y, axis[i].z);
+        let cam = Camera {
+            viewport: [742.0, 714.0],
+            target: [at.x, at.y, at.z],
+            distance: 3.0,
+            elevation: 30.0,
+            z_scale: 1.0,
+            ..Camera::default()
+        };
+        let only_water = Layers {
+            terreno: false,
+            alcantarillado: false,
+            comunes: false,
+            agua: true,
+            nodos: false,
+            edificios: false,
+            filter: Default::default(),
+        };
+        let scene = build(&p, &cam, only_water, None);
+        let polys: Vec<&Vec<[f32; 2]>> = scene
+            .prims
+            .iter()
+            .filter_map(|prim| match prim {
+                Prim::Poly { pts, .. } => Some(pts),
+                _ => None,
+            })
+            .collect();
+        let pr = cam.proyector();
+        let gray = crate::parts::Material::new(0.5, 0.5, 0.5);
+        let joint = crate::parts::ball_joint(at, l.diametro_exterior_m() as f32, 2, gray);
+        assert!(!joint.is_empty(), "no joint to look for");
+        let painted = joint
+            .tris
+            .iter()
+            .filter(|t| {
+                let corners = t.p.map(|v| pr.proyectar(v.map(f64::from)).map(|(s, _)| s));
+                let [Some(a), Some(b), Some(c)] = corners else {
+                    return false;
+                };
+                let want = expand([a, b, c], 0.35);
+                polys.iter().any(|pts| {
+                    pts.len() == 3
+                        && (0..3).all(|k| {
+                            (pts[k][0] - want[k][0]).abs() < 0.01
+                                && (pts[k][1] - want[k][1]).abs() < 0.01
+                        })
+                })
+            })
+            .count();
+        assert_eq!(painted, joint.len(), "joint triangles painted");
     }
 
     /// Council of 01/12 on F20-06: the exact stretch kept in front of the near plane, for both

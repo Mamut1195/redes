@@ -15,8 +15,8 @@ use redes_core::api::{
 };
 use redes_core::geom::P3;
 use redes_core::mallas::CachePiezas;
-use redes_core::parts::{Material, tuberia_de_material};
-use redes_core::pipe_layout::drawn_axis_local;
+use redes_core::parts::{Material, ball_joint, tuberia_de_material};
+use redes_core::pipe_layout::{ball_joint_vertices, drawn_axis_local};
 use redes_core::scene_lod::Focus;
 use redes_core::scene3d::{
     DrawPlan, GPU_BUDGET, LOD_BOX, LOD_FULL, LOD_SIMPLE, LitCorner, Lod, LodMemory,
@@ -166,7 +166,8 @@ fn key(t: &[[f32; 3]; 3]) -> Key {
 }
 
 /// The triangles the painter gives the pipes of VL-110 at its full level (`view::dibujar_tramo`
-/// with `lod` 2, without the vertical exaggeration), on the same drawn axis.
+/// with `lod` 2, without the vertical exaggeration), on the same drawn axis, with the ball joints
+/// where they turn (VR-05).
 fn painter_full_pipes(p: &Project) -> Vec<[[f32; 3]; 3]> {
     painter_full_pipes_of(p, PIPES.map(|code| p.link_by_code(code).expect("the pipe")))
 }
@@ -179,16 +180,16 @@ fn painter_full_pipes_of<'a>(
     for l in links {
         let material = l.get("material").and_then(|v| v.as_str()).unwrap_or("");
         let axis = drawn_axis_local(p, l, &Default::default());
-        for w in axis.windows(2) {
-            let [a, b] = [w[0], w[1]].map(|q| P3::new(q[0], q[1], q[2]));
-            let mesh = tuberia_de_material(
-                a,
-                b,
-                l.diametro_exterior_m() as f32,
-                2,
-                Material::new(0.5, 0.5, 0.5),
-                material,
-            );
+        let points: Vec<P3> = axis.iter().map(|q| P3::new(q[0], q[1], q[2])).collect();
+        let joints: Vec<usize> = ball_joint_vertices(&points).collect();
+        for (i, w) in points.windows(2).enumerate() {
+            let (a, b) = (w[0], w[1]);
+            let d = l.diametro_exterior_m() as f32;
+            let grey = Material::new(0.5, 0.5, 0.5);
+            let mut mesh = tuberia_de_material(a, b, d, 2, grey, material);
+            if joints.contains(&(i + 1)) {
+                mesh.extend(ball_joint(b, d, 2, grey));
+            }
             out.extend(mesh.tris.iter().map(|t| t.p));
         }
     }
@@ -876,14 +877,36 @@ fn pipe_walls(p: &Project) -> Vec<(String, Axis, f64, f64)> {
     out
 }
 
+/// The ball joints of every drawn pipe (VR-05): the vertex each caps and its outer radius.
+fn ball_joints(p: &Project) -> Vec<([f64; 3], f64)> {
+    let mut out = Vec::new();
+    for l in p.links.iter().filter(|l| !l.deleted && l.path.len() >= 2) {
+        let axis = drawn_axis_local(p, l, &Default::default());
+        let points: Vec<P3> = axis.iter().map(|q| P3::new(q[0], q[1], q[2])).collect();
+        out.extend(ball_joint_vertices(&points).map(|i| (axis[i], l.diametro_exterior_m() * 0.5)));
+    }
+    out
+}
+
 /// CA-02: close up, every corner of the wall of a fallback pipe is lit with the normal radial to
 /// its axis (± 1°), TB-110 and TB-111 beside VL-110 among them; its joints keep the normal of
-/// their faces (a sharp edge).
+/// their faces (a sharp edge). The ball joints where a pipe turns (CA-07) are lit with the normal
+/// from their centre (± 1°): smooth.
 #[test]
 fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
     let p = unbaked_chain();
     let scene = gpu_scene(&p);
     let walls = pipe_walls(&p);
+    let balls = ball_joints(&p);
+    let ball_of = |t: &[LitCorner; 3]| {
+        balls.iter().find(|(centre, radius)| {
+            t.iter().all(|c| {
+                let r = sub(wide(c.pos), *centre);
+                (dot(r, r).sqrt() - radius).abs() < 1e-3
+            })
+        })
+    };
+    let (mut ball, mut worst_ball): (usize, f64) = (0, 0.0);
     let wall_of = |t: &[LitCorner; 3]| {
         walls.iter().find(|(_, axis, length, radius)| {
             axis.wall_radius(t)
@@ -906,10 +929,19 @@ fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
                     beside_the_valve += usize::from(PIPES.contains(&code.as_str()));
                     worst_wall = worst_wall.max(axis.off_radial_deg(&t));
                 }
-                None => {
-                    flat += 1;
-                    worst_flat = worst_flat.max(off_face_deg(&t));
-                }
+                None => match ball_of(&t) {
+                    Some((centre, _)) => {
+                        ball += 1;
+                        for c in &t {
+                            let off = line_angle_deg(wide(c.normal), sub(wide(c.pos), *centre));
+                            worst_ball = worst_ball.max(off);
+                        }
+                    }
+                    None => {
+                        flat += 1;
+                        worst_flat = worst_flat.max(off_face_deg(&t));
+                    }
+                },
             }
         }
     }
@@ -924,6 +956,11 @@ fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
     assert!(
         worst_flat <= SMOOTH_TOLERANCE_DEG,
         "a joint corner is lit {worst_flat:.2}° off its face"
+    );
+    assert!(ball > 0, "no ball joint close up");
+    assert!(
+        worst_ball <= SMOOTH_TOLERANCE_DEG,
+        "a ball joint corner is lit {worst_ball:.2}° off its centre"
     );
     assert_eq!(
         facing_away, 0,
@@ -1238,13 +1275,156 @@ fn ca09_valves_cocks_and_hydrants_keep_the_pipe_at_their_centre_and_baked_fittin
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// VR-05 · the ball joint where a fallback pipe turns
+
+/// The water main of the chain whose drawn axis bends with the ground (CA-07, CA-08).
+const BENT: &str = "TB-003";
+
+/// The drawn axis of `code` in local coordinates, as the scene draws it.
+fn local_axis(p: &Project, code: &str) -> Vec<P3> {
+    let link = p.link_by_code(code).expect("the pipe");
+    drawn_axis_local(p, link, &Default::default())
+        .into_iter()
+        .map(|q| P3::new(q[0], q[1], q[2]))
+        .collect()
+}
+
+/// How many of `tris` lie on the sphere of `radius` around `centre` (to 1 mm): every corner of a
+/// joint does, and no triangle of a pipe, whose corners reach its far end.
+fn on_sphere(tris: &[[[f32; 3]; 3]], centre: P3, radius: f64) -> usize {
+    tris.iter()
+        .filter(|t| {
+            t.iter().all(|v| {
+                let d = [
+                    f64::from(v[0]) - centre.x,
+                    f64::from(v[1]) - centre.y,
+                    f64::from(v[2]) - centre.z,
+                ];
+                ((d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() - radius).abs() < 1e-3
+            })
+        })
+        .count()
+}
+
+fn cells_at(scene: &Scene, level: Lod) -> Vec<[[f32; 3]; 3]> {
+    (0..scene.batches.len())
+        .flat_map(|cell| scene.batch_triangles(cell, level))
+        .collect()
+}
+
+/// CA-07: on the GPU, every vertex of TB-003 where the pipe turns more than 0.5° carries a ball
+/// joint of the drawn outer diameter centred on it, in the simple and the near level of its cell;
+/// the far level carries none, nor does a vertex that turns 0.5° or less.
+#[test]
+fn ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu() {
+    let p = unbaked_chain();
+    let axis = local_axis(&p, BENT);
+    let joints: Vec<usize> = ball_joint_vertices(&axis).collect();
+    assert!(!joints.is_empty(), "{BENT} turns nowhere");
+    let straight: Vec<usize> = (1..axis.len() - 1)
+        .filter(|i| !joints.contains(i))
+        .collect();
+    let radius = p
+        .link_by_code(BENT)
+        .expect("the pipe")
+        .diametro_exterior_m()
+        / 2.0;
+    let scene = gpu_scene(&p);
+    let (coarse, simple, near) = (
+        cells_at(&scene, LOD_BOX),
+        cells_at(&scene, LOD_SIMPLE),
+        cells_at(&scene, LOD_FULL),
+    );
+    for &i in &joints {
+        assert!(
+            on_sphere(&simple, axis[i], radius) >= 24,
+            "vertex {i}, simple"
+        );
+        assert!(on_sphere(&near, axis[i], radius) >= 100, "vertex {i}, near");
+        assert_eq!(on_sphere(&coarse, axis[i], radius), 0, "vertex {i}, far");
+    }
+    for &i in &straight {
+        assert_eq!(on_sphere(&near, axis[i], radius), 0, "straight vertex {i}");
+        assert_eq!(
+            on_sphere(&simple, axis[i], radius),
+            0,
+            "straight vertex {i}"
+        );
+    }
+    eprintln!(
+        "{BENT}: {} inner vertices, joints at {joints:?}",
+        axis.len() - 2
+    );
+}
+
+/// CA-07: TB-003 laid with a baked segment draws no ball joint: its pieces draw the bend.
+#[test]
+fn ca07_a_pipe_laid_with_a_baked_segment_has_no_ball_joint() {
+    use redes_core::gltf::Vertice;
+    use redes_core::pipe_layout::{PipePieces, PipeSegment};
+    use std::sync::Arc;
+    let p = unbaked_chain();
+    let link = p.link_by_code(BENT).expect("the pipe");
+    let vertex = |pos: [f32; 3]| Vertice {
+        pos,
+        normal: [0.0, 0.0, 1.0],
+        color: [0.5, 0.5, 0.5],
+    };
+    let tri = |x: f32| {
+        vec![
+            vertex([0.0, 0.0, 0.1]),
+            vertex([x, 0.0, 0.1]),
+            vertex([x, 0.1, 0.0]),
+        ]
+    };
+    let seg = Arc::new(PipeSegment {
+        full: Arc::new(tri(6.0)),
+        barrel: Arc::new(tri(5.8)),
+        laying_length_m: 6.0,
+        barrel_end_m: 5.8,
+        radius_m: 0.13,
+        span_m: (0.0, 6.1),
+    });
+    let pipes = PipePieces {
+        by_link: [(link.id, seg)].into(),
+        node_anchors: Default::default(),
+        along_path: Default::default(),
+    };
+    let layers = Layers {
+        terreno: false,
+        ..Layers::default()
+    };
+    let scene = Scene::build_with_pipes(
+        &p,
+        layers,
+        &[],
+        &pipes,
+        &mut CachePiezas::default(),
+        GPU_BUDGET,
+    );
+    let axis = local_axis(&p, BENT);
+    let radius = link.diametro_exterior_m() / 2.0;
+    let joints: Vec<usize> = ball_joint_vertices(&axis).collect();
+    assert!(!joints.is_empty());
+    let drawn: Vec<[[f32; 3]; 3]> = [LOD_BOX, LOD_SIMPLE, LOD_FULL]
+        .into_iter()
+        .flat_map(|level| cells_at(&scene, level))
+        .chain(scene.world_triangles(LOD_FULL))
+        .collect();
+    for i in joints {
+        assert_eq!(on_sphere(&drawn, axis[i], radius), 0, "vertex {i}");
+    }
+}
+
 /// The `.glb` of the unbaked chain, seeded on `main` in each profile: its `f32` pipe meshes come
 /// out a few ulps apart between a debug and a release build (the same in every run of each), so
 /// it has one fingerprint per profile instead of a line in the snapshot. Re-seeded in VR-05
 /// (ticket 03, CA-06): the pipes reaching the fallback fittings stop at their mouths and the legs
-/// of those fittings cover their pipes; no other line moved.
-const GLB_DEBUG: &str = "a21ec1aacf8464afbb0012c1a378e9355648c1ed8c2c2e90286c66c1649f5aed";
-const GLB_RELEASE: &str = "5a5d8b4a5f5d902c17572293077534feaf080006ca3e96ca94a0e8953bbdcded";
+/// of those fittings cover their pipes; no other line moved. Re-seeded in VR-05 (ticket 04,
+/// CA-07): a ball joint at each vertex where a pipe turns more than 0.5°; no other line moved.
+const GLB_DEBUG: &str = "5d4a06aacaa3465ba706fcff46ff3cb47f8b3fb8eb2932aedf054f29cfa91e02";
+const GLB_RELEASE: &str = "80eab87de8e9eb8819c5eb81b1ca7a035fb3cd0eb8023533277241777f015e9f";
 
 /// CA-05, CA-19: the fingerprint of every output of the unbaked chain. The level of detail of
 /// the 3D view is presentation (D21): drawing the pipes nearer never moves one of these.
