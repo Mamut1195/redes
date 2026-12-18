@@ -3329,6 +3329,15 @@ $1self.near_runs.push(run);'
         Que = "la escena ignora la normal de cada esquina de una pared redonda (VR-04, CA-02)"
     }
     @{
+        Nombre = "pared-interior-iluminada-por-dentro"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'if towards_face < 0\.0 \{'
+        Reemplazo = 'if false && towards_face < 0.0 {'
+        Prueba = "ca02_the_round_fallback_pieces_are_lit_radially_and_their_caps_flat"
+        Destino = "respaldo_visual"
+        Que = "la normal de una pared interior mira hacia dentro del sólido, al revés de su cara (VR-04, CA-02)"
+    }
+    @{
         Nombre = "modelo-caja-sin-girar"
         Archivo = "crates/redes-core/src/scene3d.rs"
         Patron = 'offset: full\.apply\(self\.local\.min\),'

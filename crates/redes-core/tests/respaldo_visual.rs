@@ -690,6 +690,15 @@ fn off_face_deg(t: &[LitCorner; 3]) -> f64 {
         .fold(0.0, f64::max)
 }
 
+/// The corners of a triangle whose normal looks to the other side of its face: an inner wall lit
+/// from inside the solid would show dark from where it is seen.
+fn corners_facing_away(t: &[LitCorner; 3]) -> usize {
+    let face = face_normal(t);
+    t.iter()
+        .filter(|c| dot(wide(c.normal), face) <= 0.0)
+        .count()
+}
+
 /// A line in the scene's frame.
 #[derive(Clone, Copy, Debug)]
 struct Axis {
@@ -745,6 +754,8 @@ struct RoundLight {
     walls: usize,
     radii_mm: Vec<i64>,
     worst_wall_deg: f64,
+    /// Corners of those walls that face the axis: the inside of a shaft or a hollow body.
+    inner_wall_corners: usize,
     /// Triangles square to the axis between it and those walls: caps, discs, flange faces, slabs.
     caps: usize,
     worst_cap_deg: f64,
@@ -814,6 +825,11 @@ fn round_light(tris: &[[LitCorner; 3]], axis: Axis) -> RoundLight {
         out.walls += members.len();
         for i in members {
             out.worst_wall_deg = out.worst_wall_deg.max(axis.off_radial_deg(&tris[i]));
+            let face = face_normal(&tris[i]);
+            out.inner_wall_corners += tris[i]
+                .iter()
+                .filter(|c| dot(face, axis.radial(wide(c.pos))) < 0.0)
+                .count();
         }
     }
     let on_a_wall_or_the_axis = |q: [f64; 3]| {
@@ -880,8 +896,10 @@ fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
     };
     let (mut wall, mut beside_the_valve, mut flat) = (0usize, 0usize, 0usize);
     let (mut worst_wall, mut worst_flat): (f64, f64) = (0.0, 0.0);
+    let mut facing_away = 0usize;
     for cell in 0..scene.batches.len() {
         for t in scene.near_mesh(cell).lit_triangles() {
+            facing_away += corners_facing_away(&t);
             match wall_of(&t) {
                 Some((code, axis, _, _)) => {
                     wall += 1;
@@ -906,6 +924,10 @@ fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
     assert!(
         worst_flat <= SMOOTH_TOLERANCE_DEG,
         "a joint corner is lit {worst_flat:.2}° off its face"
+    );
+    assert_eq!(
+        facing_away, 0,
+        "corners of the near pipes lit from the other side of their face"
     );
 }
 
@@ -965,12 +987,24 @@ fn ca02_the_round_fallback_pieces_are_lit_radially_and_their_caps_flat() {
             "{code}: a cap corner is lit {:.2}° off its face ({light:?})",
             light.worst_cap_deg
         );
+        let facing_away: usize = tris.iter().map(corners_facing_away).sum();
+        assert_eq!(
+            facing_away, 0,
+            "{code}: corners lit from the other side of their face ({light:?})"
+        );
+        if code == "PZ-301" {
+            assert!(
+                light.inner_wall_corners > 0,
+                "PZ-301: its shaft has no inner wall to light ({light:?})"
+            );
+        }
     }
     let contact = scene.object_lit_triangles(object_of(&p, &scene, "TQ-001"), LOD_FULL);
     let worst = contact.iter().map(off_face_deg).fold(0.0, f64::max);
+    let facing_away: usize = contact.iter().map(corners_facing_away).sum();
     assert!(
-        !contact.is_empty() && worst <= SMOOTH_TOLERANCE_DEG,
-        "TQ-001: a corner of its walls is lit {worst:.2}° off its face"
+        !contact.is_empty() && worst <= SMOOTH_TOLERANCE_DEG && facing_away == 0,
+        "TQ-001: a corner of its walls is lit {worst:.2}° off its face, {facing_away} from behind"
     );
 }
 
