@@ -53,6 +53,9 @@ Cada una con su `.commit` (`2648786e…`). GPU: NVIDIA GeForce RTX 3060 Laptop (
   bridas conservan su arista. En el encuadre a 2,5 m no cae ninguna junta (van cada 6 m en PVC).
 - CPU (`02-vl110-cerca-cpu.png`, «228 malla»): el mismo tubo y la misma válvula, sombreados por cara
   (bandas longitudinales), con la válvula en el tinte de selección del pintor.
+- GPU a 12 m (`02-vl110-junta-12m-gpu.png`, `--distancia 12`, «624 malla», binarios release de
+  `2648786e`, sin cambios de `src/` hasta su `.commit`): tres juntas de TB-110/TB-111 se ven como
+  collares con su arista viva, y el tubo entre ellas sigue liso, con el brillo continuo a lo largo.
 
 Pendiente: aprobación de Jonnathan.
 
@@ -65,4 +68,8 @@ Pendiente: aprobación de Jonnathan.
   redonda de TQ-002 y comprueba que TQ-001 conserva la normal de cara en todas sus esquinas.
 - `scripts/mutar.ps1 -Solo` con `pared-de-tubo-cercano-facetada`, `tapa-de-barra-con-normal-radial` y
   `escena-sin-normal-por-esquina`: las tres detectadas.
+- H2 del adversario: las dos pruebas exigen además que la normal de cada esquina mire al lado de su
+  cara (producto escalar > 0), y que PZ-301 tenga esquinas de pared interior. Rojo visto con la
+  mutación `pared-interior-iluminada-por-dentro` aplicada a mano (PZ-301: 192 esquinas interiores
+  iluminadas por dentro); `scripts/mutar.ps1 -Solo pared-interior-iluminada-por-dentro`: detectada.
 - `scripts/check.ps1` (rápido) en verde: 13,0 min.
