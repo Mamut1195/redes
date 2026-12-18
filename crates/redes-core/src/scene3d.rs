@@ -311,6 +311,16 @@ impl BatchGrid {
         };
         axis(y, 1) * GRID_SIDE + axis(x, 0)
     }
+
+    /// The cell every triangle inside the box from `lo` to `hi` falls in, if it is one: the box,
+    /// a millimetre wider for the rounding of a centroid, lies in a single cell.
+    fn cell_holding(&self, lo: [f32; 3], hi: [f32; 3]) -> Option<usize> {
+        const MARGIN_M: f32 = 1e-3;
+        let point = |x: f32, y: f32| [[x, y, 0.0]; 3];
+        let low = self.cell_of(&point(lo[0] - MARGIN_M, lo[1] - MARGIN_M));
+        let high = self.cell_of(&point(hi[0] + MARGIN_M, hi[1] + MARGIN_M));
+        (low == high).then_some(low)
+    }
 }
 
 /// The near pipes of one cell, in buffers of their own (the indices count from its first
@@ -1191,7 +1201,9 @@ impl Builder {
 
     /// The near pipes of each cell of `grid`, counted without keeping a triangle: each stretch
     /// is drawn at the painter's full level only to see which cells its triangles fall in. The
-    /// stretches that draw anything are kept for [`Scene::near_mesh`].
+    /// stretches that draw anything are kept for [`Scene::near_mesh`]. A ball joint that falls in
+    /// one cell whole is counted without drawing it: a network that turns at every vertex built
+    /// one sphere per turn here only to count it (ADV-04-01).
     fn count_near_cells(&mut self, grid: &BatchGrid, runs: Vec<PipeRun>) -> Vec<NearCell> {
         let empty = NearCell {
             triangles: 0,
@@ -1199,20 +1211,41 @@ impl Builder {
             runs: Vec::new(),
         };
         let mut cells = vec![empty; GRID_SIDE * GRID_SIDE];
+        let joint_triangles = std::sync::OnceLock::new();
         for run in runs {
             let index = self.near_runs.len() as u32;
-            let mesh = run.mesh(NEAR_PIPE_LOD);
-            for t in &mesh.tris {
-                let cell = &mut cells[grid.cell_of(&t.p)];
-                cell.triangles += 1;
-                for p in t.p {
-                    cell.bounds.include(p);
+            let mut count = |cell: usize, corners: &[[f32; 3]], triangles: u32| {
+                let cell = &mut cells[cell];
+                cell.triangles += triangles;
+                for p in corners {
+                    cell.bounds.include(*p);
                 }
                 if cell.runs.last() != Some(&index) {
                     cell.runs.push(index);
                 }
+            };
+            let pipe = run.pipe_mesh(NEAR_PIPE_LOD);
+            for t in &pipe.tris {
+                count(grid.cell_of(&t.p), &t.p, 1);
             }
-            if !mesh.is_empty() {
+            let mut draws = !pipe.is_empty();
+            if let Some((lo, hi)) = run.ball_joint_box() {
+                match grid.cell_holding(lo, hi) {
+                    Some(cell) => {
+                        let n = *joint_triangles
+                            .get_or_init(|| run.ball_joint().map_or(0, |j| j.len() as u32));
+                        count(cell, &[lo, hi], n);
+                        draws |= n > 0;
+                    }
+                    None => {
+                        for t in run.ball_joint().iter().flat_map(|j| &j.tris) {
+                            count(grid.cell_of(&t.p), &t.p, 1);
+                            draws = true;
+                        }
+                    }
+                }
+            }
+            if draws {
                 self.near_runs.push(run);
             }
         }
@@ -1828,6 +1861,41 @@ fn group_by_prototype(scene: &Scene, chosen: &[u32]) -> Grouped {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ADV-04-01: a ball joint whole in one cell is counted there without drawing it, and one
+    /// across two cells is counted triangle by triangle, as `near_mesh` builds it: each cell
+    /// counts the near triangles it will build.
+    #[test]
+    fn a_ball_joint_across_two_cells_is_counted_where_it_is_built() {
+        let mut extent = Aabb::EMPTY;
+        extent.include([0.0, 0.0, 0.0]);
+        extent.include([256.0, 256.0, 0.0]);
+        let grid = BatchGrid::over(&extent);
+        for to_x in [8.0, 16.0] {
+            let run = PipeRun {
+                from: crate::geom::P3::new(to_x - 4.0, 8.0, 0.0),
+                to: crate::geom::P3::new(to_x, 8.0, 0.0),
+                outer_diameter_m: 0.5,
+                colour: crate::parts::Material::new(0.5, 0.5, 0.5),
+                material: Arc::from(""),
+                ball_joint_at_end: true,
+            };
+            let mut built = vec![0u32; GRID_SIDE * GRID_SIDE];
+            for t in &run.mesh(NEAR_PIPE_LOD).tris {
+                built[grid.cell_of(&t.p)] += 1;
+            }
+            let counted: Vec<u32> = Builder::default()
+                .count_near_cells(&grid, vec![run])
+                .iter()
+                .map(|c| c.triangles)
+                .collect();
+            assert_eq!(counted, built, "joint at x = {to_x}");
+            assert_eq!(
+                built.iter().filter(|&&n| n > 0).count(),
+                (to_x == 16.0) as usize + 1
+            );
+        }
+    }
 
     fn manhole() -> crate::model::Node {
         let p = crate::demo::project().unwrap();

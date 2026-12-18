@@ -176,30 +176,48 @@ pub struct PipeRun {
     pub colour: parts::Material,
     /// `attrs.material` of its link: it sets the spacing of the joints.
     pub material: Arc<str>,
-    /// Whether the pipe turns at its end, which a ball joint caps (VR-05).
+    /// Whether the pipe turns at its end, which a ball joint caps at [`NEAR_PIPE_LOD`] (VR-05).
     pub ball_joint_at_end: bool,
 }
 
 impl PipeRun {
-    /// Its pipe at `lod` ([`NEAR_PIPE_LOD`]: twelve sides and joints; 1: six sides; 0: three).
+    /// Its pipe at `lod` ([`NEAR_PIPE_LOD`]: twelve sides, joints and the ball joint of its turn;
+    /// 1: six sides; 0: three). The simple and the far level carry no ball joint (ADV-04-01): the
+    /// mitre it caps is millimetres from there, and a joint per turn would not fit the GPU.
     pub fn mesh(&self, lod: u8) -> parts::Mesh {
-        let mut mesh = parts::tuberia_de_material(
+        let mut mesh = self.pipe_mesh(lod);
+        if lod >= NEAR_PIPE_LOD
+            && let Some(joint) = self.ball_joint()
+        {
+            mesh.extend(joint);
+        }
+        mesh
+    }
+
+    /// Its pipe at `lod` without the ball joint.
+    pub fn pipe_mesh(&self, lod: u8) -> parts::Mesh {
+        parts::tuberia_de_material(
             self.from,
             self.to,
             self.outer_diameter_m,
             lod,
             self.colour,
             &self.material,
-        );
-        if self.ball_joint_at_end {
-            mesh.extend(parts::ball_joint(
-                self.to,
-                self.outer_diameter_m,
-                lod,
-                self.colour,
-            ));
-        }
-        mesh
+        )
+    }
+
+    /// The ball joint that caps the turn at its end, as [`NEAR_PIPE_LOD`] draws it (VR-05).
+    pub fn ball_joint(&self) -> Option<parts::Mesh> {
+        self.ball_joint_at_end
+            .then(|| parts::ball_joint(self.to, self.outer_diameter_m, NEAR_PIPE_LOD, self.colour))
+    }
+
+    /// The box its ball joint fills, if it has one: the sphere's, around the end.
+    pub fn ball_joint_box(&self) -> Option<([f32; 3], [f32; 3])> {
+        let radius = self.outer_diameter_m * 0.5;
+        let c = [self.to.x as f32, self.to.y as f32, self.to.z as f32];
+        self.ball_joint_at_end
+            .then(|| (c.map(|v| v - radius), c.map(|v| v + radius)))
     }
 }
 

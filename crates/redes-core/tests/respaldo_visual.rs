@@ -1314,8 +1314,9 @@ fn cells_at(scene: &Scene, level: Lod) -> Vec<[[f32; 3]; 3]> {
 }
 
 /// CA-07: on the GPU, every vertex of TB-003 where the pipe turns more than 0.5° carries a ball
-/// joint of the drawn outer diameter centred on it, in the simple and the near level of its cell;
-/// the far level carries none, nor does a vertex that turns 0.5° or less.
+/// joint of the drawn outer diameter centred on it, in the near level of its cell; the simple and
+/// the far level carry none (ADV-04-01: a mitre of millimetres does not show from there, and a
+/// joint per turn would not fit the GPU), nor does a vertex that turns 0.5° or less.
 #[test]
 fn ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu() {
     let p = unbaked_chain();
@@ -1337,10 +1338,7 @@ fn ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu() 
         cells_at(&scene, LOD_FULL),
     );
     for &i in &joints {
-        assert!(
-            on_sphere(&simple, axis[i], radius) >= 24,
-            "vertex {i}, simple"
-        );
+        assert_eq!(on_sphere(&simple, axis[i], radius), 0, "vertex {i}, simple");
         assert!(on_sphere(&near, axis[i], radius) >= 100, "vertex {i}, near");
         assert_eq!(on_sphere(&coarse, axis[i], radius), 0, "vertex {i}, far");
     }
@@ -1352,6 +1350,34 @@ fn ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu() 
             "straight vertex {i}"
         );
     }
+    // The near triangles each cell counts at load (a joint whole in one cell without drawing it)
+    // are the ones it builds, and its box holds them.
+    for (cell, batch) in scene.batches.iter().enumerate() {
+        let built = scene.near_mesh(cell).triangles();
+        assert_eq!(batch.near_triangles as usize, built.len(), "cell {cell}");
+        for corner in built.iter().flatten() {
+            assert!(
+                (0..3).all(|k| batch.bounds.min[k] - 1e-3 <= corner[k]
+                    && corner[k] <= batch.bounds.max[k] + 1e-3),
+                "cell {cell}: {corner:?} outside its box"
+            );
+        }
+    }
+    // CA-08: from 3 m, as the capture of the turn looks at it, the cells there are drawn near and
+    // carry the joint.
+    let at = axis[joints[0]];
+    let mut memory = LodMemory::default();
+    let shot = camera([at.x, at.y, at.z], 3.0);
+    let close = settled_plan(&scene, &shot, SceneDetail::REFERENCE, None, &mut memory);
+    let drawn_near: Vec<[[f32; 3]; 3]> = close
+        .near_draws
+        .iter()
+        .flat_map(|d| scene.batch_triangles(d.cell, LOD_FULL))
+        .collect();
+    assert!(
+        on_sphere(&drawn_near, at, radius) >= 100,
+        "at 3 m the turn is not drawn near"
+    );
     eprintln!(
         "{BENT}: {} inner vertices, joints at {joints:?}",
         axis.len() - 2
@@ -1421,10 +1447,10 @@ fn ca07_a_pipe_laid_with_a_baked_segment_has_no_ball_joint() {
 /// out a few ulps apart between a debug and a release build (the same in every run of each), so
 /// it has one fingerprint per profile instead of a line in the snapshot. Re-seeded in VR-05
 /// (ticket 03, CA-06): the pipes reaching the fallback fittings stop at their mouths and the legs
-/// of those fittings cover their pipes; no other line moved. Re-seeded in VR-05 (ticket 04,
-/// CA-07): a ball joint at each vertex where a pipe turns more than 0.5°; no other line moved.
-const GLB_DEBUG: &str = "5d4a06aacaa3465ba706fcff46ff3cb47f8b3fb8eb2932aedf054f29cfa91e02";
-const GLB_RELEASE: &str = "80eab87de8e9eb8819c5eb81b1ca7a035fb3cd0eb8023533277241777f015e9f";
+/// of those fittings cover their pipes; no other line moved. Ticket 04 (CA-07) does not move it:
+/// the export draws the six-sided level, and the ball joints live only in the near one (ADV-04-01).
+const GLB_DEBUG: &str = "a21ec1aacf8464afbb0012c1a378e9355648c1ed8c2c2e90286c66c1649f5aed";
+const GLB_RELEASE: &str = "5a5d8b4a5f5d902c17572293077534feaf080006ca3e96ca94a0e8953bbdcded";
 
 /// CA-05, CA-19: the fingerprint of every output of the unbaked chain. The level of detail of
 /// the 3D view is presentation (D21): drawing the pipes nearer never moves one of these.

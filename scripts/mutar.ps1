@@ -1075,19 +1075,69 @@ $mutaciones = @(
     @{
         Nombre = "rotula-en-vertices-rectos"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = '\(!crate::routing::runs_straight\(turn_deg\)\)\.then_some\(k \+ 1\)'
-        Reemplazo = 'turn_deg.is_finite().then_some(k + 1)'
+        Patron = '\(!crate::routing::runs_straight\(turn_deg\)\)\.then_some\(w\[1\]\)'
+        Reemplazo = 'turn_deg.is_finite().then_some(w[1])'
         Prueba = "a_ball_joint_caps_only_the_vertices_that_turn_more_than_straight_on"
         Que = "la rotula va tambien en los vertices que no giran: sin umbral de 0,5 grados (VR-05, CA-07)"
     },
     @{
         Nombre = "rotula-en-el-nivel-lejano"
-        Archivo = "crates/redes-core/src/parts.rs"
-        Patron = '0 => return mesh,'
-        Reemplazo = '0 => (3, 2),'
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'if lod >= NEAR_PIPE_LOD'
+        Reemplazo = 'if lod != 1'
         Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
         Destino = "respaldo_visual"
         Que = "la rotula se dibuja tambien en el nivel lejano de las celdas (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "rotula-de-la-pieza-en-el-nivel-lejano"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = '0 => return mesh,'
+        Reemplazo = '0 => (3, 2),'
+        Prueba = "a_ball_joint_is_a_sphere_of_the_outer_diameter_looking_outward"
+        Que = "la esfera de la rotula tiene caras en el nivel lejano (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "rotula-en-el-nivel-simple"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'if lod >= NEAR_PIPE_LOD'
+        Reemplazo = 'if lod >= 1'
+        Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
+        Destino = "respaldo_visual"
+        Que = "la rotula va tambien en el nivel simple que se sube a la GPU: una red con quiebres no cabe (VR-05, CA-07, ADV-04-01)"
+    },
+    @{
+        Nombre = "rotula-doble-en-vertice-repetido"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = '<= SAME_POINT_M'
+        Reemplazo = '< 0.0'
+        Prueba = "a_repeated_vertex_gets_one_ball_joint"
+        Que = "un vertice repetido da dos rotulas o ninguna: la rotula y cambio_direccion no cuentan los mismos vertices (VR-05, ADV-04-02)"
+    },
+    @{
+        Nombre = "rotula-contada-de-menos"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'count\(cell, &\[lo, hi\], n\);'
+        Reemplazo = 'count(cell, &[lo, hi], n.saturating_sub(1));'
+        Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
+        Destino = "respaldo_visual"
+        Que = "la celda cuenta al cargar otros triangulos de rotula que los que arma de cerca (VR-05, ADV-04-01)"
+    },
+    @{
+        Nombre = "rotula-en-dos-celdas-contada-en-una"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '\(low == high\)\.then_some\(low\)'
+        Reemplazo = 'Some(low)'
+        Prueba = "a_ball_joint_across_two_cells_is_counted_where_it_is_built"
+        Que = "una rotula partida entre dos celdas se cuenta entera en una: la otra no sabe que la dibuja (VR-05, ADV-04-01)"
+    },
+    @{
+        Nombre = "pintor-sin-rotula-tras-una-linea"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if joint_at_start && t0 <= 0\.0 \{'
+        Reemplazo = 'if joint_at_start && t0 < 0.0 {'
+        Prueba = "the_painter_caps_a_turn_reached_by_a_stretch_drawn_as_a_line"
+        Que = "el pintor no dibuja la rotula si el tramo que llega al quiebre sale como linea (VR-05, ADV-04-04)"
     },
     @{
         Nombre = "rotula-del-dn-en-el-pintor"
@@ -1100,8 +1150,8 @@ $mutaciones = @(
     @{
         Nombre = "rotula-de-otro-diametro-en-la-escena"
         Archivo = "crates/redes-core/src/gltf.rs"
-        Patron = 'parts::ball_joint\(\r?\n\s+self\.to,\r?\n\s+self\.outer_diameter_m,'
-        Reemplazo = 'parts::ball_joint(self.to, self.outer_diameter_m * 0.95,'
+        Patron = 'parts::ball_joint\(self\.to, self\.outer_diameter_m, NEAR_PIPE_LOD'
+        Reemplazo = 'parts::ball_joint(self.to, self.outer_diameter_m * 0.95, NEAR_PIPE_LOD'
         Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
         Destino = "respaldo_visual"
         Que = "la escena GPU dibuja la rotula de otro diametro que el exterior del tubo (VR-05, CA-07)"
@@ -1109,8 +1159,8 @@ $mutaciones = @(
     @{
         Nombre = "pintor-sin-rotula"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'if ball_joint_at_end && t1 >= 1\.0 \{'
-        Reemplazo = 'if ball_joint_at_end && t1 > 1.0 {'
+        Patron = 'let mut joints = crate::pipe_layout::ball_joint_vertices\(traza\)\.peekable\(\);'
+        Reemplazo = 'let mut joints = std::iter::empty::<usize>().peekable(); let _ = &traza;'
         Prueba = "the_painter_caps_the_turn_of_a_pipe_with_its_ball_joint"
         Que = "el pintor no dibuja la rotula en el quiebre (VR-05, CA-07)"
     },

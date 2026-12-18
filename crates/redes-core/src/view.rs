@@ -1493,8 +1493,12 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
     // Los tubos se construyen en coordenadas LOCALES: con UTM en f32 el paso es ~1 m y la
     // sección colapsaría (los tubos se verían como cintas).
     let mut joints = crate::pipe_layout::ball_joint_vertices(traza).peekable();
+    // A turn whose joint the stretch coming in left undrawn: the next one draws it (ADV-04-04).
+    let mut joint_left: Option<usize> = None;
     for (i, w) in traza.windows(2).enumerate() {
+        let joint_at_start = joint_left.take() == Some(i);
         let ball_joint_at_end = joints.next_if_eq(&(i + 1)).is_some();
+        joint_left = ball_joint_at_end.then_some(i + 1);
         let wa = P3::new(w[0].x - cx.p.origin.x, w[0].y - cx.p.origin.y, w[0].z);
         let wb = P3::new(w[1].x - cx.p.origin.x, w[1].y - cx.p.origin.y, w[1].z);
         let a = cx.local(w[0]);
@@ -1554,9 +1558,13 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
         let link_material = l.get("material").and_then(|v| v.as_str()).unwrap_or("");
         let mut malla =
             crate::parts::tuberia_de_material(wa, wb, d_ext as f32, lod, mat, link_material);
-        // The joint caps the mitre where the pipe turns, when its vertex is in front (VR-05).
+        // The joint caps the mitre at a turn in front (VR-05), on its first stretch drawn as a tube.
+        if joint_at_start && t0 <= 0.0 {
+            malla.extend(crate::parts::ball_joint(wa, d_ext as f32, lod, mat));
+        }
         if ball_joint_at_end && t1 >= 1.0 {
             malla.extend(crate::parts::ball_joint(wb, d_ext as f32, lod, mat));
+            joint_left = None;
         }
         for tri in &malla.tris {
             // La malla ya está en local: se aplica solo la exageración vertical.
@@ -3303,23 +3311,19 @@ mod tests {
         assert!(tube_faces > 0, "the pipe vanished up close");
     }
 
-    /// CA-07: up close, the painter caps the turn of TB-003 with the ball joint of its outer
-    /// diameter centred on the vertex: every triangle of the joint is painted where it projects.
-    #[test]
-    fn the_painter_caps_the_turn_of_a_pipe_with_its_ball_joint() {
-        let p = crate::demo_cadena::cadena().unwrap();
-        let l = p.link_by_code("TB-003").unwrap();
+    /// The triangles of the level-2 ball joint at the inner vertex `i` of `code`'s drawn axis that
+    /// the painter paints where they project, seen from 3 m at `azimuth`; and how many it has.
+    fn painted_joint_triangles(p: &Project, code: &str, i: usize, azimuth: f32) -> (usize, usize) {
+        let l = p.link_by_code(code).unwrap();
         let mut axis = Vec::new();
-        crate::pipe_layout::drawn_axis(&p, l, &Default::default(), &mut axis);
-        let i = crate::pipe_layout::ball_joint_vertices(&axis)
-            .next()
-            .expect("a turn");
+        crate::pipe_layout::drawn_axis(p, l, &Default::default(), &mut axis);
         let at = P3::new(axis[i].x - p.origin.x, axis[i].y - p.origin.y, axis[i].z);
         let cam = Camera {
             viewport: [742.0, 714.0],
             target: [at.x, at.y, at.z],
             distance: 3.0,
             elevation: 30.0,
+            azimuth,
             z_scale: 1.0,
             ..Camera::default()
         };
@@ -3332,7 +3336,7 @@ mod tests {
             edificios: false,
             filter: Default::default(),
         };
-        let scene = build(&p, &cam, only_water, None);
+        let scene = build(p, &cam, only_water, None);
         let polys: Vec<&Vec<[f32; 2]>> = scene
             .prims
             .iter()
@@ -3363,7 +3367,43 @@ mod tests {
                 })
             })
             .count();
-        assert_eq!(painted, joint.len(), "joint triangles painted");
+        (painted, joint.len())
+    }
+
+    /// CA-07: up close, the painter caps the turn of TB-003 with the ball joint of its outer
+    /// diameter centred on the vertex: every triangle of the joint is painted where it projects.
+    #[test]
+    fn the_painter_caps_the_turn_of_a_pipe_with_its_ball_joint() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        let l = p.link_by_code("TB-003").unwrap();
+        let mut axis = Vec::new();
+        crate::pipe_layout::drawn_axis(&p, l, &Default::default(), &mut axis);
+        let i = crate::pipe_layout::ball_joint_vertices(&axis)
+            .next()
+            .expect("a turn");
+        let (painted, joint) = painted_joint_triangles(&p, "TB-003", i, Camera::default().azimuth);
+        assert_eq!(painted, joint, "joint triangles painted");
+    }
+
+    /// ADV-04-04: the ball joint is painted whichever of the two stretches at the turn is drawn as
+    /// a tube: here the one coming in is 300 m long and, seen from 3 m off its end, a line.
+    #[test]
+    fn the_painter_caps_a_turn_reached_by_a_stretch_drawn_as_a_line() {
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        let l = p
+            .links
+            .iter_mut()
+            .find(|l| l.code == "TB-003")
+            .expect("TB-003");
+        let start = l.path[0];
+        let (c, s) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+        let long = P3::new(start.x + 300.0, start.y, start.z);
+        let bent = P3::new(long.x + 6.0 * c, long.y + 6.0 * s, start.z);
+        l.path = vec![start, long, bent, P3::new(bent.x + 6.0, bent.y, start.z)];
+        for azimuth in [30.0, 120.0, 210.0, 300.0] {
+            let (painted, joint) = painted_joint_triangles(&p, "TB-003", 1, azimuth);
+            assert_eq!(painted, joint, "azimuth {azimuth}: joint triangles painted");
+        }
     }
 
     /// Council of 01/12 on F20-06: the exact stretch kept in front of the near plane, for both

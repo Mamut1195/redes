@@ -556,13 +556,32 @@ pub fn drawn_axis_local(p: &Project, link: &Link, anchors: &NodeAnchors) -> Vec<
 /// the pipe turns, in space, more than 0.5° (`routing::STRAIGHT_DEG`, the same «runs straight» as
 /// `cambio_direccion`). Without it the two straight pipes leave a mitre open there. Drawing only:
 /// the callers leave out the links laid with a baked segment, whose pieces draw the bend.
-pub fn ball_joint_vertices(axis: &[P3]) -> impl Iterator<Item = usize> + '_ {
+/// A repeated vertex counts once, as for the rule (ADV-04-02): its joint goes on the first copy.
+pub fn ball_joint_vertices(axis: &[P3]) -> impl Iterator<Item = usize> + use<> {
     let leg = |from: P3, to: P3| [to.x - from.x, to.y - from.y, to.z - from.z];
-    axis.windows(3).enumerate().filter_map(move |(k, w)| {
-        let turn_deg = crate::routing::angle_between(leg(w[0], w[1]), leg(w[1], w[2]));
-        (!crate::routing::runs_straight(turn_deg)).then_some(k + 1)
-    })
+    let mut distinct: Vec<usize> = Vec::with_capacity(axis.len());
+    for (i, q) in axis.iter().enumerate() {
+        let repeated = distinct.last().is_some_and(|&last| {
+            let d = leg(axis[last], *q);
+            (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() <= SAME_POINT_M
+        });
+        if !repeated {
+            distinct.push(i);
+        }
+    }
+    let joints: Vec<usize> = distinct
+        .windows(3)
+        .filter_map(|w| {
+            let [a, b, c] = [w[0], w[1], w[2]].map(|i| axis[i]);
+            let turn_deg = crate::routing::angle_between(leg(a, b), leg(b, c));
+            (!crate::routing::runs_straight(turn_deg)).then_some(w[1])
+        })
+        .collect();
+    joints.into_iter()
 }
+
+/// Two vertices of an axis closer than this are one (the tolerance of the rule's repeated points).
+const SAME_POINT_M: f64 = 1e-6;
 
 /// Moves the first and last vertex of a polyline inwards by a plan distance, so the pipe is born
 /// and dies at the node wall instead of crossing the node.
@@ -637,6 +656,30 @@ mod tests {
         assert_eq!(crate::routing::STRAIGHT_DEG, 0.5);
         assert_eq!(ball_joint_vertices(&axis[..2]).count(), 0);
         assert_eq!(ball_joint_vertices(&[]).count(), 0);
+    }
+
+    /// ADV-04-02: a repeated vertex is one vertex, as for `cambio_direccion`: `[a, b, b, c]` turning
+    /// 45° at `b` gets one ball joint, on the first `b`, and never two spheres on one point.
+    #[test]
+    fn a_repeated_vertex_gets_one_ball_joint() {
+        let axis = axis_turning(&[(45.0, false)]);
+        let (a, b, c) = (axis[0], axis[1], axis[2]);
+        assert_eq!(ball_joint_vertices(&[a, b, c]).collect::<Vec<_>>(), vec![1]);
+        assert_eq!(
+            ball_joint_vertices(&[a, b, b, c]).collect::<Vec<_>>(),
+            vec![1]
+        );
+        assert_eq!(
+            ball_joint_vertices(&[a, b, b, b, c]).collect::<Vec<_>>(),
+            vec![1]
+        );
+        let straight = axis_turning(&[(0.0, false)]);
+        let (d, e, f) = (straight[0], straight[1], straight[2]);
+        assert_eq!(ball_joint_vertices(&[d, e, e, f]).count(), 0);
+        assert_eq!(
+            ball_joint_vertices(&[a, a, b, c, c]).collect::<Vec<_>>(),
+            vec![2]
+        );
     }
 
     /// F20-07e: a baked pipe keeps the smooth normals of its round barrel.

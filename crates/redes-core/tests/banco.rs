@@ -493,3 +493,106 @@ fn banco_8k_accesorios_sin_recorridos_cuadraticos() {
         fallos.join("; ")
     );
 }
+
+/// GPU memory the whole 3D scene may ask for: the budget of the view (`scene3d::GPU_BUDGET`).
+const GPU_BUDGET_MB: f64 = 512.0;
+
+/// Most the bent comb may take to build over the straight one (release): ×1.05 measured with
+/// the joints counted without drawing them, ×3.2 when each was drawn to count it (ADV-04-01).
+const QUEBRADA_SOBRE_RECTA_MAX: f64 = 1.5;
+
+/// The 20k comb with every link laid as 11 straight stretches (10 inner vertices): along its chord,
+/// or with the odd vertices moved 0.2 m aside in plan, so that each inner vertex turns (~7.6°).
+fn comb_of_stretches(bent: bool) -> redes_core::model::Project {
+    use redes_core::geom::P3;
+    let mut p = comun::proyecto(20_000);
+    for l in p.links.iter_mut().filter(|l| !l.deleted) {
+        let (Some(&a), Some(&b)) = (l.path.first(), l.path.last()) else {
+            continue;
+        };
+        let length = (b.x - a.x).hypot(b.y - a.y).max(1e-6);
+        let aside = [-(b.y - a.y) / length, (b.x - a.x) / length];
+        l.path = (0..=11)
+            .map(|k| {
+                let t = k as f64 / 11.0;
+                let shift = if bent && k % 2 == 1 && k < 11 {
+                    0.2
+                } else {
+                    0.0
+                };
+                P3::new(
+                    a.x + (b.x - a.x) * t + aside[0] * shift,
+                    a.y + (b.y - a.y) * t + aside[1] * shift,
+                    a.z + (b.z - a.z) * t,
+                )
+            })
+            .collect();
+    }
+    p
+}
+
+/// The GPU scene of one comb of stretches: build time (median of `times`), MB asked for, MB
+/// uploaded, its warning, and the time to build the near pipes of every cell.
+struct StretchScene {
+    build_ms: f64,
+    requested_mb: f64,
+    uploaded_mb: f64,
+    warning: Option<String>,
+    near_ms: f64,
+}
+
+fn stretch_scene(p: &redes_core::model::Project, times: usize) -> StretchScene {
+    let build_ms = mediana_ms(times, || {
+        std::hint::black_box(comun::gpu_scene(p));
+    });
+    let scene = comun::gpu_scene(p);
+    let t0 = std::time::Instant::now();
+    for cell in 0..scene.batches.len() {
+        std::hint::black_box(scene.near_mesh(cell));
+    }
+    let mb = |b: u64| b as f64 / (1024.0 * 1024.0);
+    StretchScene {
+        build_ms,
+        requested_mb: mb(scene.requested_bytes),
+        uploaded_mb: mb(scene.gpu_bytes()),
+        warning: scene.warning.clone(),
+        near_ms: t0.elapsed().as_secs_f64() * 1e3,
+    }
+}
+
+/// VR-05 (ticket 04, ADV-04-01): 20 000 links of 10 inner vertices that all turn fit the GPU
+/// budget without a warning, as the same links laid straight do: the ball joints that cap the
+/// turns live only in the near pipes a cell builds when the camera comes close, never in the
+/// meshes the scene uploads. With a joint in the simple level the bent comb asked for 859 MB and
+/// left 98 of its 272 meshes undrawn (`evidencia/04-adversario.md`).
+#[test]
+fn banco_20k_tramos_quebrados_caben_en_la_gpu() {
+    let times = if cfg!(debug_assertions) { 1 } else { 3 };
+    let straight = stretch_scene(&comb_of_stretches(false), times);
+    let bent = stretch_scene(&comb_of_stretches(true), times);
+    for (name, s) in [("recta", &straight), ("quebrada", &bent)] {
+        println!(
+            "20k tramos × 11 tramos rectos, {name}: armado {:.1} ms, GPU pedida {:.1} MB, subida {:.1} MB, aviso {:?}, near_mesh de todas las celdas {:.1} ms",
+            s.build_ms, s.requested_mb, s.uploaded_mb, s.warning, s.near_ms
+        );
+    }
+    let mut fallos = Vec::new();
+    for (name, s) in [("recta", &straight), ("quebrada", &bent)] {
+        if s.requested_mb > GPU_BUDGET_MB {
+            fallos.push(format!(
+                "la red {name} pide {:.1} MB de GPU (presupuesto {GPU_BUDGET_MB} MB)",
+                s.requested_mb
+            ));
+        }
+        if let Some(aviso) = &s.warning {
+            fallos.push(format!("la red {name} no cabe: {aviso}"));
+        }
+    }
+    let ratio = bent.build_ms / straight.build_ms.max(0.01);
+    if !cfg!(debug_assertions) && ratio > QUEBRADA_SOBRE_RECTA_MAX {
+        fallos.push(format!(
+            "la red quebrada tarda ×{ratio:.2} lo de la recta en armarse (máximo ×{QUEBRADA_SOBRE_RECTA_MAX})"
+        ));
+    }
+    assert!(fallos.is_empty(), "{}", fallos.join("; "));
+}
