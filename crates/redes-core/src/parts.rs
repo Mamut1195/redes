@@ -1080,25 +1080,45 @@ pub fn fitting_leg_m(
     dn_mm: u32,
     branches_angle_deg: f32,
     declared_bend_radius_m: Option<f64>,
+    pipe_outer_m: Option<f32>,
 ) -> Option<f32> {
     match tipo {
-        "codo" => Some(bend_layout(dn_mm, branches_angle_deg, declared_bend_radius_m).mouth_m),
+        "codo" => Some(
+            bend_layout(
+                dn_mm,
+                branches_angle_deg,
+                declared_bend_radius_m,
+                fitting_body_radius_m(dn_mm, pipe_outer_m),
+            )
+            .mouth_m,
+        ),
         _ => FITTINGS_WITH_MOUTHS
             .contains(&tipo)
             .then(|| leg_of_dn(dn_mm)),
     }
 }
 
+/// The drawn outer radius of each leg of a fallback fitting of `dn_mm` whose widest pipe is drawn
+/// `pipe_outer_m` across: [`FITTING_BODY_OVER_PIPE`] times the pipe's, never thinner than its
+/// proportion of the DN.
+pub fn fitting_body_radius_m(dn_mm: u32, pipe_outer_m: Option<f32>) -> f32 {
+    let by_dn = (dn_mm as f32 / 1000.0).max(0.02) * 0.55;
+    let over_pipe = pipe_outer_m.map_or(0.0, |d| d * 0.5 * FITTING_BODY_OVER_PIPE);
+    by_dn.max(over_pipe)
+}
+
 /// Where the radius a fallback bend is drawn with comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BendRadius {
-    /// Its declared `radio_curvatura`.
+    /// Its declared `radio_curvatura`, as declared (decisión de Jonnathan del 18/12, D22).
     Declared,
     /// [`BEND_RADIUS_DN`] times its DN: it declares none, or one that is not a positive number.
     Proportion,
-    /// Its declared one would run each arm past [`BEND_MAX_ARM_DN`] times its DN: tightened so
-    /// it does not.
-    Tightened,
+    /// [`BEND_RADIUS_DN`] times its DN: its declared one draws no piece, being smaller than the
+    /// drawn outer radius of the bend, its legs folding back on each other (a 180° turn, with no
+    /// arc tangent to both from its vertex) or its arc not fitting a drawing (`f32`). The declared
+    /// value is not touched.
+    Impossible,
 }
 
 /// How a fallback bend is laid out (VR-05, CA-21).
@@ -1118,37 +1138,53 @@ pub struct BendLayout {
 pub const BEND_RADIUS_DN: f32 = 1.0;
 /// Straight socket from the arc to each mouth, in DN (`socket_length_dn` of the same recipe).
 pub const BEND_SOCKET_DN: f32 = 0.6;
-/// Longest tangent of an arm, in DN (`max_arm_dn` of the same recipe, docs/familias/F17-05).
+/// Longest tangent of an arm of the proportion, in DN (`max_arm_dn` of the same recipe,
+/// docs/familias/F17-05): the recipe's rule for its own shape radius, never for a declared one.
 pub const BEND_MAX_ARM_DN: f32 = 3.0;
 
-/// The layout of a fallback bend of `dn_mm` whose legs meet at `branches_angle_deg`.
+/// The layout of a fallback bend of `dn_mm` whose legs meet at `branches_angle_deg` and whose
+/// body is `body_radius_m` thick ([`fitting_body_radius_m`]). A declared radius is drawn as
+/// declared, however long its arms (decisión de Jonnathan del 18/12, ADV-09-04).
 pub fn bend_layout(
     dn_mm: u32,
     branches_angle_deg: f32,
     declared_radius_m: Option<f64>,
+    body_radius_m: f32,
 ) -> BendLayout {
     let d = f64::from(dn_mm).max(20.0) / 1000.0;
     let half = bend_deflection_rad(branches_angle_deg) * 0.5;
-    let (mut radius_m, mut radius) = match declared_radius_m.filter(|r| r.is_finite() && *r > 0.0) {
-        Some(r) => (r, BendRadius::Declared),
-        None => (f64::from(BEND_RADIUS_DN) * d, BendRadius::Proportion),
-    };
-    let max_arm = f64::from(BEND_MAX_ARM_DN) * d;
-    let mut tangent_m = radius_m * half.tan();
-    // Near a U-turn, or with a huge radius, the tangent runs away: the bend tightens so an arm
-    // never passes `BEND_MAX_ARM_DN`, as the elbow recipe does.
-    if !(tangent_m <= max_arm) {
-        tangent_m = max_arm;
-        radius_m = max_arm / half.tan();
-        if radius == BendRadius::Declared {
-            radius = BendRadius::Tightened;
-        }
-    }
-    BendLayout {
+    let laid = |radius_m: f64, tangent_m: f64, radius: BendRadius| BendLayout {
         radius_m: radius_m as f32,
         radius,
         tangent_m: tangent_m as f32,
         mouth_m: (tangent_m + f64::from(BEND_SOCKET_DN) * d) as f32,
+    };
+    let drawable = |r: f64| {
+        r >= f64::from(body_radius_m)
+            && half < std::f64::consts::FRAC_PI_2
+            && [r, r * half.tan(), r / half.cos()]
+                .iter()
+                .all(|v| (*v as f32).is_finite())
+    };
+    match declared_radius_m.filter(|r| r.is_finite() && *r > 0.0) {
+        Some(r) if drawable(r) => laid(r, r * half.tan(), BendRadius::Declared),
+        declared => {
+            let radius = if declared.is_some() {
+                BendRadius::Impossible
+            } else {
+                BendRadius::Proportion
+            };
+            // Near a U-turn the tangent of the proportion runs away: it stops at
+            // `BEND_MAX_ARM_DN`, as the elbow recipe draws its own shape.
+            let max_arm = f64::from(BEND_MAX_ARM_DN) * d;
+            let radius_m = f64::from(BEND_RADIUS_DN) * d;
+            let tangent_m = radius_m * half.tan();
+            if tangent_m <= max_arm {
+                laid(radius_m, tangent_m, radius)
+            } else {
+                laid(max_arm / half.tan(), max_arm, radius)
+            }
+        }
     }
 }
 
@@ -1280,11 +1316,12 @@ fn push_outward_wall(mesh: &mut Mesh, p: [[f32; 3]; 3], n: [[f32; 3]; 3], m: Mat
     let outward: f32 = (0..3)
         .map(|k| cross[k] * (n[0][k] + n[1][k] + n[2][k]))
         .sum();
-    if outward >= 0.0 {
-        mesh.round_tri(p, n, m);
+    let (p, n) = if outward >= 0.0 {
+        (p, n)
     } else {
-        mesh.round_tri([p[0], p[2], p[1]], [n[0], n[2], n[1]], m);
-    }
+        ([p[0], p[2], p[1]], [n[0], n[2], n[1]])
+    };
+    mesh.round_tri(p, n, m);
 }
 
 /// Where each leg of a fallback fitting points in plan, in the piece's own frame, as [`accesorio`]
@@ -1318,17 +1355,23 @@ pub fn accesorio(
 ) -> Mesh {
     let d = (dn_mm as f32 / 1000.0).max(0.02);
     let r = d * 0.55;
-    let largo = fitting_leg_m(tipo, dn_mm, branches_angle_deg, declared_bend_radius_m)
-        .unwrap_or_else(|| leg_of_dn(dn_mm));
+    let largo = fitting_leg_m(
+        tipo,
+        dn_mm,
+        branches_angle_deg,
+        declared_bend_radius_m,
+        pipe_outer_m,
+    )
+    .unwrap_or_else(|| leg_of_dn(dn_mm));
     // Every leg covers the pipe drawn into its mouth, so no pipe shows through the body (VR-05).
     let over_pipe = pipe_outer_m.map_or(0.0, |d| d * 0.5 * FITTING_BODY_OVER_PIPE);
-    let leg = r.max(over_pipe);
+    let leg = fitting_body_radius_m(dn_mm, pipe_outer_m);
     let caras = if lod >= 2 { 12 } else { 8 };
     let mut mesh = Mesh::default();
 
     match tipo {
         "codo" => {
-            let layout = bend_layout(dn_mm, branches_angle_deg, declared_bend_radius_m);
+            let layout = bend_layout(dn_mm, branches_angle_deg, declared_bend_radius_m, leg);
             mesh.extend(bend_body(layout, branches_angle_deg, leg, caras, lod, PVC));
         }
         "tee" => {
@@ -2217,7 +2260,9 @@ mod tests {
                 (span - deflection).abs() < 0.5,
                 "{case}: the arc sweeps {span:.2}°, the bend turns {deflection}°"
             );
-            let mouth = f64::from(fitting_leg_m("codo", 160, branches as f32, declared).unwrap());
+            let mouth = f64::from(
+                fitting_leg_m("codo", 160, branches as f32, declared, Some(0.16)).unwrap(),
+            );
             let tangent = radius * (deflection / 2.0f64).to_radians().tan();
             assert!(
                 (mouth - tangent - 0.6 * 0.16).abs() < 1e-5,
@@ -2256,12 +2301,15 @@ mod tests {
     }
 
     /// CA-21 (FIA): a `radio_curvatura` that is not a positive number draws the proportion, as no
-    /// radius does; one so large that an arm would pass three DN is tightened (the recipe's rule);
-    /// no angle of the legs, a U-turn or a straight run among them, gives a vertex that is not
+    /// radius does; a declared one is drawn as declared however long its arms (ADV-09-04), unless
+    /// it draws no piece (a U-turn, or an arc that does not fit a drawing): then one DN, as the
+    /// proportion, whose arms near a U-turn stop at three DN (the recipe's rule for its own shape).
+    /// No angle of the legs, a U-turn or a straight run among them, gives a vertex that is not
     /// finite, and the mouth stays where the mesh ends.
     #[test]
     fn a_bend_radius_that_cannot_be_drawn_never_breaks_the_bend() {
         let corners = |m: &Mesh| m.tris.iter().map(|t| t.p).collect::<Vec<_>>();
+        let body = fitting_body_radius_m(160, None);
         for branches in [90.0f32, 45.0, 135.0] {
             let proportion = accesorio("codo", 160, branches, None, None, 2);
             for bad in [0.0, -0.2, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
@@ -2272,60 +2320,175 @@ mod tests {
                     "{branches}°, radius {bad}"
                 );
                 assert_eq!(
-                    bend_layout(160, branches, Some(bad)).radius,
+                    bend_layout(160, branches, Some(bad), body).radius,
                     BendRadius::Proportion
                 );
                 assert_eq!(
-                    fitting_leg_m("codo", 160, branches, Some(bad)),
-                    fitting_leg_m("codo", 160, branches, None)
+                    fitting_leg_m("codo", 160, branches, Some(bad), None),
+                    fitting_leg_m("codo", 160, branches, None, None)
                 );
             }
         }
-        for (branches, declared) in [
-            (90.0f32, Some(1e6)),
-            (90.0, Some(1e30)),
-            (0.0, None),
-            (0.5, Some(0.16)),
-            (180.0, Some(0.16)),
-            (179.9, None),
-            (-30.0, None),
-            (200.0, Some(0.2)),
+        let body = fitting_body_radius_m(160, Some(0.17));
+        for (branches, declared, drawn) in [
+            (90.0f32, Some(1e6), BendRadius::Declared),
+            (90.0, Some(1e30), BendRadius::Declared),
+            (90.0, Some(1e39), BendRadius::Impossible),
+            (0.0, None, BendRadius::Proportion),
+            (0.0, Some(0.16), BendRadius::Impossible),
+            (0.5, Some(0.16), BendRadius::Declared),
+            (180.0, Some(0.16), BendRadius::Declared),
+            (179.9, None, BendRadius::Proportion),
+            (-30.0, None, BendRadius::Proportion),
+            (200.0, Some(0.2), BendRadius::Declared),
         ] {
+            let case = format!("{branches}° {declared:?}");
+            let layout = bend_layout(160, branches, declared, body);
+            assert_eq!(layout.radius, drawn, "{case}");
+            if drawn == BendRadius::Declared {
+                let r = declared.unwrap();
+                let half = bend_deflection_rad(branches) * 0.5;
+                assert!(
+                    (f64::from(layout.radius_m) / r - 1.0).abs() < 1e-6
+                        && (f64::from(layout.tangent_m) - r * half.tan()).abs()
+                            <= 1e-6 * r * half.tan() + 1e-9,
+                    "{case}: drawn with {} m, tangent {} m",
+                    layout.radius_m,
+                    layout.tangent_m
+                );
+            } else {
+                assert!(
+                    layout.tangent_m <= BEND_MAX_ARM_DN * 0.16 + 1e-6,
+                    "{case}: tangent {}",
+                    layout.tangent_m
+                );
+            }
             for lod in [0, 1, 2] {
                 let mesh = accesorio("codo", 160, branches, declared, Some(0.17), lod);
-                assert!(!mesh.is_empty(), "{branches}° {declared:?}: nothing drawn");
+                assert!(!mesh.is_empty(), "{case}: nothing drawn");
                 for t in &mesh.tris {
                     assert!(
                         t.p.iter().flatten().all(|v| v.is_finite()),
-                        "{branches}° {declared:?} lod {lod}: a vertex is not finite"
+                        "{case} lod {lod}: a vertex is not finite"
                     );
                 }
-                let layout = bend_layout(160, branches, declared);
-                assert!(
-                    layout.tangent_m <= BEND_MAX_ARM_DN * 0.16 + 1e-6,
-                    "{branches}° {declared:?}: tangent {}",
-                    layout.tangent_m
-                );
-                let mouth = f64::from(fitting_leg_m("codo", 160, branches, declared).unwrap());
+                let mouth =
+                    f64::from(fitting_leg_m("codo", 160, branches, declared, Some(0.17)).unwrap());
                 let reach = reach_along(&mesh, [1.0, 0.0]);
-                // Legs almost together (a U-turn): the tightened arc is a knot of the body's
-                // radius at the end of its arm, which may pass the mouth by less than that radius.
-                let u_turn = f64::from(branches).to_radians().cos() > 0.9;
-                let tolerance = if u_turn { 0.17 * 0.575 } else { 1e-3 };
+                // Legs almost together drawn with one DN: the arc tightened to three DN arms is a
+                // knot of the body's radius at the end of its arm, which may pass the mouth by
+                // less than that radius. A declared arc far away reaches its mouth within the
+                // precision of an `f32`.
+                let knot =
+                    drawn != BendRadius::Declared && f64::from(branches).to_radians().cos() > 0.9;
+                let precision = 1e-3 + mouth * 1e-6;
+                let tolerance = if knot { 0.17 * 0.575 } else { precision };
                 assert!(
-                    reach >= mouth - 1e-3 && reach - mouth < tolerance,
-                    "{branches}° {declared:?} lod {lod}: reaches {reach:.4} m, mouth {mouth:.4} m"
+                    reach >= mouth - precision && reach - mouth < tolerance,
+                    "{case} lod {lod}: reaches {reach:.4} m, mouth {mouth:.4} m"
                 );
             }
         }
-        assert_eq!(
-            bend_layout(160, 90.0, Some(1e6)).radius,
-            BendRadius::Tightened
-        );
-        assert_eq!(
-            bend_layout(160, 90.0, Some(0.16)).radius,
-            BendRadius::Declared
-        );
+    }
+
+    /// The wall triangles of a fallback bend's curved part (within the sector of its arc of
+    /// `radius_m`) whose face looks toward the arc and not away from it: the inside of the wall
+    /// turned out, as a radius smaller than the body draws it.
+    fn walls_facing_their_arc(mesh: &Mesh, deflection_deg: f64, radius_m: f64) -> usize {
+        let half = (deflection_deg / 2.0).to_radians();
+        let branches = (180.0 - deflection_deg).to_radians();
+        let bisector = unit64([1.0 + branches.cos(), branches.sin(), 0.0]);
+        let centre = bisector.map(|v| v * radius_m / half.cos());
+        let tangent = radius_m * half.tan();
+        let from_centre = |p: [f64; 2]| unit64([p[0] - centre[0], p[1] - centre[1], 0.0]);
+        let e1 = from_centre([tangent, 0.0]);
+        let e2 = from_centre([tangent * branches.cos(), tangent * branches.sin()]);
+        mesh.tris
+            .iter()
+            .filter(|t| t.round.is_some())
+            .filter(|t| {
+                let c = [0, 1, 2]
+                    .map(|k| t.p.iter().map(|v| f64::from(v[k])).sum::<f64>() / 3.0 - centre[k]);
+                let e = unit64([c[0], c[1], 0.0]);
+                if angle64_deg(e, e1) + angle64_deg(e, e2) > deflection_deg + 0.05 {
+                    return false;
+                }
+                let off_the_arc = [c[0] - e[0] * radius_m, c[1] - e[1] * radius_m, c[2]];
+                dot64(face64(t), off_the_arc) < 0.0
+            })
+            .count()
+    }
+
+    /// CA-21 (ADV-09-04, decisión de Jonnathan del 18/12): a declared `radio_curvatura` is drawn
+    /// as declared, however long it makes the arms; the shape of the bend is the manufacturer's.
+    #[test]
+    fn a_declared_bend_radius_is_drawn_as_declared_however_long_its_arms() {
+        for (deflection, declared) in [(90.0, 0.5), (22.5, 2.0), (90.0, 5.0)] {
+            let branches = 180.0 - deflection;
+            let case = format!("{deflection}° radius {declared} m");
+            let body = fitting_body_radius_m(110, Some(0.11));
+            let layout = bend_layout(110, branches as f32, Some(declared), body);
+            assert_eq!(layout.radius, BendRadius::Declared, "{case}");
+            assert!(
+                (f64::from(layout.radius_m) - declared).abs() < 1e-6,
+                "{case}: drawn with {} m",
+                layout.radius_m
+            );
+            let mesh = accesorio("codo", 110, branches as f32, Some(declared), Some(0.11), 2);
+            let rho = 0.11 * 0.5 * f64::from(FITTING_BODY_OVER_PIPE);
+            let (count, worst, span) = on_the_torus(&mesh, deflection, declared, rho);
+            let bands = (deflection / 15.0f64).ceil() as usize;
+            assert!(
+                count >= 24 * bands,
+                "{case}: {count} triangles on the torus"
+            );
+            assert!(worst <= 1.0, "{case}: a torus corner lit {worst:.2}° off");
+            assert!(
+                (span - deflection).abs() < 0.5,
+                "{case}: the arc sweeps {span:.2}°"
+            );
+            let mouth = f64::from(
+                fitting_leg_m("codo", 110, branches as f32, Some(declared), Some(0.11)).unwrap(),
+            );
+            let tangent = declared * (deflection / 2.0f64).to_radians().tan();
+            assert!(
+                (mouth - tangent - 0.6 * 0.11).abs() < 1e-5,
+                "{case}: the mouth is {mouth:.4} m from the corner, tangent {tangent:.4} m"
+            );
+        }
+    }
+
+    /// CA-21 (ADV-09-05, decisión de Jonnathan del 18/12): a `radio_curvatura` smaller than the
+    /// drawn outer radius of the bend is a piece no one makes: the bend is drawn with one DN, as
+    /// without one (its notes say why), never turned inside out nor past its mouths.
+    #[test]
+    fn a_bend_radius_smaller_than_its_body_is_drawn_with_one_dn() {
+        let corners = |m: &Mesh| m.tris.iter().map(|t| t.p).collect::<Vec<_>>();
+        for deflection in [45.0f64, 90.0, 135.0] {
+            let branches = (180.0 - deflection) as f32;
+            for lod in [0, 1, 2] {
+                let case = format!("{deflection}° lod {lod}");
+                let mesh = accesorio("codo", 160, branches, Some(0.03), Some(0.16), lod);
+                let proportion = accesorio("codo", 160, branches, None, Some(0.16), lod);
+                assert_eq!(
+                    walls_facing_their_arc(&mesh, deflection, 0.16),
+                    0,
+                    "{case}: walls turned toward the arc"
+                );
+                let mouth = f64::from(
+                    fitting_leg_m("codo", 160, branches, Some(0.03), Some(0.16)).unwrap(),
+                );
+                let b = f64::from(branches).to_radians();
+                for leg in [[1.0, 0.0], [b.cos(), b.sin()]] {
+                    let reach = reach_along(&mesh, leg);
+                    assert!(
+                        (reach - mouth).abs() < 1e-4,
+                        "{case}: a leg reaches {reach:.4} m, its mouth is at {mouth:.4} m"
+                    );
+                }
+                assert_eq!(corners(&mesh), corners(&proportion), "{case}");
+            }
+        }
     }
 
     #[test]

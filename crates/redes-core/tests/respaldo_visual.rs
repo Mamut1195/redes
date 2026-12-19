@@ -1346,8 +1346,14 @@ fn ca21_the_bend_ax001_is_a_torus_sector_of_its_bend_radius() {
         sweep.1 - sweep.0
     );
     let mouth = f64::from(
-        redes_core::parts::fitting_leg_m("codo", 160, (180.0 - deflection) as f32, Some(radius))
-            .expect("a bend has mouths"),
+        redes_core::parts::fitting_leg_m(
+            "codo",
+            160,
+            (180.0 - deflection) as f32,
+            Some(radius),
+            redes_core::piece_inputs::connected_pipes(&p, n).widest_drawn_pipe_m(),
+        )
+        .expect("a bend has mouths"),
     );
     assert!(
         (mouth - (tangent + 0.6 * 0.16)).abs() < 1e-4,
@@ -1608,6 +1614,32 @@ fn ca07_a_pipe_laid_with_a_baked_segment_has_no_ball_joint() {
 /// their nearer mouths. The joint rings of CA-22 do not move it: that level has no joints.
 const GLB_DEBUG: &str = "726a16e7aa842f2a2a4487c5e82a3166bb0b09f9c73766b5ba72e757bf22f192";
 const GLB_RELEASE: &str = "54e80a7c26283a9b660f8a8ee557b8f210103afd3f4f2e909997902c9fa83057";
+
+/// The scene `redes exportar blender` writes for the unbaked chain (and the IFC builds on). Unlike
+/// the `.glb`, its vertices are rounded to 0.1 mm, so debug and release give the same text: one
+/// fingerprint, checked in both profiles when it was seeded. Seeded
+/// in the second pass of ticket 09 (ADV-09-03, CA-19): against the scene before ticket 09
+/// (`5ac599f2`) only the bends AX-001 and AX-003 (the curved bend of CA-21: 96 triangles each
+/// before, 216 and 144 now) and the trim of their pipes TB-201, TB-202, TB-204 and TB-205 (their
+/// mesh, the `ubicacion` of the two that start at a bend and their review axes) moved
+/// (`evidencia/09-despues.md`).
+const BLENDER_SCENE: &str = "6386abb2a7f2b7c2bda0801bf3575a8a94c6f73470c081b5dd9c06377385099c";
+
+/// CA-19, CA-21 (ADV-09-03): the Blender scene of the unbaked chain draws the same curved bend as
+/// the view; a fingerprint watches it.
+#[test]
+fn ca19_the_blender_scene_of_the_unbaked_chain_keeps_its_fingerprint() {
+    use redes_core::api::MemoryStorage;
+    use redes_core::api::escena_blender::{BlenderSceneRequest, blender_scene};
+    let p = unbaked_chain();
+    let scene = blender_scene(&p, &BlenderSceneRequest::default(), &MemoryStorage::new())
+        .expect("the scene");
+    assert_eq!(
+        fingerprint(scene.text.as_bytes()),
+        BLENDER_SCENE,
+        "the Blender scene"
+    );
+}
 
 /// CA-05, CA-19: the fingerprint of every output of the unbaked chain. The level of detail of
 /// the 3D view is presentation (D21): drawing the pipes nearer never moves one of these.

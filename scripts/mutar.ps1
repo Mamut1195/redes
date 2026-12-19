@@ -967,8 +967,8 @@ $mutaciones = @(
     @{
         Nombre = "accesorio-respaldo-cuerpo-del-dn"
         Archivo = "crates/redes-core/src/parts.rs"
-        Patron = 'let leg = r\.max\(over_pipe\);'
-        Reemplazo = 'let leg = r;'
+        Patron = 'by_dn\.max\(over_pipe\)'
+        Reemplazo = 'by_dn'
         Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
         Destino = "respaldo_visual"
         Que = "el cuerpo del accesorio sale del DN sin mirar el diametro exterior del tubo, que asoma (VR-05, CA-06)"
@@ -1119,7 +1119,23 @@ $mutaciones = @(
         Patron = 'mesh\.round_tri\(p, n, m\);'
         Reemplazo = 'mesh.tri(p[0], p[1], p[2], m);'
         Prueba = "ca21_a_bend_is_a_torus_sector_between_its_mouths"
-        Que = "la pared del codo curvo vuelve a la normal de su cara (VR-05, CA-21)"
+        Que = "la pared del codo curvo vuelve a la normal de su cara, en sus dos órdenes de vértices (VR-05, CA-21)"
+    },
+    @{
+        Nombre = "codo-con-tope-de-3-dn"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'Some\(r\) if drawable\(r\) => laid\(r, r \* half\.tan\(\), BendRadius::Declared\),'
+        Reemplazo = 'Some(r) if drawable(r) => { let arm = (r * half.tan()).min(f64::from(BEND_MAX_ARM_DN) * d); laid(arm / half.tan(), arm, BendRadius::Declared) }'
+        Prueba = "a_declared_bend_radius_is_drawn_as_declared_however_long_its_arms"
+        Que = "el radio_curvatura declarado vuelve a apretarse a brazos de 3 DN (VR-05, CA-21, ADV-09-04)"
+    },
+    @{
+        Nombre = "codo-con-radio-imposible"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'r >= f64::from\(body_radius_m\)'
+        Reemplazo = 'r > 0.0'
+        Prueba = "a_bend_radius_smaller_than_its_body_is_drawn_with_one_dn"
+        Que = "un radio_curvatura menor que el radio exterior del codo se dibuja tal cual, del revés (VR-05, CA-21, ADV-09-05)"
     },
     @{
         Nombre = "rotula-en-el-nivel-lejano"

@@ -111,6 +111,14 @@ pub struct ConnectedPipes {
     pub widest_drawn_pipe_mm: Option<u32>,
 }
 
+impl ConnectedPipes {
+    /// [`ConnectedPipes::widest_drawn_pipe_mm`] in metres, as the fallback fitting is drawn around
+    /// it: the piece, the trim of its pipes and its notes read the same body.
+    pub fn widest_drawn_pipe_m(&self) -> Option<f32> {
+        self.widest_drawn_pipe_mm.map(|mm| mm as f32 / 1000.0)
+    }
+}
+
 /// A turn in plan: mirror across the piece's own X axis first, then rotate counter-clockwise.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PlanTurn {
@@ -447,8 +455,14 @@ pub fn fallback_fitting_mouth_m(
         .any(|leg| dot(leg, toward) >= MOUTH_ALIGNMENT_DEG.to_radians().cos());
     along_a_leg
         .then(|| {
-            crate::parts::fitting_leg_m(&n.ty, dn, branches as f32, declared_bend_radius_m(n))
-                .map(f64::from)
+            crate::parts::fitting_leg_m(
+                &n.ty,
+                dn,
+                branches as f32,
+                declared_bend_radius_m(n),
+                pipes.widest_drawn_pipe_m(),
+            )
+            .map(f64::from)
         })
         .flatten()
 }
@@ -1085,7 +1099,9 @@ fn in_line_notes(n: &Node, pipes: ConnectedPipes) -> Vec<String> {
 
 /// A bend drawn curved (VR-05, CA-21) with a radius that is not its declared `radio_curvatura`.
 fn push_bend_radius_note(n: &Node, pipes: ConnectedPipes, notes: &mut Vec<String>) {
-    use crate::parts::{BEND_MAX_ARM_DN, BEND_RADIUS_DN, BendRadius, bend_layout};
+    use crate::parts::{
+        BEND_MAX_ARM_DN, BEND_RADIUS_DN, BendRadius, bend_layout, fitting_body_radius_m,
+    };
     if !is_bend(n) || missing_bend_angle(n, pipes) || is_flanged_fitting(n) {
         return;
     }
@@ -1094,7 +1110,8 @@ fn push_bend_radius_note(n: &Node, pipes: ConnectedPipes, notes: &mut Vec<String
     };
     let branches = bend_branches_angle_deg(n, pipes).unwrap_or_default() as f32;
     let declared = declared_bend_radius_m(n);
-    let layout = bend_layout(dn, branches, declared);
+    let body = fitting_body_radius_m(dn, pipes.widest_drawn_pipe_m());
+    let layout = bend_layout(dn, branches, declared, body);
     let drawn = metres(f64::from(layout.radius_m));
     // Near a U-turn the proportion itself is tightened, as the elbow recipe does.
     let proportion_dn = f64::from(dn).max(20.0) / 1000.0 * f64::from(BEND_RADIUS_DN);
@@ -1112,11 +1129,25 @@ fn push_bend_radius_note(n: &Node, pipes: ConnectedPipes, notes: &mut Vec<String
             "radio de curvatura de dibujo {drawn} ({proportion}): el declarado no es un número \
              positivo"
         )),
-        (BendRadius::Tightened, declared) => notes.push(format!(
-            "radio de curvatura de dibujo {drawn}: el declarado ({}) alargaría cada brazo más de \
-             {BEND_MAX_ARM_DN} DN",
-            metres(declared.unwrap_or_default())
-        )),
+        (BendRadius::Impossible, declared) => {
+            let declared = declared.unwrap_or_default();
+            let why = if declared < f64::from(body) {
+                format!(
+                    "el declarado ({}) es menor que el radio exterior dibujado del codo ({})",
+                    metres(declared),
+                    metres(f64::from(body))
+                )
+            } else if f64::from(branches).to_radians().cos() >= 1.0 {
+                "un codo que vuelve sobre sí mismo (180°) no tiene arco tangente a sus dos patas"
+                    .to_string()
+            } else {
+                format!("el declarado ({}) no cabe en el dibujo", metres(declared))
+            };
+            notes.push(format!(
+                "radio de curvatura de dibujo {drawn} ({proportion}): radio declarado imposible, \
+                 {why}"
+            ));
+        }
     }
 }
 
