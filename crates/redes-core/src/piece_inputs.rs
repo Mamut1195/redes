@@ -1086,7 +1086,7 @@ fn in_line_notes(n: &Node, pipes: ConnectedPipes) -> Vec<String> {
 /// A bend drawn curved (VR-05, CA-21) with a radius that is not its declared `radio_curvatura`.
 fn push_bend_radius_note(n: &Node, pipes: ConnectedPipes, notes: &mut Vec<String>) {
     use crate::parts::{BEND_MAX_ARM_DN, BEND_RADIUS_DN, BendRadius, bend_layout};
-    if !is_bend(n) || is_flanged_fitting(n) || missing_bend_angle(n, pipes) {
+    if !is_bend(n) || missing_bend_angle(n, pipes) || is_flanged_fitting(n) {
         return;
     }
     let Some((dn, _)) = drawing_dn(n, pipes) else {
