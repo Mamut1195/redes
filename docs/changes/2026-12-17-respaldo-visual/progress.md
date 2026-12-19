@@ -16,9 +16,9 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 02 | construido | cambio/respaldo-visual | 50a415f6 |
 | 03 | construido | cambio/respaldo-visual | e6370e4f |
 | 04 | construido | cambio/respaldo-visual | 17360a5d |
-| 05 | listo | — | — |
-| 06 | listo | — | — |
-| 07 | listo | — | — |
+| 05 | en tanda 1 (escritura) | lote1/05-06 | — |
+| 06 | en tanda 1 (escritura) | lote1/05-06 | — |
+| 07 | en tanda 1 (escritura) | lote1/07 | — |
 | 08 | listo | — | — |
 | 09 | construido | cambio/respaldo-visual | 523d263a |
 
@@ -91,3 +91,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - 18/12, Jonnathan aprueba las capturas del 09 (`09-ax001-iso.png` y `09-vl110-junta-12m-gpu.png`, `.commit` en `450274ec`): CA-23 cumplido y CA-08 en la parte de AX-001; si la segunda pasada cambia el codo de AX-001, la captura nueva vuelve a él. Acepta las recomendaciones pendientes del orquestador.
 - Segunda pasada del 09, commit `523d263a` (evidencia en `evidencia/09-despues.md`, sección «Segunda pasada»): radio declarado dibujado tal cual, sin tope; radio menor que el cuerpo con 1 DN y nota «radio declarado imposible», el dato intacto (`parts::fitting_body_radius_m` compartida por pieza, recorte y nota); prueba que fija el hueco del tubo que no va por ninguna pata (ADV-09-01, el código ya cumplía la FIA); `distance_to_body` mide por número de vueltas y ve el hueco junto a la curva; huella nueva de la escena Blender sin hornear (`ca19_the_blender_scene_of_the_unbaked_chain_keeps_its_fingerprint`) tras comparar objeto por objeto con `5ac599f2`: solo cambian AX-001, AX-003 y el recorte de sus cuatro tubos. Rojo visto en las tres pruebas nuevas; mutaciones `codo-con-tope-de-3-dn` y `codo-con-radio-imposible` nuevas, `pared-del-codo-facetada` completa y `accesorio-respaldo-cuerpo-del-dn` reapuntada, todas detectadas; huella del `.glb` sin cambio; `check` rápido en verde; captura de AX-001 sin cambio (sigue aprobada).
 - Decisiones del orquestador (Jonnathan aceptó sus recomendaciones el 18/12) sobre las dudas de la segunda pasada: (1) el tope de 3 DN queda solo para la proporción de 1 DN cerca de una vuelta en U, que no es dato; (2) un radio declarado en un codo de 180° o cuyo arco no cabe en `f32` se dibuja con 1 DN y la nota de radio imposible, y va con VR-20. El 09 queda construido sin otra pasada del adversario: cada bloqueo tiene ahora su prueba vista en rojo y la huella de Blender lo vigila. Aviso del implementador: un worktree temporal que comparte `target/` corrió código viejo hasta forzar la recompilación; entra al cambio «Compilación en tandas» (ticket 04).
+- 18/12, flujo en tandas (propuesta de Jonnathan): 05+06 (rama `lote1/05-06`, worktree `.claude/worktrees/lote1-a`) y 07 (rama `lote1/07`, worktree `lote1-b`) se escriben en paralelo sin compilar. Después un integrador los junta en una rama provisional `lote/1`, compila y corre `check` una vez, corrige lo que no compile, saca las capturas y corre las mutaciones nuevas con `-Solo`: la mutación detectada sustituye al «rojo visto» por ticket. Si queda verde, `cambio/respaldo-visual` avanza a `lote/1` y un solo adversario revisa la tanda.
