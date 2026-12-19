@@ -58,7 +58,7 @@ rótulas y anillos que no lleva (medido). Cambio mínimo: CA-19 y el comentario 
 2. PRU · Sin prueba de válvula con uno o tres tramos (FIA «no se juzga») ni del vértice repetido en el extremo
    `from` (`routing.rs:134-138`, `:265`); NaN da «giro de NaN°» (FIA-08, `routing.rs:202`). Destino: ronda 2
    (pruebas, mutaciones de `let [a, b]` y de `first:`, `is_finite`).
-3. REN · Armar la escena de 20 000 tramos pasa de 200 a 405 ms (×2,02, dentro del tope de 1 000 ms; `evidencia/revisar-r1-dat-ren.md`), por el ticket 01
+3. REN · Armar la escena de 20 000 tramos se duplica, dentro del tope de CA-04 (cifras en `evidencia/revisar-r1-dat-ren.md`), por el ticket 01
    y las juntas de 48 triángulos del 09 (`scene3d.rs:1235`, `count_near_cells` arma la malla para contar). Destino:
    ronda 2 lo escribe en docs/21 §4.45; contar por fórmula va al backlog.
 4. UX · Estados sin captura: válvula con quiebre solo de pendiente, reja sin atributos, codo con radio imposible, y la
