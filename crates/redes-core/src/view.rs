@@ -2635,7 +2635,14 @@ fn pieza_partes(
     }
     let geometry = geometry_of(n);
     if let Some(Geometry::Unit(build)) = geometry {
-        return build(n, lod);
+        // Only a screen's channel turns with its pipes (VR-07): the other units have no turn.
+        return build(n, lod)
+            .into_iter()
+            .map(|part| pt::Parte {
+                nombre: part.nombre,
+                mesh: turned(part.mesh, pipes.turn),
+            })
+            .collect();
     }
     let dn = inputs::drawing_dn(n, pipes).map(|(dn, _)| dn);
     if inputs::is_dn_sized(&n.family) && dn.is_none() {
