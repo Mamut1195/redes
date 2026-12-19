@@ -401,6 +401,13 @@ fn smaller_leg(dirs: &[([f64; 2], Option<u32>)]) -> Option<[f64; 2]> {
     }
 }
 
+/// The plan direction a valve's fallback body is drawn along: [`plan_turn`] turns the piece's own
+/// Y axis onto its first pipe (D45). `None` when no pipe gives it a direction.
+pub fn valve_axis_in_plan(pipes: ConnectedPipes) -> Option<[f64; 2]> {
+    let (s, c) = (pipes.turn?.heading_rad() + FRAC_PI_2).sin_cos();
+    Some([c, s])
+}
+
 /// The DN the piece is drawn with and where it comes from; `None` draws the «sin dato» symbol.
 /// A valve on a main (air, purge) takes its outlet's DN, so the main's is not its own.
 pub fn drawing_dn(n: &Node, pipes: ConnectedPipes) -> Option<(u32, DnOrigin)> {

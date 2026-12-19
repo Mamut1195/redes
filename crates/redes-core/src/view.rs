@@ -452,6 +452,7 @@ fn construir(
         k: frame.k,
         distancia: frame.distance,
         pipes,
+        side_pipe_marks: side_pipe_marks(p, layers, pipes),
     };
     paint_links(&cx, &mut canvas);
     canvas.labels.extend(selected_link_label(
@@ -1096,6 +1097,23 @@ struct Contexto<'a> {
     k: f64,
     distancia: f32,
     pipes: &'a crate::pipe_layout::PipePieces,
+    /// Worked out once per drawing, not per pipe (VR-06).
+    side_pipe_marks: crate::routing::SidePipeMarks,
+}
+
+/// The amber marks of the pipes that come into a valve from the side (VR-06, D150, D154), on the
+/// pipes `layers` shows and drawn with the fallback pipe: a baked pipe carries none. The GPU scene
+/// and the painter take them from here; the window names them in its tree.
+pub fn side_pipe_marks(
+    p: &Project,
+    layers: Layers,
+    pipes: &crate::pipe_layout::PipePieces,
+) -> crate::routing::SidePipeMarks {
+    crate::routing::SidePipeMarks::of(p, |l| {
+        layers.shows_network_of(&l.family)
+            && layers.filter.admits_link(l)
+            && !pipes.by_link.contains_key(&l.id)
+    })
 }
 
 impl Contexto<'_> {
@@ -1495,7 +1513,12 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
     let mut joints = crate::pipe_layout::ball_joint_vertices(traza).peekable();
     // A turn whose joint the stretch coming in left undrawn: the next one draws it (ADV-04-04).
     let mut joint_left: Option<usize> = None;
+    let marked = cx.side_pipe_marks.stretches_of(l.id);
+    let stretches = traza.len().saturating_sub(1);
     for (i, w) in traza.windows(2).enumerate() {
+        // The amber of a pipe that comes into a valve from the side (VR-06); the selection's
+        // colour still wins over it.
+        let amber = marked.marks(i, stretches);
         let joint_at_start = joint_left.take() == Some(i);
         let ball_joint_at_end = joints.next_if_eq(&(i + 1)).is_some();
         joint_left = ball_joint_at_end.then_some(i + 1);
@@ -1524,8 +1547,16 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
                 continue;
             }
             let fog = fog(depth, cx.distancia);
-            let [cr, cg, cb] =
-                selected_line_colour(sel, if grey { COLOR_SIN_DATO } else { [lr, lg, lb] });
+            // The mark is drawn as on the GPU, which has no grey: over the grey of a pipe without
+            // heights too.
+            let base = if amber {
+                crate::routing::SIDE_PIPE_AMBER
+            } else if grey {
+                COLOR_SIN_DATO
+            } else {
+                [lr, lg, lb]
+            };
+            let [cr, cg, cb] = selected_line_colour(sel, base);
             out.prims.push(Prim::Line {
                 a: sa,
                 b: sb,
@@ -1556,6 +1587,12 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
         // De cerca, tubo con juntas.
         let lod = if r_px > 6.0 { 2 } else { 1 };
         let link_material = l.get("material").and_then(|v| v.as_str()).unwrap_or("");
+        let mat = if amber {
+            let [r, g, b] = crate::routing::SIDE_PIPE_AMBER;
+            crate::parts::Material::new(r, g, b)
+        } else {
+            mat
+        };
         let mut malla =
             crate::parts::tuberia_de_material(wa, wb, d_ext as f32, lod, mat, link_material);
         // The joint caps the mitre at a turn in front (VR-05), on its first stretch drawn as a tube.
@@ -1566,36 +1603,42 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
             malla.extend(crate::parts::ball_joint(wb, d_ext as f32, lod, mat));
             joint_left = None;
         }
-        for tri in &malla.tris {
-            // La malla ya está en local: se aplica solo la exageración vertical.
-            let verts = [
-                [
-                    tri.p[0][0] as f64,
-                    tri.p[0][1] as f64,
-                    (tri.p[0][2] as f64 - cx.zr) * cx.k + cx.zr,
-                ],
-                [
-                    tri.p[1][0] as f64,
-                    tri.p[1][1] as f64,
-                    (tri.p[1][2] as f64 - cx.zr) * cx.k + cx.zr,
-                ],
-                [
-                    tri.p[2][0] as f64,
-                    tri.p[2][1] as f64,
-                    (tri.p[2][2] as f64 - cx.zr) * cx.k + cx.zr,
-                ],
-            ];
-            // El corte secciona también las tuberías.
-            let (trozos, arista) = cut_or_whole(cx.section.as_ref(), verts);
-            push_cut_edge(arista, cx, out);
-            push_pipe_pieces(
-                &trozos,
-                [tri.color[0], tri.color[1], tri.color[2]],
-                sel,
-                cx,
-                out,
-            );
-        }
+        push_pipe_mesh(&malla, sel, cx, out);
+    }
+}
+
+/// The triangles of a fallback pipe's tube, raised by the vertical exaggeration, cut by the
+/// section and projected; the selection's colour wins over theirs.
+fn push_pipe_mesh(malla: &crate::parts::Mesh, sel: bool, cx: &Contexto, out: &mut Salida) {
+    for tri in &malla.tris {
+        // La malla ya está en local: se aplica solo la exageración vertical.
+        let verts = [
+            [
+                tri.p[0][0] as f64,
+                tri.p[0][1] as f64,
+                (tri.p[0][2] as f64 - cx.zr) * cx.k + cx.zr,
+            ],
+            [
+                tri.p[1][0] as f64,
+                tri.p[1][1] as f64,
+                (tri.p[1][2] as f64 - cx.zr) * cx.k + cx.zr,
+            ],
+            [
+                tri.p[2][0] as f64,
+                tri.p[2][1] as f64,
+                (tri.p[2][2] as f64 - cx.zr) * cx.k + cx.zr,
+            ],
+        ];
+        // El corte secciona también las tuberías.
+        let (trozos, arista) = cut_or_whole(cx.section.as_ref(), verts);
+        push_cut_edge(arista, cx, out);
+        push_pipe_pieces(
+            &trozos,
+            [tri.color[0], tri.color[1], tri.color[2]],
+            sel,
+            cx,
+            out,
+        );
     }
 }
 

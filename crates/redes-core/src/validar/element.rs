@@ -197,8 +197,28 @@ fn pipes_of(at: &ElementPlacement) -> String {
 
 /// What the inspector says of how a node is drawn: for a pinned element, where it sits and, past
 /// the threshold [`support`] judges with, the discrepancy of its support; for any other node, what
-/// its fallback piece draws that is not its own data.
+/// its fallback piece draws that is not its own data. A straight valve where two pipes turn
+/// without an elbow says, however it is drawn, which pipe comes in from the side (D150).
 pub fn drawing_notes(p: &Project, n: &Node, rules: &ReglasValidacion) -> Vec<String> {
+    let mut notes = piece_notes(p, n, rules);
+    notes.extend(straight_piece_kink_note(p, n));
+    notes
+}
+
+/// The pipe that comes in from the side of a straight valve at a turn without an elbow, from the
+/// same [`crate::routing::straight_piece_kink_at`] `validar` reports and the view marks.
+fn straight_piece_kink_note(p: &Project, n: &Node) -> Option<String> {
+    let kink = crate::routing::straight_piece_kink_at(p, n)?;
+    let side = match kink.side_links.as_slice() {
+        [one] => format!("el tramo {} entra", one.code),
+        _ => format!("los tramos {} entran", kink.side_text()),
+    };
+    Some(format!(
+        "{side} de costado: la válvula es recta y el diseño no trae codo (D150)"
+    ))
+}
+
+fn piece_notes(p: &Project, n: &Node, rules: &ReglasValidacion) -> Vec<String> {
     let (Some((reference, _)), Some(at)) = (pinned_element_of(p, n), element_placement(p, n))
     else {
         return fallback_drawing_notes(p, n);

@@ -14,6 +14,11 @@ use crate::glb::{GlbDocument, GlbNode, GlbPrimitive, Source, normal_de};
 pub use crate::glb::{GlbTooLarge, Triangulo, Vertice, glb_desde_vertices};
 use crate::model::Project;
 use crate::parts;
+use crate::routing::{SIDE_PIPE_AMBER, SidePipeMarks};
+
+/// The material of a stretch with the amber mark (VR-06).
+const SIDE_PIPE_MATERIAL: parts::Material =
+    parts::Material::new(SIDE_PIPE_AMBER[0], SIDE_PIPE_AMBER[1], SIDE_PIPE_AMBER[2]);
 
 /// Opciones de exportación.
 #[derive(Clone, Copy, Debug)]
@@ -79,6 +84,7 @@ pub fn triangulos_con_cache(
     let pipes = StaticPipes {
         drawn_elsewhere: &Default::default(),
         anchors: &Default::default(),
+        marks: &Default::default(),
     };
     push_static_triangles(p, con_terreno, &mut out, &mut families, &pipes);
     out
@@ -87,21 +93,30 @@ pub fn triangulos_con_cache(
 /// Everything but the node pieces: pipes, urban context and terrain. The GPU scene draws these
 /// as culled batches and the pieces as instances (F14-05).
 pub fn static_triangles(p: &Project, with_terrain: bool) -> Malla {
-    static_triangles_around(p, with_terrain, &Default::default(), &Default::default())
+    static_triangles_around(
+        p,
+        with_terrain,
+        &Default::default(),
+        &Default::default(),
+        &Default::default(),
+    )
 }
 
 /// [`static_triangles`] without the links drawn elsewhere (baked pipes, F17-04); the others
-/// stop at the anchors of the nodes drawn by a baked piece.
+/// stop at the anchors of the nodes drawn by a baked piece, and the stretches `marks` names are
+/// tinted amber (VR-06: the 3D view only; the `.glb` passes no marks).
 pub fn static_triangles_around(
     p: &Project,
     with_terrain: bool,
     drawn_elsewhere: &std::collections::HashSet<crate::model::ElementId>,
     anchors: &crate::pipe_layout::NodeAnchors,
+    marks: &SidePipeMarks,
 ) -> Malla {
     let mut out = Malla::default();
     let pipes = StaticPipes {
         drawn_elsewhere,
         anchors,
+        marks,
     };
     push_static_triangles(
         p,
@@ -113,10 +128,12 @@ pub fn static_triangles_around(
     out
 }
 
-/// Which links the static geometry draws and where they stop.
+/// Which links the static geometry draws, where they stop and which stretches carry the amber
+/// mark of a pipe that comes into a valve from the side (VR-06).
 struct StaticPipes<'a> {
     drawn_elsewhere: &'a std::collections::HashSet<crate::model::ElementId>,
     anchors: &'a crate::pipe_layout::NodeAnchors,
+    marks: &'a SidePipeMarks,
 }
 
 #[derive(Default)]
@@ -151,11 +168,13 @@ pub fn coarse_static_pipes(
     p: &Project,
     drawn_elsewhere: &std::collections::HashSet<crate::model::ElementId>,
     anchors: &crate::pipe_layout::NodeAnchors,
+    marks: &SidePipeMarks,
 ) -> Malla {
     let mut out = Malla::default();
     let pipes = StaticPipes {
         drawn_elsewhere,
         anchors,
+        marks,
     };
     push_static_pipes(p, &mut out, &mut FamilyTable::default(), &pipes, 0);
     out
@@ -228,16 +247,18 @@ pub fn near_pipe_runs(
     p: &Project,
     drawn_elsewhere: &std::collections::HashSet<crate::model::ElementId>,
     anchors: &crate::pipe_layout::NodeAnchors,
+    marks: &SidePipeMarks,
     visible: impl Fn(&str) -> bool,
 ) -> Vec<PipeRun> {
     let pipes = StaticPipes {
         drawn_elsewhere,
         anchors,
+        marks,
     };
     let mut axis = Vec::new();
     let mut runs = Vec::new();
     for l in static_links(p, &pipes).filter(|l| visible(&l.family)) {
-        runs.extend(runs_of(p, l, anchors, &mut axis));
+        runs.extend(runs_of(p, l, &pipes, &mut axis));
     }
     runs
 }
@@ -265,11 +286,12 @@ fn static_links<'a>(
 }
 
 /// The straight stretches of `l` along its drawn axis (left in `axis`), which stops at the node
-/// walls as the painter draws it instead of crossing the manhole.
+/// walls as the painter draws it instead of crossing the manhole; a stretch the marks name takes
+/// the amber of [`SIDE_PIPE_AMBER`] (VR-06).
 fn runs_of<'a>(
     p: &Project,
     l: &crate::model::Link,
-    anchors: &crate::pipe_layout::NodeAnchors,
+    pipes: &StaticPipes,
     axis: &'a mut Vec<P3>,
 ) -> impl Iterator<Item = PipeRun> + 'a {
     let es_agua = l.family.starts_with("agua");
@@ -281,8 +303,10 @@ fn runs_of<'a>(
     // Eje = solera + DI/2; sección = diámetro exterior (F12-02).
     let outer_diameter_m = l.diametro_exterior_m() as f32;
     let material: Arc<str> = Arc::from(l.get("material").and_then(|v| v.as_str()).unwrap_or(""));
-    crate::pipe_layout::drawn_axis(p, l, anchors, axis);
+    crate::pipe_layout::drawn_axis(p, l, pipes.anchors, axis);
     let axis: &'a [P3] = axis;
+    let stretches = axis.len().saturating_sub(1);
+    let marked = pipes.marks.stretches_of(l.id);
     let mut joints = crate::pipe_layout::ball_joint_vertices(axis).peekable();
     let origin = p.origin;
     // En local: construir tubos con coordenadas UTM en f32 los colapsa. `tuberia` devuelve esas
@@ -291,7 +315,11 @@ fn runs_of<'a>(
         from: P3::new(w[0].x - origin.x, w[0].y - origin.y, w[0].z),
         to: P3::new(w[1].x - origin.x, w[1].y - origin.y, w[1].z),
         outer_diameter_m,
-        colour,
+        colour: if marked.marks(i, stretches) {
+            SIDE_PIPE_MATERIAL
+        } else {
+            colour
+        },
         material: Arc::clone(&material),
         ball_joint_at_end: joints.next_if_eq(&(i + 1)).is_some(),
     })
@@ -309,7 +337,7 @@ fn push_static_pipes(
     let mut axis = Vec::new();
     for l in static_links(p, pipes) {
         let family = families.id(out, &l.family);
-        for run in runs_of(p, l, pipes.anchors, &mut axis) {
+        for run in runs_of(p, l, pipes, &mut axis) {
             out.tris
                 .extend(run.mesh(lod).tris.iter().map(|tri| Triangulo {
                     pos: tri.p,

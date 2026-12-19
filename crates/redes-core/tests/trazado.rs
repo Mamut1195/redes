@@ -371,6 +371,139 @@ fn without_the_catalogue_value_or_the_catalogue_the_turn_is_not_evaluable() {
     assert!(found[0].falta.as_deref().unwrap().contains("sin catálogo"));
 }
 
+/// Two PVC links meeting at a gate valve, a straight piece, at `turn_deg` to the left.
+fn pvc_valve_turn(turn_deg: f64, catalogue: &Path) -> Project {
+    let a = turn_deg.to_radians();
+    let end = [E0 + 10.0 + 10.0 * a.cos(), N0 + 10.0 * a.sin()];
+    let valve = json!({ "tipo": "nodo", "codigo": "VL-01", "familia": "agua.valvula",
+            "subtipo": "compuerta", "e": E0 + 10.0, "n": N0, "cota": 2500.0,
+            "attrs": { "material": "PVC", "diametro_nominal": 110.0 } });
+    let mut p = project(
+        vec![
+            fitting("U1", "union", E0, N0, "PVC"),
+            valve,
+            fitting("U2", "union", end[0], end[1], "PVC"),
+            pipe(
+                "TB-01",
+                "U1",
+                "VL-01",
+                "PVC",
+                PVC_CLASS,
+                &[[E0, N0], [E0 + 10.0, N0]],
+            ),
+            pipe(
+                "TB-02",
+                "VL-01",
+                "U2",
+                "PVC",
+                PVC_CLASS,
+                &[[E0 + 10.0, N0], end],
+            ),
+        ],
+        &format!("pvc-valvula-{turn_deg}"),
+    );
+    assign(&mut p, catalogue);
+    p
+}
+
+/// CA-10, D150 (D-1 (a)): a turn at a valve the catalogue cannot judge (no joint deflection
+/// published, or no catalogue) is a notice on the valve and its two pipes against «runs straight
+/// on», with its own source, and still says what was missing; 0.5° is not a turn.
+#[test]
+fn ca10_a_valve_turn_the_catalogue_cannot_judge_is_a_notice_with_its_own_source() {
+    let unpublished = pvc_valve_turn(30.0, &demo("pvc-plastigama-presion-ec.catalogo.json"));
+    let mut bare = pvc_valve_turn(30.0, &pvc_with_deflection(2.0));
+    bare.catalogos.clear();
+    for (p, missing) in [
+        (&unpublished, "deflexión de junta no publicada"),
+        (&bare, "sin catálogo"),
+    ] {
+        let found = findings(p);
+        assert_eq!(found.len(), 1, "{found:?}");
+        let h = &found[0];
+        assert_eq!(h.severidad, Severidad::Aviso, "{h:?}");
+        assert_eq!(h.objetos, ["VL-01", "TB-01", "TB-02"]);
+        assert!((h.medido.unwrap() - 30.0).abs() < 1e-6, "{h:?}");
+        assert_eq!(h.umbral, Some(0.5));
+        assert_eq!(h.unidad, "°");
+        assert_eq!(h.ubicacion, Some([E0 + 10.0, N0]));
+        assert_eq!(h.threshold_source, redes_core::validar::STRAIGHT_PIECE_TURN);
+        assert!(h.mensaje.contains(missing), "{}", h.mensaje);
+        assert!(h.mensaje.contains("pieza recta"), "{}", h.mensaje);
+        let only = [RULE];
+        let report = validar(p, &Default::default(), Some(&only));
+        assert_eq!(report.incumplen(), 1, "{:?}", report.resumen);
+        assert_eq!(report.no_evaluables(), 0, "{:?}", report.resumen);
+        let kinks = redes_core::routing::straight_piece_kinks(p);
+        assert_eq!(kinks.len(), 1);
+        assert_eq!(kinks[0].codes(), ["VL-01", "TB-01", "TB-02"]);
+    }
+    let straight_on = pvc_valve_turn(0.5, &demo("pvc-plastigama-presion-ec.catalogo.json"));
+    assert!(findings(&straight_on).is_empty(), "0.5° runs straight on");
+    assert!(redes_core::routing::straight_piece_kinks(&straight_on).is_empty());
+}
+
+/// CA-11: what the catalogue judges stays as it was: at a valve whose catalogue publishes its
+/// joint deflection the turn is the catalogue's notice or nothing; a turn inside a link, or at a
+/// fitting that is not a bend, without the value stays «no evaluable».
+#[test]
+fn ca11_a_turn_the_catalogue_judges_or_away_from_a_valve_keeps_todays_finding() {
+    let judged = findings(&pvc_valve_turn(30.0, &pvc_with_deflection(2.0)));
+    assert_eq!(judged.len(), 1, "{judged:?}");
+    assert_eq!(judged[0].severidad, Severidad::Aviso);
+    assert_eq!(
+        judged[0].umbral,
+        Some(2.0),
+        "the catalogue's joint deflection"
+    );
+    assert_eq!(
+        judged[0].threshold_source,
+        redes_core::validar::CATALOGUE_LIMIT
+    );
+    assert!(
+        judged[0].mensaje.contains("rígido"),
+        "{}",
+        judged[0].mensaje
+    );
+    let within = pvc_valve_turn(1.5, &pvc_with_deflection(2.0));
+    assert!(findings(&within).is_empty(), "within the joint deflection");
+    assert!(redes_core::routing::straight_piece_kinks(&within).is_empty());
+
+    let at_a_union = findings(&pvc_turn(
+        "union",
+        30.0,
+        &demo("pvc-plastigama-presion-ec.catalogo.json"),
+    ));
+    assert_eq!(at_a_union.len(), 1, "{at_a_union:?}");
+    assert_eq!(at_a_union[0].severidad, Severidad::NoEvaluable);
+
+    let mut in_a_link = project(
+        vec![
+            fitting("U1", "union", E0, N0, "PVC"),
+            fitting("U2", "union", E0 + 20.0, N0 + 5.773502691896258, "PVC"),
+            pipe(
+                "TB-01",
+                "U1",
+                "U2",
+                "PVC",
+                PVC_CLASS,
+                &[
+                    [E0, N0],
+                    [E0 + 10.0, N0],
+                    [E0 + 20.0, N0 + 5.773502691896258],
+                ],
+            ),
+        ],
+        "pvc-vertice-sin-catalogo",
+    );
+    assign(&mut in_a_link, &pvc_with_deflection(2.0));
+    in_a_link.catalogos.clear();
+    let found = findings(&in_a_link);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].severidad, Severidad::NoEvaluable);
+    assert_eq!(found[0].objetos, ["TB-01"]);
+}
+
 #[test]
 fn every_catalogue_declares_whether_its_system_is_flexible_or_rigid() {
     let text = std::fs::read_to_string(demo("pead-pavco-ntp-iso-4427.catalogo.json")).unwrap();
