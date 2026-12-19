@@ -434,9 +434,8 @@ fn use_leaves(tree: &[String]) -> Vec<String> {
             continue;
         }
         let next = tree.get(j + 1).map(String::as_str);
-        if tree.get(j.wrapping_sub(1)).is_some_and(|t| t == "as") {
-            leaves.push(token.clone());
-        } else if matches!(next, None | Some(",") | Some("}")) {
+        let after_as = tree.get(j.wrapping_sub(1)).is_some_and(|t| t == "as");
+        if after_as || matches!(next, None | Some(",") | Some("}")) {
             leaves.push(token.clone());
         }
     }

@@ -211,7 +211,7 @@ pub fn straight_piece_kink<'a>(
     let [a, b] = turn.links.as_slice() else {
         return None;
     };
-    let links = in_flow_order(valve, *a, *b);
+    let links = in_flow_order(valve, a, b);
     Some(StraightPieceKink {
         turn: turn.clone(),
         valve,
@@ -366,7 +366,7 @@ fn side_links<'a>(p: &Project, valve: &Node, links: [&'a Link; 2]) -> Vec<&'a Li
         }
         _ => false,
     };
-    links.into_iter().filter(|l| !along_the_axis(*l)).collect()
+    links.into_iter().filter(|l| !along_the_axis(l)).collect()
 }
 
 /// Heights of the path are the delivery's, not interpolated for drawing (F12-03, F12-15).

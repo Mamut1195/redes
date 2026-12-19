@@ -535,7 +535,8 @@ fn bend_between_pipes(
 #[test]
 fn a_bend_says_the_radius_it_is_drawn_with_when_it_is_not_its_own() {
     let mut p = Project::new("codo", "EPSG:32717");
-    let cases: [(&str, &[(&str, f64)], Option<&str>); 7] = [
+    type Case<'a> = (&'a str, &'a [(&'a str, f64)], Option<&'a str>);
+    let cases: [Case; 7] = [
         (
             "C1",
             &[],
@@ -1377,7 +1378,7 @@ fn every_pipe_touches_its_fitting(p: &Project, fittings: &[&str]) {
     for code in fittings {
         let n = p.node_by_code(code).unwrap();
         let body = mesh_of(p, code);
-        assert!(body.part_breaks.len() >= 1, "{code}: a body of parts");
+        assert!(!body.part_breaks.is_empty(), "{code}: a body of parts");
         for l in p.tramos_de(n.id) {
             let (gap, radius) = pipe_gap(p, &l.code, code);
             assert!(
