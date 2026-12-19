@@ -57,8 +57,7 @@ fn copy_tree(from: &Path, to: &Path) {
 /// RJ-002 as a delivery without its baked piece nor its `inclinacion`, `espesor_pared` and
 /// `ancho` would bring it.
 fn without_its_piece_and_three_measures(project: &Path) {
-    let mut saved: Json =
-        serde_json::from_str(&std::fs::read_to_string(project).unwrap()).unwrap();
+    let mut saved: Json = serde_json::from_str(&std::fs::read_to_string(project).unwrap()).unwrap();
     let screen = saved["nodes"]
         .as_array_mut()
         .unwrap()

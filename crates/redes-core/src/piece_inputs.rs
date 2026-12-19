@@ -947,9 +947,8 @@ pub const SCREEN_CHANNEL_SHAPE: &str = "channel_length_m";
 
 /// The embedded recipe is checked by `the_screen_channel_is_as_long_as_both_copies_of_its_recipe`,
 /// so the zero only stands in for a panic the engine may not have, as the families' registry does.
-static SCREEN_CHANNEL_LENGTH_M: LazyLock<f64> = LazyLock::new(|| {
-    recipe_unsourced_shape_m(SCREEN_RECIPE, SCREEN_CHANNEL_SHAPE).unwrap_or(0.0)
-});
+static SCREEN_CHANNEL_LENGTH_M: LazyLock<f64> =
+    LazyLock::new(|| recipe_unsourced_shape_m(SCREEN_RECIPE, SCREEN_CHANNEL_SHAPE).unwrap_or(0.0));
 
 /// Length (m) of the channel a fallback screen is drawn in: the recipe's shape, «forma de la
 /// receta, sin fuente» (D-2 (a)); the design does not declare it.
@@ -1096,8 +1095,10 @@ pub fn screen_channel_mouth_m(n: &Node, pipes: ConnectedPipes, toward: Option<[f
             f64::INFINITY
         }
     };
-    reach(channel.length_m * 0.5, along)
-        .min(reach(channel.width_m.value * 0.5 + channel.wall_m.value, across))
+    reach(channel.length_m * 0.5, along).min(reach(
+        channel.width_m.value * 0.5 + channel.wall_m.value,
+        across,
+    ))
 }
 
 /// The fallback screen in its channel (VR-07, D-2 (a)): the channel's length and where it comes

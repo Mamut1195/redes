@@ -1613,9 +1613,9 @@ fn ca07_a_pipe_laid_with_a_baked_segment_has_no_ball_joint() {
 /// Re-seeded in ticket 09 (CA-21): the bends AX-001 and AX-003 are curved, and their pipes stop at
 /// their nearer mouths. The joint rings of CA-22 do not move it: that level has no joints.
 /// Ticket 07 (CA-15, CA-16) moves it: RJ-002 is drawn in its channel, turned along CL-308, and
-/// CL-307 and CL-308 stop at the channel's outer faces. PENDIENTE: the batch's integrator re-seeds
-/// both fingerprints on `lote/1` (ticket 07 was written without compiling, `evidencia/07-tanda.md`).
-const GLB_DEBUG: &str = "726a16e7aa842f2a2a4487c5e82a3166bb0b09f9c73766b5ba72e757bf22f192";
+/// CL-307 and CL-308 stop at the channel's outer faces; re-seeded by the integrator of batch 1
+/// (`evidencia/tanda-1.md`). Ticket 06 does not move it: the export carries no amber marks.
+const GLB_DEBUG: &str = "43aa7c41b6b70418a413fe30d629abe13e03a5a3bb96d03709402e4b5300cbc9";
 const GLB_RELEASE: &str = "54e80a7c26283a9b660f8a8ee557b8f210103afd3f4f2e909997902c9fa83057";
 
 /// The scene `redes exportar blender` writes for the unbaked chain (and the IFC builds on). Unlike
@@ -1626,8 +1626,8 @@ const GLB_RELEASE: &str = "54e80a7c26283a9b660f8a8ee557b8f210103afd3f4f2e9099979
 /// before, 216 and 144 now) and the trim of their pipes TB-201, TB-202, TB-204 and TB-205 (their
 /// mesh, the `ubicacion` of the two that start at a bend and their review axes) moved
 /// (`evidencia/09-despues.md`). Ticket 07 moves it too, by the same RJ-002, CL-307 and CL-308 and
-/// nothing else (plan, «Dudas» 2); PENDIENTE: re-seeded by the batch's integrator.
-const BLENDER_SCENE: &str = "6386abb2a7f2b7c2bda0801bf3575a8a94c6f73470c081b5dd9c06377385099c";
+/// nothing else (plan, «Dudas» 2); re-seeded by the integrator of batch 1 (`evidencia/tanda-1.md`).
+const BLENDER_SCENE: &str = "3865c2ab9d6f472ef27cb31158969dc9ec3eb2118e9de5868316b076f55ee269";
 
 /// CA-19, CA-21 (ADV-09-03): the Blender scene of the unbaked chain draws the same curved bend as
 /// the view; a fingerprint watches it.
@@ -1923,7 +1923,7 @@ fn ca13_the_drawing_notes_of_vl108_name_the_pipe_from_the_side() {
 // ---------------------------------------------------------------------------------------------
 // VR-06 · the amber mark of the pipe from the side (D150, D154)
 
-use redes_core::routing::{MarkedStretches, SIDE_PIPE_AMBER, SidePipeEnd, SidePipeMarks};
+use redes_core::routing::{SIDE_PIPE_AMBER, SidePipeEnd, SidePipeMarks};
 use redes_core::view::Prim;
 
 /// The marks the notices name: of each straight-piece kink, each pipe from the side with the end
@@ -2016,18 +2016,22 @@ fn ca12_the_gpu_scene_tints_the_side_pipe_amber_and_only_it() {
         notice_marks(&p),
         "the pipes of the notices"
     );
+    // TB-109 runs from VL-108 to VL-109: it enters VL-108 from the side and runs along VL-109, so
+    // each valve is judged by the stretch of its pipes that touches it, not by the whole pipe.
+    let kinks = straight_piece_kinks(&p);
+    let marked_at_valve = |l: &redes_core::model::Link, code: &str| {
+        let valve = kink_at(&kinks, code).valve.id;
+        let stretches = marks.stretches_of(l.id);
+        if l.to == valve {
+            stretches.last
+        } else {
+            stretches.first
+        }
+    };
     for code in KINKED_VALVES {
         let (side, other) = side_and_other(&p, code);
-        assert_ne!(
-            marks.stretches_of(side.id),
-            MarkedStretches::default(),
-            "{code}"
-        );
-        assert_eq!(
-            marks.stretches_of(other.id),
-            MarkedStretches::default(),
-            "{code}"
-        );
+        assert!(marked_at_valve(side, code), "{code}: its side pipe");
+        assert!(!marked_at_valve(other, code), "{code}: the other pipe");
     }
     let stretches = marked_stretches(&p, marks);
     // Near level: the stretches the cells build close up.

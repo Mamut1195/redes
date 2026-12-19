@@ -720,7 +720,10 @@ mod tests {
         let half_length = screen_channel_length_m() as f32 * 0.5;
         assert!(half_length > 0.0, "the recipe gives the channel's length");
         let walls = vertices(&parts, "muros");
-        let inner = walls.iter().map(|q| q[1].abs()).fold(f32::INFINITY, f32::min);
+        let inner = walls
+            .iter()
+            .map(|q| q[1].abs())
+            .fold(f32::INFINITY, f32::min);
         let outer = walls.iter().map(|q| q[1].abs()).fold(0.0f32, f32::max);
         assert!((inner - 0.8).abs() < 1e-4, "clear width 1.6 m: {inner}");
         assert!((outer - 1.0).abs() < 1e-4, "walls of 0.20 m: {outer}");
@@ -734,24 +737,43 @@ mod tests {
         for q in vertices(&parts, "marco") {
             assert!(q[0].abs() <= half_length + 1e-4, "frame inside: {q:?}");
             assert!(q[1].abs() <= 0.8 + 1e-4, "frame between the walls: {q:?}");
-            assert!((-1e-4..=1.2 + 1e-4).contains(&q[2]), "frame over the floor: {q:?}");
+            assert!(
+                (-1e-4..=1.2 + 1e-4).contains(&q[2]),
+                "frame over the floor: {q:?}"
+            );
         }
 
         let screen = screen_channel(&n);
         let run = screen.bar_run_m() as f32;
         let (foot, head) = screen_bar_axis(run, 1.2, SCREEN_FRAME_M as f32 * 0.5, 0.3);
-        assert_eq!((foot[1], head[1]), (0.3, 0.3), "a bar runs across, not along");
+        assert_eq!(
+            (foot[1], head[1]),
+            (0.3, 0.3),
+            "a bar runs across, not along"
+        );
         let rise = (head[2] - foot[2]).atan2(head[0] - foot[0]).to_degrees();
-        assert!((rise - 75.0).abs() <= 0.5, "75° over the horizontal: {rise}");
-        assert!(head[0] > foot[0], "the head leans downstream, as the recipe's");
+        assert!(
+            (rise - 75.0).abs() <= 0.5,
+            "75° over the horizontal: {rise}"
+        );
+        assert!(
+            head[0] > foot[0],
+            "the head leans downstream, as the recipe's"
+        );
 
         let bars = vertices(&parts, "barras");
         assert!(!bars.is_empty());
         for q in &bars {
             let off = off_the_bars_plane(*q, run, 75.0);
-            assert!(off <= 0.02 + 1e-3, "a bar off the leaning plane by {off}: {q:?}");
+            assert!(
+                off <= 0.02 + 1e-3,
+                "a bar off the leaning plane by {off}: {q:?}"
+            );
         }
-        let across = bars.iter().map(|q| q[1]).fold(0.0f32, |a, y| a.max(y.abs()));
+        let across = bars
+            .iter()
+            .map(|q| q[1])
+            .fold(0.0f32, |a, y| a.max(y.abs()));
         assert!(across > 0.6, "the bars spread across the channel: {across}");
         for q in vertices(&parts, "marco") {
             assert!(off_the_bars_plane(q, run, 75.0) <= 0.04 + 1e-3, "{q:?}");

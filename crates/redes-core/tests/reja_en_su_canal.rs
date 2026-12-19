@@ -98,7 +98,8 @@ fn the_screen_channel_is_as_long_as_both_copies_of_its_recipe() {
     let length = screen_channel_length_m();
     assert!(length > 0.0, "the compiled recipe gives it: {length}");
     let tools = "tools/blender/build_plant_screen.receta.json";
-    let official = "biblioteca-oficial/plantas/reja-obra-civil/1.0/fuente/build_plant_screen.receta.json";
+    let official =
+        "biblioteca-oficial/plantas/reja-obra-civil/1.0/fuente/build_plant_screen.receta.json";
     for copy in [tools, official] {
         let text =
             std::fs::read_to_string(repo().join(copy)).unwrap_or_else(|e| panic!("{copy}: {e}"));
@@ -109,13 +110,20 @@ fn the_screen_channel_is_as_long_as_both_copies_of_its_recipe() {
         );
     }
     let text = std::fs::read_to_string(repo().join(tools)).expect("the recipe");
-    assert_eq!(recipe_unsourced_shape_m(&text, "width_m"), None, "an attribute");
+    assert_eq!(
+        recipe_unsourced_shape_m(&text, "width_m"),
+        None,
+        "an attribute"
+    );
     assert_eq!(
         recipe_unsourced_shape_m(&text, "bar_depth_m"),
         None,
         "an optional attribute"
     );
-    assert_eq!(recipe_unsourced_shape_m("no es JSON", SCREEN_CHANNEL_SHAPE), None);
+    assert_eq!(
+        recipe_unsourced_shape_m("no es JSON", SCREEN_CHANNEL_SHAPE),
+        None
+    );
 }
 
 /// CA-15: the channel runs along the plant's line of units, the flow of CL-308 (± 1°), and the
@@ -178,7 +186,10 @@ fn ca16_the_collectors_of_the_fallback_screen_end_at_its_channel_not_at_a_manhol
     let reach = plan_reach(&p, start);
     assert!((reach - half_length).abs() <= 1e-3, "CL-308 from {reach} m");
     let [along, across] = in_channel(&p, start);
-    assert!((along - half_length).abs() <= 1e-3, "at the downstream end: {along}");
+    assert!(
+        (along - half_length).abs() <= 1e-3,
+        "at the downstream end: {along}"
+    );
     assert!(across.abs() <= 1e-3, "on the channel's axis: {across}");
     assert!((reach - baked_anchor_reach("salida__CL-308")).abs() <= 1e-3);
 
@@ -191,12 +202,24 @@ fn ca16_the_collectors_of_the_fallback_screen_end_at_its_channel_not_at_a_manhol
     let [along, across] = in_channel(&p, end);
     let outer_half_width = 0.8 + 0.2;
     let face = (along.abs() / half_length).max(across.abs() / outer_half_width);
-    assert!((face - 1.0).abs() <= 1e-3, "on an outer face: {along}, {across}");
-    assert!((across.abs() - outer_half_width).abs() <= 1e-3, "through a wall: {across}");
+    assert!(
+        (face - 1.0).abs() <= 1e-3,
+        "on an outer face: {along}, {across}"
+    );
+    assert!(
+        (across.abs() - outer_half_width).abs() <= 1e-3,
+        "through a wall: {across}"
+    );
     let reach = plan_reach(&p, end);
-    assert!((reach - baked_anchor_reach("entrada__CL-307")).abs() <= 1e-3, "{reach}");
+    assert!(
+        (reach - baked_anchor_reach("entrada__CL-307")).abs() <= 1e-3,
+        "{reach}"
+    );
     for reach in [plan_reach(&p, start), reach] {
-        assert!((reach - 0.75).abs() > 0.1, "not at a manhole's wall: {reach}");
+        assert!(
+            (reach - 0.75).abs() > 0.1,
+            "not at a manhole's wall: {reach}"
+        );
     }
 }
 
