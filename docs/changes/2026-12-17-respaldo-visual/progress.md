@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: adversario corto del 09; luego 05, 06 y 07 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: decidir con Jonnathan la geometría del codo según catálogo y normativa (ADV-09-01, 03, 04, 05) y volver al implementador del 09 · lanza: Jonnathan · puerta pendiente: decisión de geometría del codo
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -20,7 +20,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 06 | listo | — | — |
 | 07 | listo | — | — |
 | 08 | listo | — | — |
-| 09 | en adversario | cambio/respaldo-visual | c6267432 |
+| 09 | en decisión (adversario) | cambio/respaldo-visual | c6267432 |
 
 ## Notas
 - Entrada: `out/inv-vista-2026-12-16/LEEME.md` (síntomas 1, 2b, 3 y 4) y docs/18 §VR.
@@ -85,3 +85,5 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - 18/12, Jonnathan aprueba las capturas del quiebre de TB-003 (`04-tb003-quiebre.png` y `04-tb003-quiebre-perfil.png`, commit `17360a5d`): CA-08 cumplido en la parte del quiebre; las de AX-001 y AX-002 se rehacen en el 09 (CA-23).
 - Ticket 09, commits `b4ba476d`, `d670f4d6`, `450274ec` y `c6267432` (evidencia en `evidencia/09-despues.md`): codo de respaldo en sector de toro con el ángulo declarado y `radio_curvatura` (o 1 DN con nota), boca de `parts::bend_layout`, compartida con el recorte del tubo; junta en anillo coaxial armado una vez por tramo; Blender conserva su caja. Rojo visto antes del código en ca21, ca22, radios no dibujables y notas del radio; la prueba de la cadena sobre AX-001 se escribió después y su rojo se vio reponiendo a mano el codo de dos barras. Huella del `.glb` resembrada en depuración y release, solo por AX-001 y AX-003. Banco dentro de los topes con más coste de carga por los anillos (cifras en `evidencia/09-despues.md`); los bancos no tienen codos. 5 mutaciones nuevas detectadas; `celda-cercana-armada-al-cargar` ya no aplicaba desde `5ac599f2` (del 04). `check` rápido en verde. Capturas `09-ax001-iso.png` y `09-vl110-junta-12m-gpu.png`, pendientes de Jonnathan (CA-23).
 - Decisión del orquestador sobre la duda 1 del 09: `a_45_degree_bend_has_its_branches_at_135_degrees_along_its_pipes` entra en «Tests existentes que cambian» de la spec. Dudas 2 (radio declarado menor que el del propio codo), 3 (tope de 3 DN por brazo que reduce un radio declarado, con nota) y 4 (tubo que no sigue ninguna pata llega a la esquina, fuera del codo curvo) van al adversario y a Jonnathan. Se lanza el adversario corto del 09.
+- Adversario corto del 09 (hallazgos en `evidencia/09-adversario.md`): aguantan la forma del codo en desviaciones de 11,25° a 179°, la boca compartida, radios ausentes o no válidos, la junta en anillo, la huella del `.glb`, el coste con 8 000 codos y con juntas cada 2,5 m, y 3 mutaciones. ADV-09-01 (bloqueante, FIA): con el ángulo declarado distinto del de los tubos, el tubo que no va por ninguna pata llega al vértice, que con el codo curvo queda fuera de la pieza. ADV-09-03 (bloqueante, documento): `redes exportar blender` e IFC sí cambian (codo curvo y recorte en la boca), sin huella que lo cubra. Observaciones: ADV-09-02 ayudante de prueba solo para cuerpos convexos; ADV-09-04 el tope de 3 DN aprieta un radio declarado (la receta no lo hace); ADV-09-05 un radio menor que el cuerpo se dibuja mal y sin aviso; ADV-09-06 prueba del codo de 45° añadida a la spec.
+- 18/12, Jonnathan: ratifica la línea de la spec del codo de 45° (ADV-09-06). Sobre el resto pide analizar antes de decidir: los datos vienen de otros programas que ya calcularon, aquí solo se dibuja, se detalla y se revisa; la geometría del codo es la del fabricante, que cumple su norma, y no se modifica para que calce (D22, D83). Se lanza un análisis de normativa de codos y deflexión de juntas (`evidencia/09-normativa-codos.md`) antes de volver al implementador.
