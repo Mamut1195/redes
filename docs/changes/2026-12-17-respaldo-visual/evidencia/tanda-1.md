@@ -139,3 +139,110 @@ Todos son del reloj de pared de los comandos de esta tanda; la fuente es esta ev
    la salida respecto de las barras, así que el agua no cruzaría la reja. Sigue la decisión del 07:
    cada colector termina en la cara que cruza, donde la pieza horneada tiene su ancla. Conviene que
    Jonnathan lo mire en la captura de planta.
+
+## Segunda pasada (19/12, tras el adversario)
+Commit del código: `0d975e30`. Responde ADV-T1-01, -02, -04, -06 y -07 de `tanda-1-adversario.md`;
+ADV-T1-03 (NaN) y ADV-T1-05 (marcas del árbol fuera del lienzo) quedan como estaban.
+
+### Qué cambió
+- **ADV-T1-02, quiebre solo de pendiente.**
+  - Regla: si los dos tramos van por el eje de la válvula en planta (± 0,5°), ninguno entra de
+    costado. `StraightPieceKink::side_links` queda vacío y `is_slope_break()` lo dice.
+  - El aviso de `validar` sigue (D150: la válvula es recta y el giro vertical también es un giro),
+    pero el mensaje dice «es un quiebre de pendiente: los dos tramos van por el eje de la válvula».
+  - La nota dice «quiebre de pendiente entre los tramos TB-01 y TB-02, que van por el eje de la
+    válvula: la válvula es recta y el diseño no trae codo (D150)».
+  - No hay marca ámbar, porque ningún tubo es «el de costado».
+  - Si ninguno va por el eje, siguen los dos, como antes.
+  - Escrito en la FIA de la spec.
+- **ADV-T1-04, vértice repetido en la boca.**
+  - `MarkedStretches::on_axis(eje)` elige el primer y el último tramo con largo (más de 1e-6 m,
+    la tolerancia de `distinct_points`).
+  - La GPU (`gltf::runs_of`) y el pintor (`view::dibujar_tramo`) lo preguntan igual, con
+    `MarkedRuns::marks(i)`.
+- **ADV-T1-06, colector aguas abajo de la reja.**
+  - `piece_inputs::inlets_downstream_of_the_bars` toma los colectores que entran a la reja. Si el
+    eje de uno cruza la cara del canal más allá del marco y las barras (`bar_run_m()/2 +
+    SCREEN_FRAME_M/2`), la reja lleva la nota «el colector CL-307 entra aguas abajo de la reja: el
+    agua que trae no cruza las barras; el dibujo sigue al diseño y no se corrige».
+  - La nota sale de `fallback_drawing_notes`, la misma función para el inspector y para
+    `objeto ver`.
+  - Solo la lleva la reja de respaldo. RJ-001 no la lleva.
+  - Escrito en CA-17, el ticket 07 y la ficha `comun.reja.md`.
+- **ADV-T1-01.** CA-19 y el ticket 07 nombran ahora el canal de toda reja (RJ-001 incluida) y las
+  cámaras de obra de RJ-001 y RJ-002.
+- **ADV-T1-07.** Dos pruebas nuevas en `respaldo_visual.rs`:
+  - el tubo de costado con pieza horneada no lleva ámbar, ni en el pintor ni en la GPU;
+  - el ámbar gana al gris de un tubo sin cotas.
+
+### Pruebas nuevas y rojo visto antes del arreglo
+| Prueba | Archivo | Antes del arreglo |
+|---|---|---|
+| `ca10_a_valve_where_only_the_slope_breaks_has_no_pipe_from_the_side` | `redes-core/tests/trazado.rs` | rojo: «… entra de costado TB-01 y TB-02 …» |
+| `ca12_with_a_vertex_repeated_at_the_valve_the_amber_goes_on_the_stretch_that_is_seen` | `redes-core/tests/trazado.rs` | rojo: ningún tramo cercano ámbar en la GPU (la marca caía en el de 0 m) |
+| `ca17_rj002_says_its_inlet_cl307_reaches_the_channel_downstream_of_the_bars` | `redes-core/tests/reja_en_su_canal.rs` | rojo: sin la nota |
+| `ca17_an_inlet_upstream_of_the_bars_gives_no_note` | `redes-core/tests/reja_en_su_canal.rs` | verde (guarda el caso contrario) |
+| `ca12_a_side_pipe_laid_with_a_baked_segment_carries_no_amber` | `redes-core/tests/respaldo_visual.rs` | verde (fija una decisión): la mutación la pone en rojo |
+| `ca12_the_amber_wins_over_the_grey_of_a_side_pipe_without_heights` | `redes-core/tests/respaldo_visual.rs` | verde (fija una decisión): la mutación la pone en rojo |
+| `ca17_objeto_ver_says_cl307_reaches_the_channel_downstream_of_the_bars` | `redes-cli/tests/reja_en_su_canal.rs` | escrita con el arreglo: la mutación `-cli` la pone en rojo |
+
+### Pruebas de este cambio que cambian
+- `ca17_the_notes_of_the_chain_screen_give_its_channel_and_what_is_drawing` exige ahora también la
+  nota de CL-307. Estuvo en rojo antes del arreglo.
+- El ayudante `marked_stretches` de `respaldo_visual.rs` usa `on_axis` en vez de
+  `marks(i, stretches)`, que ya no existe. Las afirmaciones no cambian.
+
+### Huellas
+Ninguna se movió: `.glb`, `BLENDER_SCENE` y `huellas_salidas` siguen iguales. La cadena no tiene
+quiebres solo de pendiente ni vértices repetidos en una válvula, y la nota de la reja no entra en
+ninguna salida con huella. No se resembró nada.
+
+### Mutaciones (`scripts/mutar.ps1 -Solo`, una a una, todas detectadas)
+| Mutación | Nueva o tocada | Detectada por | Tiempo |
+|---|---|---|---|
+| `quiebre-de-pendiente-de-costado` (la de `adv-costado-sin-respaldo-de-ambos`, al revés) | nueva | `ca10_a_valve_where_only_the_slope_breaks…` | 13 s (evidencia/tanda-1.md) |
+| `quiebre-de-pendiente-dice-de-costado` | nueva | `ca10_a_valve_where_only_the_slope_breaks…` | 13 s (evidencia/tanda-1.md) |
+| `marca-en-tramo-de-largo-cero` | nueva | `ca12_with_a_vertex_repeated…` | 13 s (evidencia/tanda-1.md) |
+| `adv-marca-en-tubo-horneado` | nueva (del adversario) | `ca12_a_side_pipe_laid_with_a_baked_segment…` | 23 s (evidencia/tanda-1.md) |
+| `adv-gris-gana-al-ambar` | nueva (del adversario) | `ca12_the_amber_wins_over_the_grey…` | 13 s (evidencia/tanda-1.md) |
+| `reja-nota-aguas-abajo-al-reves` | nueva | `ca17_` (`reja_en_su_canal`) | 12 s (evidencia/tanda-1.md) |
+| `reja-nota-aguas-abajo-fuera-de-objeto-ver` | nueva (`redes-cli`) | `ca17_objeto_ver_says_cl307…` | 38 s (evidencia/tanda-1.md) |
+| `marca-fuera-de-la-gpu` | reapuntada a `marked.marks(i)` | `ca12_the_gpu_scene_tints…` | 13 s (evidencia/tanda-1.md) |
+| `tramo-de-costado-es-el-alineado`, `nota-de-costado-ausente`, `marca-en-el-tubo-alineado`, `marca-en-el-otro-extremo`, `marca-con-la-capa-apagada`, `marca-gana-a-la-seleccion`, `reja-nota-sin-proporcion`, `fuente-de-la-valvula-del-catalogo` | código vecino tocado | la prueba de la tabla de arriba | de 8 s a 11 s cada una (evidencia/tanda-1.md) |
+
+`mutar.ps1 -Comprobar`: solo fallan los dos patrones ajenos de siempre (`tubo-sin-inclinar` y
+`celda-cercana-armada-al-cargar`). El archivo conserva su BOM UTF-8 y su fin de línea LF.
+
+### Captura de RJ-001 (ADV-T1-01)
+- Archivos: `out/respaldo-visual/07-rj001-iso.png` y `07-rj001-planta.png`, cada uno con su
+  `.commit` (`0d975e30`).
+- Orden: binarios release de ese commit sobre `redes proyecto cadena` sin hornear,
+  `--snap --scene validar --objeto RJ-001 --sin-terreno --distancia 8` (y `--vista planta`).
+- Se ve el canal con losa y dos muros y la reja con su marco y las barras atravesadas.
+- RJ-001 no tiene tramos conectados: el canal no gira y no tiene recortes. Su nota solo da el
+  largo del canal y las 8 barras de proporción.
+- Pasa cerca una conducción de agua que no llega a la reja. Si atraviesa el canal en planta está
+  sin verificar.
+
+### Tiempos
+- Compilar y correr las 7 pruebas nuevas de `redes-core`: 37 s en rojo y 32 s en verde
+  (evidencia/tanda-1.md).
+- Suite de `redes-core`: 571 s, 1424 pruebas en verde (evidencia/tanda-1.md).
+- `redes-cli`, `reja_en_su_canal` y `respaldo_visual`: 89 s (evidencia/tanda-1.md).
+- Compilar en release `redes-cli` y `redes-app`: sin verificar (no se midió).
+
+### Check
+`scripts/check.ps1` rápido en **verde** sobre `0d975e30`: 2106 pruebas, 15,6 min (evidencia/tanda-1.md).
+
+### Dudas para Jonnathan
+1. **Quiebre solo de pendiente (ADV-T1-02).**
+   - Se queda el aviso y se quita la marca ámbar.
+   - Discutible: con D150 «la vista marca en ámbar el tubo que entra de costado», pero aquí no hay
+     tubo de costado, así que la vista no avisa nada.
+   - Opción: marcar los dos tubos con otro criterio.
+   - Conviene anotarlo en D150 (docs/22) en el ticket 08.
+2. **Nota de la reja (ADV-T1-06).**
+   - Se juzga por el eje del colector en la cara que cruza, no por toda su sección.
+   - Un colector cuyo eje queda junto a las barras pero con parte del tubo encima de ellas no da
+     nota.
+   - Solo la lleva la reja de respaldo: la reja horneada sigue a la receta y no se juzga.
