@@ -1,8 +1,12 @@
 # Ticket 08: cierre (VR-05)
 
 Fecha: 19/12/2026. Código: `06fe4793` en `cambio/respaldo-visual` (prueba de feature, guiones de la
-demo y las dos mutaciones reapuntadas); los commits que siguen son solo documentos y evidencia.
-Binarios release de ese commit (`cargo build --release -p redes-cli -p redes-app`) y binarios release
+demo y las dos mutaciones reapuntadas); `4576bfe9` (tres mutaciones reapuntadas y la prueba del
+tapón) y `a5f65032` (clippy::all de vuelta a su línea base: auto-deref en `routing.rs` y dos pruebas)
+son los últimos commits de código. Huellas, banco y primer cuadro se midieron con los binarios
+release de `06fe4793`; `a5f65032` solo quita dos `*` que el compilador ya ponía, así que esas
+medidas valen igual (no se repitieron). Capturas y videos, rehechos con los binarios release de
+`a5f65032`. Binarios release de `06fe4793` (`cargo build --release -p redes-cli -p redes-app`) y binarios release
 de `main` en `5baf4f05` (el merge-base), compilados en un worktree temporal con su propio `target/`,
 copiados aparte; el worktree y su `target/` (1,5 GB) se borraron al terminar. Windows 11, 16 hilos,
 RTX 3060 Laptop (Dx12).
@@ -26,14 +30,17 @@ RTX 3060 Laptop (Dx12).
 - `cargo nextest run -p redes-app -E 'test(/versioned|walkthrough|script|guide/)'`: 10 de 10.
 - Videos (fuera del repo, en `~/.fabrica/demos/redes/cambio-respaldo-visual/`):
   - `respaldo-visual.mp4` (`scripts/demo.ps1 respaldo-visual`, grabador `rune`, 2 280 cuadros a
-    60 fps), `.commit` `06fe4793…`. Revisado cuadro a cuadro en 1, 5, 11, 15, 20, 24, 29, 33 y 37 s:
+    60 fps), `.commit` `a5f65032…`. Revisado cuadro a cuadro en 1, 5, 11, 15, 20, 24, 29, 33 y 37 s:
     VL-108 con TB-109 en ámbar y el hallazgo; la lista de hallazgos con el aviso de VL-108 primero;
     la planta; VL-110, AX-002, AX-001, TB-003 (con el hallazgo de VL-001) y RJ-002 iso y planta.
   - `respaldo-visual-cli.mp4` (`scripts/demo.ps1 respaldo-visual-cli`, vhs, 47 s), `.commit`
-    `06fe4793…`: el resumen de `cambio_direccion` (8 evaluados, 7 incumplen, 135 no evaluables), el
+    `a5f65032…`: el resumen de `cambio_direccion` (8 evaluados, 7 incumplen, 135 no evaluables), el
     aviso de VL-108 con su umbral y fuente, el conteo 0 de válvulas «no evaluable» y la nota de dibujo
     de `objeto ver --codigo VL-108`.
-  - Al grabar, `demo.ps1` avisó de cambios sin commit: eran solo documentos de este ticket.
+  - Al grabar, `demo.ps1` avisó de cambios sin commit: eran solo documentos de este ticket. Con el
+    release de `a5f65032` en `target/`, el video de la app sale sin puntero ni teclas (`demo.ps1`: el
+    release no trae keys-overlay); el recorrido es el mismo, revisado de nuevo en 5 s y en la CLI a
+    46 s.
 
 ## Salidas sin cambios (CA-05, CA-19, DAT)
 Orden, con cada binario sobre su propia `redes proyecto cadena` (script de trabajo fuera del repo,
@@ -154,9 +161,9 @@ Cumple ≤ +20 %. Contra la mediana del 01 (2 404,97 ms, otro día), +10,6 %. La
 muestra la red en peine entera (40 299 objetos, 362 994 de malla, 20 099 líneas).
 
 ## Capturas de aprobación (UX)
-Binarios release de `06fe4793`; cadena sin hornear (`redes proyecto cadena`) en una carpeta temporal
+Binarios release de `a5f65032`; cadena sin hornear (`redes proyecto cadena`) en una carpeta temporal
 con `REDES_PROJECT`, salvo la horneada. Todas con `--scene validar --sin-terreno`; cada `.commit` es
-`06fe4793…`. Se miraron todas:
+`a5f65032…`. Se miraron todas (dos veces: con `06fe4793` y otra vez con `a5f65032`, iguales):
 
 | Archivo | Opciones | CA | Qué se ve |
 |---|---|---|---|
@@ -179,4 +186,42 @@ Observaciones al mirarlas:
   el de la válvula (D150).
 
 ## Mutaciones
-Ver la sección siguiente cuando terminen.
+**Las del cambio.** Los 80 nombres que el cambio añadió a `scripts/mutar.ps1` (`git diff
+main...HEAD -- scripts/mutar.ps1`, líneas `+ Nombre = …`) más las tres que tocó (`tubo-sin-inclinar`,
+`celda-cercana-armada-al-cargar`, `filtro-familias`), una a una con `scripts/mutar.ps1 -Solo <nombre>`
+(82 invocaciones, 37,0 min). Primera pasada: 80 detectadas y dos que fallaban:
+- `valvula-recorta-en-una-boca` no compilaba: su reemplazo llamaba a `parts::fitting_leg_m` con dos
+  argumentos y el ticket 09 le dio cinco. Reemplazo puesto al día; detectada por
+  `ca09_valves_cocks_and_hydrants_keep_the_pipe_at_their_centre`.
+- `tapon-con-boca` sobrevivía porque era equivalente: un tapón no tiene boca por dos razones
+  independientes (`fitting_leg_directions` no le da patas y `fitting_leg_m` no le da largo), y la
+  mutación solo quitaba la segunda; la pieza tampoco cambiaba, porque el largo de respaldo es el
+  mismo. La prueba `piezas_de_respaldo.rs::a_fitting_drawn_as_the_sin_dato_symbol_keeps_its_pipes_at_its_centre`
+  afirma ahora las dos razones por separado (sin tocar sus aserciones de antes); detectada.
+- Las dos reapuntadas en `06fe4793` (PRU-02): `tubo-sin-inclinar`, detectada por
+  `baked_pipe_segments_are_instanced_on_their_sloped_axis`; `celda-cercana-armada-al-cargar`, por
+  `ca04_a_new_scene_holds_no_near_mesh`.
+- `filtro-familias` (del catálogo, no de este cambio, salió en la pasada larga): no compilaba en
+  la rama, y en `main` su patrón casa con el mismo tramo, así que tampoco compilaría allí (no se
+  corrió en `main`). Su patrón buscaba un `continue;` que el filtro ya no tiene (hoy es `return
+  false;`) y casaba con un `continue; }` 140 líneas más abajo. Reapuntado al filtro de hoy; detectada
+  por `el_render_dibuja_familias_no_hidraulicas`.
+Tras los arreglos (commit `4576bfe9`): **82 de 82 detectadas, ninguna sobreviviente**. Ese commit
+solo toca `scripts/mutar.ps1` y una prueba de `redes-core/tests/`.
+
+**La pasada completa del catálogo** (1408 mutaciones) se empezó y se detuvo a pedido del
+orquestador: a unas 0,7 min por mutación (53 en 36 min) tardaría unas 16 h (estimación, sin medir
+entera). Queda para la revisión o la entrega. De las 53 que alcanzó a correr, 52 se detectaron y la
+única que falló fue `filtro-familias` (arriba). El proceso se detuvo a mitad de una mutación de
+`crates/redes-core/src/terrain/lod.rs`; se restauró desde su `.mutacion.bak` y `git status` lo da
+igual a `HEAD`.
+
+## `check -Completo`
+`scripts/check.ps1 -Completo` sobre `a5f65032`: **verde en 32,1 min** (2 108 pruebas, 17 omitidas,
+banco y lecturas de punta a punta en release). Dos corridas anteriores fallaron:
+- sobre `4576bfe9`, en 2,8 min, porque clippy::all subió de 18 a 24 avisos: cinco del cambio
+  (`routing.rs` 214 y 369, `piezas_de_respaldo.rs` 538 y 1380) y uno de la guardia de reexportación
+  (`facade_reexports_used.rs` 437, retro del 17/12); arreglados en `a5f65032`, vuelve a 18;
+- sobre `a5f65032`, en 13,0 min, por falta de memoria: seis pruebas de GPU de la app abortaron con
+  «memory allocation of 1572864 bytes failed» con 4,5 GB de memoria comprometible libres (de
+  39,5 GB). Se repitió con `NEXTEST_TEST_THREADS=6` (menos pruebas a la vez; no salta ninguna) y pasó.
