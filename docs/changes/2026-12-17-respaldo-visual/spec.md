@@ -172,13 +172,15 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
 
 **VR-07 · reja de respaldo dentro de su canal**
 - CA-15 DADO la cadena sin hornear CUANDO se dibuja RJ-002 de respaldo ENTONCES hay un canal (losa
-  y dos muros) de ancho interior `ancho` (1,6 m) y del largo de D-2, alineado con CL-307 y CL-308 en
-  planta (± 1°); el plano de las barras es perpendicular al eje del canal en planta (± 1°) e
+  y dos muros) de ancho interior `ancho` (1,6 m) y del largo de D-2, alineado en planta (± 1°) con el
+  colector que sale de la reja (CL-308; sin él, con el que entra; sin tramos, sin girar), porque
+  CL-307 y CL-308 llegan a unos 115° entre sí y el canal no se acomoda a los dos (decisión del
+  18/12, `evidencia/07-tanda.md`); el plano de las barras es perpendicular al eje del canal en planta (± 1°) e
   inclinado `inclinacion` (75° ± 0,5°) sobre la horizontal con el sentido de la receta, y el marco
   cabe dentro del canal.
 - CA-16 DADO la cadena sin hornear CUANDO se arma el eje dibujado de CL-307 y CL-308 ENTONCES cada
-  uno termina en su extremo del canal de RJ-002 (distancia en planta al nodo igual a la mitad del
-  largo del canal ± 1 mm), no a 0,75 m.
+  uno termina en la cara exterior del canal de RJ-002 que cruza, donde están las anclas de la pieza
+  horneada (± 1 mm), no a 0,75 m como en un pozo (decisión del 18/12).
 - CA-17 DADO una reja sin `inclinacion`, sin `espesor_pared` o sin `ancho` CUANDO se dibuja su
   respaldo ENTONCES se dibuja con la proporción de dibujo de hoy, ningún atributo del nodo se
   rellena, y las notas de dibujo del inspector y de `objeto ver` dicen qué medida es proporción de
