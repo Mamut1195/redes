@@ -125,6 +125,20 @@ impl Mesh {
         self.tris.extend(other.tris);
     }
 
+    /// [`Mesh::extend`] with `other` moved by `d`, without copying it first.
+    fn extend_moved(&mut self, other: &Mesh, d: [f32; 3]) {
+        let start = self.tris.len() as u32;
+        if start > 0 && !other.is_empty() {
+            self.part_breaks.push(start);
+        }
+        self.part_breaks
+            .extend(other.part_breaks.iter().map(|b| b + start));
+        self.tris.extend(other.tris.iter().map(|t| Tri {
+            p: t.p.map(|q| [q[0] + d[0], q[1] + d[1], q[2] + d[2]]),
+            ..*t
+        }));
+    }
+
     /// Traslada la pieza.
     pub fn mover(mut self, d: [f32; 3]) -> Mesh {
         for t in &mut self.tris {
@@ -1815,7 +1829,19 @@ fn pipe_with_joints(
     };
     mesh.extend(bar_sides(p0, p1, d_ext * 0.5, caras, m, sides));
     if lod >= 2 {
-        // Campanas cada `paso` m: anillos cortos y algo más gruesos.
+        // Campanas cada `paso` m: anillos cortos y algo más gruesos. One ring, centred on the
+        // origin and along the pipe, moved to each joint: the scene builds every near pipe at load.
+        let ring = (joint == JointShape::Ring).then(|| {
+            let half = [0, 1, 2]
+                .map(|k| direccion[k] as f32 / largo as f32 * d_ext * JOINT_LENGTH_OVER_PIPE * 0.5);
+            barra_tapada(
+                half.map(|v| -v),
+                half,
+                d_ext * JOINT_OVER_PIPE * 0.5,
+                caras,
+                m,
+            )
+        });
         let n = (largo as f32 / paso).floor() as usize;
         for k in 1..=n {
             let t = k as f32 * paso / largo as f32;
@@ -1827,25 +1853,14 @@ fn pipe_with_joints(
                 p0[1] + (p1[1] - p0[1]) * t,
                 p0[2] + (p1[2] - p0[2]) * t,
             ];
-            mesh.extend(match joint {
-                JointShape::Ring => {
-                    let half = [0, 1, 2].map(|k| {
-                        direccion[k] as f32 / largo as f32 * d_ext * JOINT_LENGTH_OVER_PIPE * 0.5
-                    });
-                    barra_tapada(
-                        [0, 1, 2].map(|k| centro[k] - half[k]),
-                        [0, 1, 2].map(|k| centro[k] + half[k]),
-                        d_ext * JOINT_OVER_PIPE * 0.5,
-                        caras,
-                        m,
-                    )
-                }
-                JointShape::WorldBox => caja(d_ext * 1.12, d_ext * 1.12, d_ext * 1.25, m).mover([
+            match &ring {
+                Some(ring) => mesh.extend_moved(ring, centro),
+                None => mesh.extend(caja(d_ext * 1.12, d_ext * 1.12, d_ext * 1.25, m).mover([
                     centro[0] - d_ext * 0.56,
                     centro[1] - d_ext * 0.56,
                     centro[2] - d_ext * 0.62,
-                ]),
-            });
+                ])),
+            }
         }
     }
     mesh
