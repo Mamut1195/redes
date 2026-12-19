@@ -313,6 +313,9 @@ CA-10, CA-13, CA-18.
   (largo en planta de la tee DN 63) y `a_tee_turns_its_run_and_branch_toward_its_pipes` (largo de
   las patas que mide su ayudante): solo si el cuerpo con bocas cambia esas medidas; se conservan el
   DN tomado de los tubos y la orientación de las patas (CA-06).
+- `crates/redes-core/tests/piezas_de_respaldo.rs` — `a_45_degree_bend_has_its_branches_at_135_degrees_along_its_pipes`:
+  con el codo curvo de CA-21 el borde de la boca ya no sigue la pata; comprueba el centro de cada boca
+  con 0,5° de tolerancia y conserva el ángulo de 135° entre ramas (añadido el 18/12, ticket 09).
 - `scripts/mutar.ps1` — las mutaciones del recorte en accesorios, de la reja y de la severidad de
   `cambio_direccion` se reapuntan al código nuevo (CA-06, CA-10, CA-16); el archivo conserva su BOM
   UTF-8.

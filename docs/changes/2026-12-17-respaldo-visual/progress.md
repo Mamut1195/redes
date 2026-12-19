@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: ticket 09, formas del respaldo (codo curvo y junta en anillo); luego 05, 06 y 07 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: adversario corto del 09; luego 05, 06 y 07 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -20,7 +20,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 06 | listo | — | — |
 | 07 | listo | — | — |
 | 08 | listo | — | — |
-| 09 | en curso | cambio/respaldo-visual | — |
+| 09 | en adversario | cambio/respaldo-visual | c6267432 |
 
 ## Notas
 - Entrada: `out/inv-vista-2026-12-16/LEEME.md` (síntomas 1, 2b, 3 y 4) y docs/18 §VR.
@@ -83,3 +83,5 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Segunda pasada del 04, commits `17360a5d` (código) y `57d17116` (evidencia): la rótula va solo en el nivel cercano; `ball_joint_vertices` ignora vértices repetidos en el espacio; el pintor dibuja la rótula en el primero de los dos tramos del quiebre que sale como tubo; la huella del `.glb` vuelve a la del ticket 03. El banco suma 20 000 tramos de 10 vértices quebrados con tope de 512 MB de GPU y de 1,5 veces el armado de la red recta, visto en rojo antes del arreglo (cifras en `evidencia/04-despues.md`). 12 mutaciones de la rótula detectadas (`pintor-sin-rotula` sobrevivía tras el arreglo y se rehízo); `check` rápido en verde; capturas del quiebre rehechas, pendientes de Jonnathan (CA-08).
 - Decisiones del orquestador sobre las dudas de la segunda pasada: (1) se acepta quitar el vértice repetido en el espacio y no en planta, para que una subida vertical dentro del tramo conserve sus dos rótulas; la diferencia con `distinct_points` de la regla queda anotada para la revisión. (2) El banco quebrado sigue también en depuración dentro de `check` (el `check` rápido apenas creció, cifras en `evidencia/04-despues.md`). El 04 queda construido sin otra pasada del adversario: su bloqueo lo vigila ahora una prueba de banco con tope que se vio fallar. Se lanza el ticket 09.
 - 18/12, Jonnathan aprueba las capturas del quiebre de TB-003 (`04-tb003-quiebre.png` y `04-tb003-quiebre-perfil.png`, commit `17360a5d`): CA-08 cumplido en la parte del quiebre; las de AX-001 y AX-002 se rehacen en el 09 (CA-23).
+- Ticket 09, commits `b4ba476d`, `d670f4d6`, `450274ec` y `c6267432` (evidencia en `evidencia/09-despues.md`): codo de respaldo en sector de toro con el ángulo declarado y `radio_curvatura` (o 1 DN con nota), boca de `parts::bend_layout`, compartida con el recorte del tubo; junta en anillo coaxial armado una vez por tramo; Blender conserva su caja. Rojo visto antes del código en ca21, ca22, radios no dibujables y notas del radio; la prueba de la cadena sobre AX-001 se escribió después y su rojo se vio reponiendo a mano el codo de dos barras. Huella del `.glb` resembrada en depuración y release, solo por AX-001 y AX-003. Banco dentro de los topes con más coste de carga por los anillos (cifras en `evidencia/09-despues.md`); los bancos no tienen codos. 5 mutaciones nuevas detectadas; `celda-cercana-armada-al-cargar` ya no aplicaba desde `5ac599f2` (del 04). `check` rápido en verde. Capturas `09-ax001-iso.png` y `09-vl110-junta-12m-gpu.png`, pendientes de Jonnathan (CA-23).
+- Decisión del orquestador sobre la duda 1 del 09: `a_45_degree_bend_has_its_branches_at_135_degrees_along_its_pipes` entra en «Tests existentes que cambian» de la spec. Dudas 2 (radio declarado menor que el del propio codo), 3 (tope de 3 DN por brazo que reduce un radio declarado, con nota) y 4 (tubo que no sigue ninguna pata llega a la esquina, fuera del codo curvo) van al adversario y a Jonnathan. Se lanza el adversario corto del 09.
