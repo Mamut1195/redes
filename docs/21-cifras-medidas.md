@@ -1525,8 +1525,18 @@ mismo día: mediana 2 446,06 ms en `main` y 2 659,78 ms en la rama, **+8,7 %** (
 
 **Lectura.** El nivel cercano de celda (D151) no pesa en la escena de lejos: los MB y los bytes por
 objeto quedan como en `main`, y el primer cuadro sube menos de la mitad del tope. Armar la escena
-tarda el doble que en el ticket 01 (otro día, una corrida) y sigue a 2,5 veces del umbral; no se
-separó qué ticket lo sube.
+tarda el doble que en el ticket 01 (otro día, una corrida) y sigue a 2,5 veces del umbral.
+
+**Qué ticket lo sube** (ronda 1 de revisar, `evidencia/revisar-r1-dat-ren.md`, «REN · qué ticket
+sube armar la escena»: el banco de cada commit, cinco rondas alternadas). Mediana en la misma serie
+contra `main`: 200,1 ms en `main` y 405,2 ms en la rama (×2,02); por commits, ×1,38 al cerrar el
+ticket 01 (nivel cercano por celda), ×1,71 tras el 04 (dentro del ruido frente al 01, ×1,36–1,71 en
+las dos series) y ×2,07 al cerrar el 09 (juntas en anillo de 48 triángulos); la tanda 1 y el cierre
+no suben nada. Los dos escalones están en `Builder::count_near_cells` (`scene3d.rs`): al armar la
+escena dibuja la malla cercana de cada tramo solo para contar sus triángulos por celda y la suelta,
+y el 09 sube cada junta de 10 a 48 triángulos dentro de esa malla. La memoria de GPU no cambia,
+porque esa malla no se sube al cargar. Sigue dentro del tope de CA-04 (1 000 ms); contar por
+fórmula sin armar la malla queda en el backlog (VR).
 
 ## 5. Pruebas
 
