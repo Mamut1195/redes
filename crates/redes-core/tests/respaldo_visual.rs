@@ -1612,6 +1612,9 @@ fn ca07_a_pipe_laid_with_a_baked_segment_has_no_ball_joint() {
 /// the export draws the six-sided level, and the ball joints live only in the near one (ADV-04-01).
 /// Re-seeded in ticket 09 (CA-21): the bends AX-001 and AX-003 are curved, and their pipes stop at
 /// their nearer mouths. The joint rings of CA-22 do not move it: that level has no joints.
+/// Ticket 07 (CA-15, CA-16) moves it: RJ-002 is drawn in its channel, turned along CL-308, and
+/// CL-307 and CL-308 stop at the channel's outer faces. PENDIENTE: the batch's integrator re-seeds
+/// both fingerprints on `lote/1` (ticket 07 was written without compiling, `evidencia/07-tanda.md`).
 const GLB_DEBUG: &str = "726a16e7aa842f2a2a4487c5e82a3166bb0b09f9c73766b5ba72e757bf22f192";
 const GLB_RELEASE: &str = "54e80a7c26283a9b660f8a8ee557b8f210103afd3f4f2e909997902c9fa83057";
 
@@ -1622,7 +1625,8 @@ const GLB_RELEASE: &str = "54e80a7c26283a9b660f8a8ee557b8f210103afd3f4f2e9099979
 /// (`5ac599f2`) only the bends AX-001 and AX-003 (the curved bend of CA-21: 96 triangles each
 /// before, 216 and 144 now) and the trim of their pipes TB-201, TB-202, TB-204 and TB-205 (their
 /// mesh, the `ubicacion` of the two that start at a bend and their review axes) moved
-/// (`evidencia/09-despues.md`).
+/// (`evidencia/09-despues.md`). Ticket 07 moves it too, by the same RJ-002, CL-307 and CL-308 and
+/// nothing else (plan, «Dudas» 2); PENDIENTE: re-seeded by the batch's integrator.
 const BLENDER_SCENE: &str = "6386abb2a7f2b7c2bda0801bf3575a8a94c6f73470c081b5dd9c06377385099c";
 
 /// CA-19, CA-21 (ADV-09-03): the Blender scene of the unbaked chain draws the same curved bend as

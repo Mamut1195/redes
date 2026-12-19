@@ -5,6 +5,7 @@
 //! symbol (D4).
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use std::sync::LazyLock;
 
 use crate::family_key::Family;
 use crate::model::{ElementId, FALLBACK_DRAWING_DIAMETER_M, Link, Node, Project};
@@ -99,7 +100,8 @@ pub struct ConnectedPipes {
     /// How far (whole degrees) the flow turns in plan between the two pipes of a node exactly
     /// two reach: 0 for a straight run (D45).
     pub deflection_deg: Option<u16>,
-    /// How an in-line piece turns in plan toward its pipes.
+    /// How an in-line piece turns in plan toward its pipes; for a screen, how its channel turns
+    /// along the flow (VR-07).
     pub turn: Option<PlanTurn>,
     /// Height (mm) of the drawn axis where the pipes reach the node, when they agree.
     pub axis_mm: Option<i64>,
@@ -205,8 +207,15 @@ fn declared_axis_m(n: &Node) -> Option<f64> {
         .filter(|z| z.is_finite())
 }
 
-/// The pipes reaching `n` and what they say. Empty for a node whose piece is not DN-sized.
+/// The pipes reaching `n` and what they say. A screen only takes from them how its channel turns
+/// (VR-07); empty for any other node whose piece is not DN-sized.
 pub fn connected_pipes(p: &Project, n: &Node) -> ConnectedPipes {
+    if Family::Screen.is(&n.family) {
+        return ConnectedPipes {
+            turn: screen_channel_turn(p, n),
+            ..ConnectedPipes::default()
+        };
+    }
     if !is_dn_sized(&n.family) {
         return ConnectedPipes::default();
     }
@@ -365,11 +374,42 @@ fn plan_turn(n: &Node, legs: &[Leg]) -> Option<PlanTurn> {
         _ if fitting => (angle(first) + PI, false),
         _ => (angle(first) - FRAC_PI_2, false),
     };
+    Some(heading_turn(heading, mirrored))
+}
+
+/// A heading in plan (radians, counter-clockwise from +X) as the tenths of a degree a piece turns.
+fn heading_turn(heading: f64, mirrored: bool) -> PlanTurn {
     let decideg = (heading.rem_euclid(TAU).to_degrees() * 10.0).round() as u32 % 3600;
-    Some(PlanTurn {
+    PlanTurn {
         heading_decideg: decideg as u16,
         mirrored,
-    })
+    }
+}
+
+/// How the channel of a fallback screen turns in plan (VR-07): its +X, where the recipe leans its
+/// bars (downstream), runs along the flow of the first pipe by code that leaves the screen, toward
+/// the next unit of the plant; without one, along the flow of the first that reaches it. A pipe
+/// that comes from the side enters through a wall, as in the baked piece. `None` without a pipe
+/// with a direction in plan at the screen.
+fn screen_channel_turn(p: &Project, n: &Node) -> Option<PlanTurn> {
+    let mut links: Vec<&Link> = p.tramos_de(n.id).filter(|l| l.from != l.to).collect();
+    links.sort_by(|a, b| a.code.cmp(&b.code));
+    let flow_out = |l: &&Link| {
+        (l.from == n.id)
+            .then(|| pipe_direction_at(l, n.id))
+            .flatten()
+    };
+    let flow_in = |l: &&Link| {
+        (l.to == n.id)
+            .then(|| pipe_direction_at(l, n.id))
+            .flatten()
+            .map(|d| [-d[0], -d[1]])
+    };
+    let downstream = links
+        .iter()
+        .find_map(flow_out)
+        .or_else(|| links.iter().find_map(flow_in))?;
+    Some(heading_turn(downstream[1].atan2(downstream[0]), false))
 }
 
 /// The leg the piece runs along and the one it turns toward: with three pipes, the run is the
@@ -489,6 +529,17 @@ fn turned_in_plan(d: [f64; 2], turn: Option<PlanTurn>) -> [f64; 2] {
     let [x, y] = if turn.mirrored { [d[0], -d[1]] } else { d };
     let (s, c) = turn.heading_rad().sin_cos();
     [x * c - y * s, x * s + y * c]
+}
+
+/// A direction in plan taken back into the frame of a piece turned by `turn`: the inverse of
+/// [`turned_in_plan`].
+fn into_piece_frame(d: [f64; 2], turn: Option<PlanTurn>) -> [f64; 2] {
+    let Some(turn) = turn else {
+        return d;
+    };
+    let (s, c) = turn.heading_rad().sin_cos();
+    let [x, y] = [d[0] * c + d[1] * s, d[1] * c - d[0] * s];
+    if turn.mirrored { [x, -y] } else { [x, y] }
 }
 
 /// Plan direction from `node` along the link where it reaches it; `None` when its first run there
@@ -885,6 +936,234 @@ fn push_culvert_notes(n: &Node, notes: &mut Vec<String>) {
     }
 }
 
+/// The recipe that bakes `comun.reja`, compiled into the core: the channel of the fallback screen is
+/// as long as the recipe's shape [`SCREEN_CHANNEL_SHAPE`] (VR-07, D-2 (a)), one figure written in
+/// one place, and no drawing opens a file for it (io-por-puertos). The fallback and the baked piece
+/// end the collectors at the same faces.
+const SCREEN_RECIPE: &str = include_str!("../../../tools/blender/build_plant_screen.receta.json");
+
+/// The parameter of the screen's recipe the channel's length is.
+pub const SCREEN_CHANNEL_SHAPE: &str = "channel_length_m";
+
+/// The embedded recipe is checked by `the_screen_channel_is_as_long_as_both_copies_of_its_recipe`,
+/// so the zero only stands in for a panic the engine may not have, as the families' registry does.
+static SCREEN_CHANNEL_LENGTH_M: LazyLock<f64> = LazyLock::new(|| {
+    recipe_unsourced_shape_m(SCREEN_RECIPE, SCREEN_CHANNEL_SHAPE).unwrap_or(0.0)
+});
+
+/// Length (m) of the channel a fallback screen is drawn in: the recipe's shape, «forma de la
+/// receta, sin fuente» (D-2 (a)); the design does not declare it.
+pub fn screen_channel_length_m() -> f64 {
+    *SCREEN_CHANNEL_LENGTH_M
+}
+
+/// A shape of a recipe in metres that no source gives (`desde: forma`, `sin_fuente`), read from the
+/// recipe's text; `None` if `key` is not one.
+pub fn recipe_unsourced_shape_m(recipe: &str, key: &str) -> Option<f64> {
+    let recipe: serde_json::Value = serde_json::from_str(recipe).ok()?;
+    let shape = recipe.get("parametros")?.get(key)?;
+    let unsourced_metres = shape.get("desde")?.as_str()? == "forma"
+        && shape.get("unidad")?.as_str()? == "m"
+        && shape.get("sin_fuente")?.as_bool()?;
+    shape
+        .get("valor")?
+        .as_f64()
+        .filter(|v| unsourced_metres && v.is_finite() && *v > 0.0)
+}
+
+/// Clear width of a fallback screen without a drawable `ancho`: the proportion it had before VR-07.
+pub const PRESENTATION_SCREEN_WIDTH_M: f64 = 1.2;
+
+/// Height of a fallback screen without a drawable `altura`, as before VR-07.
+pub const PRESENTATION_SCREEN_HEIGHT_M: f64 = 1.4;
+
+/// Inclination of the bars of a fallback screen without a drawable `inclinacion`: upright, as
+/// they were drawn before VR-07.
+pub const PRESENTATION_SCREEN_INCLINATION_DEG: f64 = 90.0;
+
+/// Bars of a fallback screen without a drawable `numero_barras`, as before VR-07.
+pub const PRESENTATION_SCREEN_BARS: usize = 8;
+
+/// Depth of the frame of a fallback screen across its bars: a drawing proportion, as before VR-07.
+pub const SCREEN_FRAME_M: f64 = 0.08;
+
+/// The largest measure the fallback pieces of the chain draw (m), as `parts_cadena` keeps them.
+const MAX_DRAWN_M: f64 = 400.0;
+
+/// The most bars a fallback screen draws, as before VR-07.
+const MAX_SCREEN_BARS: f64 = 40.0;
+
+/// A measure a fallback piece is drawn with, and whether it is the design's: one the design does
+/// not give, or gives so it cannot be drawn (not finite, out of range), is a drawing proportion,
+/// said in the notes (D20, D22); no attribute is filled in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawnMeasure {
+    pub value: f64,
+    pub declared: bool,
+}
+
+/// What the fallback screen is drawn with (VR-07): a stretch of channel, floor slab and two walls,
+/// with its frame and bars across the flow, leaning `inclinacion` over the horizontal downstream,
+/// as the recipe leans them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScreenChannel {
+    /// Clear width between the walls, `ancho` (m).
+    pub width_m: DrawnMeasure,
+    /// Height of the frame and of the walls over the floor, `altura` (m).
+    pub height_m: DrawnMeasure,
+    /// The walls and the floor slab, `espesor_pared` (m).
+    pub wall_m: DrawnMeasure,
+    /// The bars over the horizontal, `inclinacion` (°): one whose bars would not fit in the
+    /// channel's length is drawn upright.
+    pub inclination_deg: DrawnMeasure,
+    /// `numero_barras`.
+    pub bars: usize,
+    pub bars_declared: bool,
+    /// [`screen_channel_length_m`].
+    pub length_m: f64,
+}
+
+impl ScreenChannel {
+    /// How far (m) the bars reach along the channel from their foot to their head.
+    pub fn bar_run_m(&self) -> f64 {
+        let leaning = self.inclination_deg.value.to_radians();
+        self.height_m.value * leaning.cos() / leaning.sin()
+    }
+}
+
+/// [`ScreenChannel`] of a screen: what it declares where it can be drawn, else the proportion.
+pub fn screen_channel(n: &Node) -> ScreenChannel {
+    let measure = |key: &str, presentation: f64| match n
+        .num(key)
+        .filter(|v| v.is_finite() && *v > 0.0 && *v <= MAX_DRAWN_M)
+    {
+        Some(value) => DrawnMeasure {
+            value,
+            declared: true,
+        },
+        None => DrawnMeasure {
+            value: presentation,
+            declared: false,
+        },
+    };
+    let length_m = screen_channel_length_m();
+    let height_m = measure("altura", PRESENTATION_SCREEN_HEIGHT_M);
+    let fits = |deg: f64| {
+        let leaning = deg.to_radians();
+        height_m.value * leaning.cos() / leaning.sin() + SCREEN_FRAME_M < length_m
+    };
+    let inclination_deg = match n
+        .num("inclinacion")
+        .filter(|d| d.is_finite() && *d > 0.0 && *d <= 90.0 && fits(*d))
+    {
+        Some(value) => DrawnMeasure {
+            value,
+            declared: true,
+        },
+        None => DrawnMeasure {
+            value: PRESENTATION_SCREEN_INCLINATION_DEG,
+            declared: false,
+        },
+    };
+    let declared_bars = n
+        .num("numero_barras")
+        .filter(|b| b.is_finite() && *b >= 2.0 && *b <= MAX_SCREEN_BARS);
+    ScreenChannel {
+        width_m: measure("ancho", PRESENTATION_SCREEN_WIDTH_M),
+        height_m,
+        wall_m: measure("espesor_pared", PRESENTATION_WALL_M),
+        inclination_deg,
+        bars: declared_bars.map_or(PRESENTATION_SCREEN_BARS, |b| b as usize),
+        bars_declared: declared_bars.is_some(),
+        length_m,
+    }
+}
+
+/// From a fallback screen to where a pipe reaching it in plan along `toward` is drawn from
+/// (VR-07): the outer face of its channel the pipe crosses, as the recipe places its anchors
+/// (`rect_exit`). Half the channel's length for a pipe along the channel, the outer face of a wall
+/// for one that comes from the side; 0 for a pipe with no direction in plan there.
+pub fn screen_channel_mouth_m(n: &Node, pipes: ConnectedPipes, toward: Option<[f64; 2]>) -> f64 {
+    let Some(toward) = toward else {
+        return 0.0;
+    };
+    let channel = screen_channel(n);
+    let [along, across] = into_piece_frame(toward, pipes.turn);
+    let reach = |half: f64, component: f64| {
+        if component.abs() > 1e-9 {
+            half / component.abs()
+        } else {
+            f64::INFINITY
+        }
+    };
+    reach(channel.length_m * 0.5, along)
+        .min(reach(channel.width_m.value * 0.5 + channel.wall_m.value, across))
+}
+
+/// The fallback screen in its channel (VR-07, D-2 (a)): the channel's length and where it comes
+/// from, and each measure drawn with a proportion because the design does not give it or gives it
+/// so it cannot be drawn (D20, D22).
+fn push_screen_notes(n: &Node, notes: &mut Vec<String>) {
+    let screen = screen_channel(n);
+    notes.push(format!(
+        "canal de {} de largo: {}",
+        metres(screen.length_m),
+        crate::recipe_params::ORIGIN_RECIPE_UNSOURCED
+    ));
+    let why = |key: &str, missing: &str| {
+        if n.num(key).is_some() {
+            "el valor declarado no se puede dibujar".to_string()
+        } else {
+            missing.to_string()
+        }
+    };
+    if !screen.width_m.declared {
+        notes.push(format!(
+            "ancho de {}, proporción de dibujo: {}",
+            metres(screen.width_m.value),
+            why("ancho", "sin ancho declarado")
+        ));
+    }
+    if !screen.height_m.declared {
+        notes.push(format!(
+            "altura de {}, proporción de dibujo: {}",
+            metres(screen.height_m.value),
+            why("altura", "sin altura declarada")
+        ));
+    }
+    if !screen.wall_m.declared {
+        notes.push(format!(
+            "muros y losa de {}, proporción de dibujo: {}",
+            metres(screen.wall_m.value),
+            why("espesor_pared", "sin espesor de pared declarado")
+        ));
+    }
+    if !screen.inclination_deg.declared {
+        let too_long = n
+            .num("inclinacion")
+            .is_some_and(|d| d.is_finite() && d > 0.0 && d <= 90.0);
+        let reason = if too_long {
+            format!(
+                "con la inclinación declarada las barras no caben en el canal de {}",
+                metres(screen.length_m)
+            )
+        } else {
+            why("inclinacion", "sin inclinación declarada")
+        };
+        notes.push(format!(
+            "barras a {:.0}°, proporción de dibujo: {reason}",
+            screen.inclination_deg.value
+        ));
+    }
+    if !screen.bars_declared {
+        notes.push(format!(
+            "{} barras, proporción de dibujo: {}",
+            screen.bars,
+            why("numero_barras", "sin número de barras declarado")
+        ));
+    }
+}
+
 fn metres(v: f64) -> String {
     format!("{v:.2} m")
 }
@@ -925,6 +1204,7 @@ pub fn fallback_drawing_notes(p: &Project, n: &Node) -> Vec<String> {
             Some(_) => {}
         },
         Some(Family::WaterTank) => push_water_tank_notes(n, &mut notes),
+        Some(Family::Screen) => push_screen_notes(n, &mut notes),
         _ if is_plan_sized(n) => match declared_plan(n) {
             None => notes.push(format!(
                 "sin largo y ancho ni diámetro interior declarados: {SYMBOL}"

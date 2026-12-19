@@ -488,11 +488,17 @@ fn port_anchor_offset(
 /// of its leg of a fitting's when it runs along one (VR-05). A valve, a cock or a hydrant has no
 /// wall: the pipe runs to its centre and the piece covers the joint (RD-M10b: the cock too), as it
 /// does into a fitting drawn as the «sin dato» symbol or along none of its legs, or so steeply that
-/// its end would leave the leg (see [`rises_off_its_leg`]).
+/// its end would leave the leg (see [`rises_off_its_leg`]). A screen's pipe stops at the outer face
+/// of its channel (VR-07): half the channel's length along it, a wall from the side.
 fn fallback_wall_offset(p: &Project, n: &crate::model::Node, link: &Link) -> f64 {
     use crate::family_key::Family;
-    use crate::piece_inputs::{connected_pipes, fallback_fitting_mouth_m, pipe_direction_at};
+    use crate::piece_inputs::{
+        connected_pipes, fallback_fitting_mouth_m, pipe_direction_at, screen_channel_mouth_m,
+    };
     match Family::of(&n.family) {
+        Some(Family::Screen) => {
+            screen_channel_mouth_m(n, connected_pipes(p, n), pipe_direction_at(link, n.id))
+        }
         Some(Family::Fitting) => {
             let toward = pipe_direction_at(link, n.id);
             fallback_fitting_mouth_m(n, connected_pipes(p, n), toward)

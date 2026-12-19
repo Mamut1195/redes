@@ -4726,7 +4726,7 @@ $1self.near_runs.push(run);'
     @{
         Nombre = "unidad-de-cadena-sin-partes"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'if let Some\(Geometry::Unit\(build\)\) = geometry \{\s*return build\(n, lod\);\s*\}'
+        Patron = 'if let Some\(Geometry::Unit\(build\)\) = geometry \{[^}]*\}\)\s*\.collect\(\);\s*\}'
         Reemplazo = ''
         Prueba = "the_chain_units_are_built_by_their_own_parts"
         Que = "dibujar las unidades de la cadena con la pieza de respaldo y no con sus partes (F15-04)"
@@ -12325,6 +12325,49 @@ $1to: end_code(p, l.from),'
         Prueba = "ca14_the_side_pipe_mark_has_its_row_and_the_note_is_objeto_ver"
         Paquete = "redes-app"
         Que = "la ventana no nombra la marca ámbar en su árbol (VR-06, CA-14, D154)"
+    },
+    @{
+        Nombre = "reja-recorte-de-pozo"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = 'Some\(Family::Screen\) => \{\s*screen_channel_mouth_m\(n, connected_pipes\(p, n\), pipe_direction_at\(link, n\.id\)\)\s*\}'
+        Reemplazo = 'Some(Family::Screen) => n.drawing_diameter_m() * 0.5 + FALLBACK_WALL_GAP_M,'
+        Destino = "reja_en_su_canal"
+        Prueba = "ca16_the_collectors_of_the_fallback_screen_end_at_its_channel"
+        Que = "los colectores de la reja de respaldo vuelven a cortarse a 0,75 m, como en un pozo (VR-07, CA-16)"
+    },
+    @{
+        Nombre = "reja-barras-paralelas-al-eje"
+        Archivo = "crates/redes-core/src/parts_cadena.rs"
+        Patron = 'barras\.extend\(barra\(pie, cabeza, 0\.02, 5, HIERRO\)\);'
+        Reemplazo = 'barras.extend(barra([-1.0, y, 0.6], [1.0, y, 0.6], 0.02, 5, HIERRO));'
+        Prueba = "ca15_the_fallback_screen_stands_across_its_channel_leaning_downstream"
+        Que = "las barras de la reja de respaldo corren a lo largo del canal y no atravesadas al flujo (VR-07, CA-15)"
+    },
+    @{
+        Nombre = "reja-inclinacion-al-reves"
+        Archivo = "crates/redes-core/src/parts_cadena.rs"
+        Patron = 'let along = \|z: f32\| -run \* 0\.5 \+ run \* z / alto;'
+        Reemplazo = 'let along = |z: f32| run * 0.5 - run * z / alto;'
+        Prueba = "ca15_the_fallback_screen_stands_across_its_channel_leaning_downstream"
+        Que = "las barras de la reja de respaldo se inclinan aguas arriba, al reves que la receta (VR-07, CA-15)"
+    },
+    @{
+        Nombre = "reja-canal-sin-girar"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'mesh: turned\(part\.mesh, pipes\.turn\),'
+        Reemplazo = 'mesh: part.mesh,'
+        Destino = "reja_en_su_canal"
+        Prueba = "ca15_the_channel_of_the_fallback_screen_runs_along_its_outlet"
+        Que = "el canal de la reja de respaldo no gira hacia sus colectores (VR-07, CA-15)"
+    },
+    @{
+        Nombre = "reja-nota-sin-proporcion"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '"ancho de \{\}, proporción de dibujo: \{\}"'
+        Reemplazo = '"ancho de {}: {}"'
+        Destino = "reja_en_su_canal"
+        Prueba = "ca17_"
+        Que = "la nota del ancho de la reja de respaldo no dice que es proporcion de dibujo (VR-07, CA-17)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
