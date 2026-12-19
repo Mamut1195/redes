@@ -14,8 +14,8 @@ con su carpeta en `docs/changes/`.
 | 5 | F15 Arquitectura y mantenibilidad (fachada, `Comando`, puertos) | Reduce el riesgo de todo lo demás | entregada salvo F15-13d (cerrar la visibilidad de los módulos) [POR CONFIRMAR] | anterior a la fábrica |
 | 6 | F18 Revisión completa en la app y salidas que faltan | Revisar por objeto | entregada en lo esencial [POR CONFIRMAR] | anterior a la fábrica |
 | 7 | F19 Entregables: Blender, IFC, planta y perfil (D19) | Entregar al CAD y al BIM | entregada en lo esencial [POR CONFIRMAR] | anterior a la fábrica |
-| 8 | F23 Implantación de estructuras y recorrido (D96–D103) | Revisión en contexto | pausada desde el 16/12 (una épica a la vez: F25 y VR primero) | anterior a la fábrica |
-| 9 | F24 Realismo y detalle: gemelo hasta el perno (D104–D120) | Gemelo; vitrinas A y C | pausada desde el 16/12 (fases 1 y 2 antes de F16; F24-13 va con VR-04) | anterior a la fábrica |
+| 8 | F23 Implantación de estructuras y recorrido (D96–D103) | Revisión en contexto | después de la v1 (D155, 19/12) | anterior a la fábrica |
+| 9 | F24 Realismo y detalle: gemelo hasta el perno (D104–D120) | Gemelo; vitrinas A y C | después de la v1 (D155, 19/12; antes, fases 1 y 2 antes de F16 por D104) | anterior a la fábrica |
 | 10 | F25 Biblioteca jerárquica (D127–D143) | Biblioteca con capas y versiones | en curso: hechos F25-01…06 y F25-12 (F25-06 entregado el 16/12); faltan F25-07, F25-21 y F25-24 (reimportar conserva el `elemento` fijado) para la v1; observaciones de F25-06 en F25-28…31 | `docs/changes/archive/2026-12-15-fijar-elemento` (F25-06) |
 | 11 | F22 Idiomas: inglés y portugués (D54) | Usuarios de otros países | pendiente | — |
 | 12 | F16 Release v1, con la prueba final F16-14 | Métrica de éxito de la v1 | pendiente | — |
