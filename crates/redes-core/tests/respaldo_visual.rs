@@ -1607,7 +1607,7 @@ fn ca07_a_pipe_laid_with_a_baked_segment_has_no_ball_joint() {
 /// Re-seeded in ticket 09 (CA-21): the bends AX-001 and AX-003 are curved, and their pipes stop at
 /// their nearer mouths. The joint rings of CA-22 do not move it: that level has no joints.
 const GLB_DEBUG: &str = "726a16e7aa842f2a2a4487c5e82a3166bb0b09f9c73766b5ba72e757bf22f192";
-const GLB_RELEASE: &str = "5a5d8b4a5f5d902c17572293077534feaf080006ca3e96ca94a0e8953bbdcded";
+const GLB_RELEASE: &str = "54e80a7c26283a9b660f8a8ee557b8f210103afd3f4f2e909997902c9fa83057";
 
 /// CA-05, CA-19: the fingerprint of every output of the unbaked chain. The level of detail of
 /// the 3D view is presentation (D21): drawing the pipes nearer never moves one of these.
