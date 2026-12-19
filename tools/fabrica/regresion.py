@@ -9,7 +9,8 @@ Uso:
   - modifica un archivo de test existente,
   - borra una función `#[test]` de Rust de un archivo que no es de test (`src/**/*.rs`, con sus
     `#[cfg(test)] mod`), salvo que el mismo nombre reaparezca en otro archivo del diff,
-  - añade un marcador que apaga tests (skip, xfail, only, ignore) en cualquier archivo,
+  - añade un marcador que apaga tests (skip, xfail, only, ignore) en cualquier archivo (los de
+    JS/TS, solo en archivos JS/TS),
 salvo que la ruta esté listada en la sección "## Tests existentes que cambian" de la spec.
 
 `comparar` recibe dos listas de ids de test (una por línea, la salida de listar tests en la rama
@@ -47,7 +48,8 @@ MARCADORES = [
     (re.compile(r"\bpytest\.(skip|xfail)\s*\("), "pytest.skip()/xfail()"),
     (re.compile(r"@unittest\.(skip|skipIf|skipUnless|expectedFailure)\b"), "unittest skip"),
     (re.compile(r"\b(it|test|describe|context|suite)\.(skip|only|todo|fixme)\s*\("), "JS/TS skip/only"),
-    (re.compile(r"\b(xit|xtest|xdescribe|fit|fdescribe)\s*\("), "JS/TS xit/fit"),
+    # Una llamada a método (`cam.fit(`) no es la función global de Jasmine/Jest.
+    (re.compile(r"(?<![.$\w])(xit|xtest|xdescribe|fit|fdescribe)\s*\("), "JS/TS xit/fit"),
     (re.compile(r"#\[\s*ignore\b"), "Rust #[ignore]"),
     (re.compile(r"\bt\.Skip(Now|f)?\s*\("), "Go t.Skip"),
     (re.compile(r"\[\s*(Fact|Theory|Test|TestMethod)\s*\(\s*Skip\s*="), "C# Skip="),
@@ -55,7 +57,10 @@ MARCADORES = [
 ]
 # En un archivo nuevo un skip puede ser legítimo; un "solo este test" nunca lo es.
 SOLO = {"JS/TS skip/only", "JS/TS xit/fit"}
-RE_SOLO = re.compile(r"\b(it|test|describe|context|suite)\.only\s*\(|\b(fit|fdescribe)\s*\(")
+RE_SOLO = re.compile(r"\b(it|test|describe|context|suite)\.only\s*\(|(?<![.$\w])(fit|fdescribe)\s*\(")
+# Los marcadores JS/TS solo cuentan en archivos JS/TS: en Rust o Python `fit(` es otra cosa.
+JS_TS = {"JS/TS skip/only", "JS/TS xit/fit"}
+EXT_JS_TS = (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".vue", ".svelte")
 NO_CODIGO = (".md", ".txt", ".rst")
 
 
@@ -331,6 +336,8 @@ def analizar_parche(parche: str, permitidos: list[str]) -> list[str]:
         es_nuevo = nuevo
         for linea in añadidas:
             for patron, nombre in MARCADORES:
+                if nombre in JS_TS and not archivo.lower().endswith(EXT_JS_TS):
+                    continue
                 if not patron.search(linea):
                     continue
                 if es_nuevo and not (nombre in SOLO and RE_SOLO.search(linea)):
