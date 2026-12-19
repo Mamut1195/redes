@@ -51,6 +51,16 @@ recorte, `tuberia_de_material`), `piece_inputs` o `ConnectedPipes` si hace falta
 Primero CA-22 sobre un tubo con pendiente (falla: hoy caja alineada con el mundo), luego CA-21 sobre
 AX-001 (falla: hoy dos barras), luego los casos de FIA del radio, luego las capturas.
 
+## Segunda pasada (18/12, adversario y decisiones de Jonnathan)
+- Sin tope de 3 DN: el radio declarado se dibuja tal cual (ADV-09-04).
+- Radio menor que el radio exterior dibujado: 1 DN con nota «radio declarado imposible»; el dato no
+  se toca (ADV-09-05).
+- El tubo que no va por ninguna pata (más de 4°) llega a su vértice declarado y el hueco se ve
+  (ADV-09-01, FIA); prueba de eso, sin acomodar el tubo ni el codo.
+- `redes exportar blender` dibuja el mismo codo: spec y evidencia corregidas y huella nueva de la
+  escena Blender sin hornear (ADV-09-03).
+- El ayudante `every_pipe_touches_its_fitting` mide bien junto a la curva (ADV-09-02).
+
 ## Mutaciones (`scripts/mutar.ps1 -Solo`)
 - La junta vuelve a la caja alineada con el mundo.
 - El anillo no se orienta con el tubo.

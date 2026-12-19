@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: decidir con Jonnathan la geometría del codo según catálogo y normativa (ADV-09-01, 03, 04, 05) y volver al implementador del 09 · lanza: Jonnathan · puerta pendiente: decisión de geometría del codo
+Siguiente paso: segunda pasada del 09; luego 05, 06 y 07 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -20,7 +20,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 06 | listo | — | — |
 | 07 | listo | — | — |
 | 08 | listo | — | — |
-| 09 | en decisión (adversario) | cambio/respaldo-visual | c6267432 |
+| 09 | en curso (segunda pasada) | cambio/respaldo-visual | c6267432 |
 
 ## Notas
 - Entrada: `out/inv-vista-2026-12-16/LEEME.md` (síntomas 1, 2b, 3 y 4) y docs/18 §VR.
@@ -87,3 +87,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Decisión del orquestador sobre la duda 1 del 09: `a_45_degree_bend_has_its_branches_at_135_degrees_along_its_pipes` entra en «Tests existentes que cambian» de la spec. Dudas 2 (radio declarado menor que el del propio codo), 3 (tope de 3 DN por brazo que reduce un radio declarado, con nota) y 4 (tubo que no sigue ninguna pata llega a la esquina, fuera del codo curvo) van al adversario y a Jonnathan. Se lanza el adversario corto del 09.
 - Adversario corto del 09 (hallazgos en `evidencia/09-adversario.md`): aguantan la forma del codo en desviaciones de 11,25° a 179°, la boca compartida, radios ausentes o no válidos, la junta en anillo, la huella del `.glb`, el coste con 8 000 codos y con juntas cada 2,5 m, y 3 mutaciones. ADV-09-01 (bloqueante, FIA): con el ángulo declarado distinto del de los tubos, el tubo que no va por ninguna pata llega al vértice, que con el codo curvo queda fuera de la pieza. ADV-09-03 (bloqueante, documento): `redes exportar blender` e IFC sí cambian (codo curvo y recorte en la boca), sin huella que lo cubra. Observaciones: ADV-09-02 ayudante de prueba solo para cuerpos convexos; ADV-09-04 el tope de 3 DN aprieta un radio declarado (la receta no lo hace); ADV-09-05 un radio menor que el cuerpo se dibuja mal y sin aviso; ADV-09-06 prueba del codo de 45° añadida a la spec.
 - 18/12, Jonnathan: ratifica la línea de la spec del codo de 45° (ADV-09-06). Sobre el resto pide analizar antes de decidir: los datos vienen de otros programas que ya calcularon, aquí solo se dibuja, se detalla y se revisa; la geometría del codo es la del fabricante, que cumple su norma, y no se modifica para que calce (D22, D83). Se lanza un análisis de normativa de codos y deflexión de juntas (`evidencia/09-normativa-codos.md`) antes de volver al implementador.
+- 18/12, decisiones de Jonnathan tras el análisis de normativa (`evidencia/09-normativa-codos.md`): (1) sin tope de 3 DN, el radio declarado se dibuja tal cual; (2) los 4° quedan como margen de dibujo y, con una desviación mayor, el tubo llega a su vértice y el hueco se ve (D83), FIA corregida; (3) un radio menor que el radio exterior se dibuja con 1 DN y nota «radio declarado imposible», sin tocar el dato; (4) radio y centro a boca en el catálogo van al backlog (VR-19) y el aviso de radio imposible también (VR-20). Blender dibuja el mismo codo (la geometría no se acomoda), con spec corregida y huella nueva. Spec CA-21, CA-19, FIA y «Fuera de alcance», ticket 09 y docs/18 al día. Se lanza la segunda pasada del 09.

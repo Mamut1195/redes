@@ -190,11 +190,14 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
 **Formas del respaldo (18/12, decisión de Jonnathan tras ver las capturas del 02 y del 03)**
 - CA-21 DADO la cadena sin hornear CUANDO se dibuja el codo AX-001 de respaldo ENTONCES su cuerpo es
   una curva (sector de toro) del ángulo declarado (D45) entre sus dos bocas, de radio de eje
-  `radio_curvatura` cuando el diseño lo trae (AX-001: 0,16 m) y, sin él, una proporción de dibujo
-  del DN rotulada como tal en las notas de dibujo; la pared es lisa (normales como el CA-02) y las
+  `radio_curvatura` cuando el diseño lo trae (AX-001: 0,16 m), tal cual, sin tope; sin él, o con un
+  radio menor que el radio exterior dibujado (pieza imposible: el dato no se toca), 1 DN rotulado en
+  las notas de dibujo «sin especificación de fabricante» o «radio declarado imposible» (decisión de
+  Jonnathan del 18/12, `evidencia/09-normativa-codos.md`); la pared es lisa (normales como el CA-02) y las
   caras de las bocas conservan su arista; los tubos terminan en sus bocas (la misma función da la boca
   a la pieza y al recorte, CA-06), sin hueco ni tubo dentro del cuerpo; lo ven la GPU, el pintor, la
-  selección (D153) y la exportación glTF.
+  selección (D153), la exportación glTF y la escena de `redes exportar blender` (y su IFC), con la
+  misma forma: la geometría del codo no se acomoda para que calce.
 - CA-22 DADO la cadena sin hornear CUANDO se dibuja un tubo de respaldo en el nivel cercano (GPU) y
   en el nivel completo del pintor ENTONCES cada junta, a la separación de su material, es un anillo
   corto coaxial con el tubo (más grueso que el diámetro exterior dibujado, proporción de dibujo), con
@@ -209,7 +212,9 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
   despiece, `exportar dxf`, `exportar geojson`, `perfil`, `proyecto info` y el journal ENTONCES son
   idénticos; `validar` solo difiere en los avisos de CA-10; la revisión no cambia; y la exportación
   glTF, que dibuja los tubos de respaldo como la vista, cambia solo por los recortes de CA-06 y
-  CA-16, las rótulas de CA-07 y las formas de CA-21 y CA-22.
+  CA-16, las rótulas de CA-07 y las formas de CA-21 y CA-22; la escena de `redes exportar blender`
+  de la cadena sin hornear cambia solo por el codo de CA-21 y su recorte, con una huella que lo
+  vigila.
 - CA-20 DADO la cadena versionada de `demo/` (horneada) CUANDO se captura `--snap --scene validar
   --objeto VL-110 --sin-terreno --distancia 2.5` y se corre la guardia sin Blender de la cadena
   horneada ENTONCES los tubos y piezas horneados se dibujan como antes (prueba de escena: mismas
@@ -265,9 +270,11 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
   demás (F21-12); las rótulas solo se añaden en vértices que giran. La marca ámbar se calcula al
   armar la escena, no por cuadro.
 - FIA: un accesorio sin DN ni tubos sigue siendo el símbolo «sin dato» de hoy; un accesorio cuyas
-  patas no apuntan a sus tubos (codo con ángulo declarado distinto, D45) deja llegar al centro, dentro
-  del cuerpo, el tubo que no va a lo largo de ninguna pata (más de 4° en planta), y recorta en su boca
-  el que sí (18/12, H1 del adversario del 03); un tubo cuyo primer tramo no tiene largo en planta no
+  patas no apuntan a sus tubos (codo con ángulo declarado distinto, D45) deja llegar a su vértice
+  declarado el tubo que no va a lo largo de ninguna pata (más de 4° en planta, margen de dibujo, no
+  deflexión de junta), y recorta en su boca el que sí (18/12, H1 del adversario del 03); con el codo
+  curvo ese vértice puede quedar fuera del cuerpo y el hueco se ve: es la discrepancia que marca
+  `validar` (D83) y no se acomoda (decisión de Jonnathan del 18/12, ADV-09-01); un tubo cuyo primer tramo no tiene largo en planta no
   se recorta;
   un tubo entre dos nodos muy cercanos sigue dejando un trozo visible (tope de recorte de hoy); una
   válvula con más o menos de dos tramos no se juzga, como hoy; una reja sin tramos dibuja su canal
@@ -329,7 +336,9 @@ CA-10, CA-13, CA-18.
 - F24-12 (nivel símbolo) y F24-13 (anillo de campana en el nivel simple); de VR-04 solo entra el
   nivel cercano y la junta en anillo de CA-22. F24-15 y F24-20 (largo comercial y junta del catálogo).
 - La exportación a Blender (`redes exportar blender` sigue con su tubo de hoy, sin rótulas ni
-  anillos).
+  anillos; su codo sí es el de CA-21).
+- Radio y longitud centro a boca del accesorio en `redes.catalogo/1` (VR-19) y el aviso de `validar`
+  por radio de codo imposible (VR-20).
 - Bocas de respaldo para válvulas, llaves e hidrantes: siguen recibiendo el tubo en su centro.
 - Dibujar el codo que falta, girar la válvula o mover un tubo (D4, D150).
 - Curvas verticales en la marca: la marca ámbar sigue el aviso, que ya mide en el espacio cuando
