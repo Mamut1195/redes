@@ -1,0 +1,22 @@
+# cargo-nextest (docs/changes/2026-12-18-compilacion-en-tandas, ticket 02): cada prueba en su proceso
+# y los binarios en paralelo. Ninguna prueba se cambia ni se relaja aquí: solo se dice cuáles corren
+# solas y cuál arranca primero.
+
+# Las que miden tiempos: los cerrojos esperan con plazos de cientos de milisegundos y el banco compara
+# cuánto crece un tiempo de 5k a 20k tramos. Con la máquina llena de otras pruebas (Blender, bancos)
+# el plazo vence o el crecimiento se dispara sin que el código falle; con `cargo test` cada binario
+# corría solo. Aquí corren sin ninguna otra prueba al lado.
+[[profile.default.overrides]]
+filter = '''
+    (package(redes-core) & kind(lib) & test(/^atomic_file::tests::/))
+    | (package(redes-cli) & binary(un_escritor))
+    | (package(redes-core) & binary(banco) & not test(=banco_20k_tramos_quebrados_caben_en_la_gpu))
+'''
+threads-required = "num-test-threads"
+
+# La prueba más larga en depuración: en `dev` solo mide la memoria de GPU (los tiempos los compara
+# en release), así que corre junto a las demás, pero arranca primero para no alargar la tanda.
+# `check` rápido no la corre; sí `check -Completo` (aquí y en el paso del banco en release).
+[[profile.default.overrides]]
+filter = 'package(redes-core) & binary(banco) & test(=banco_20k_tramos_quebrados_caben_en_la_gpu)'
+priority = 100

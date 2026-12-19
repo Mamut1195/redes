@@ -4,7 +4,7 @@
 # Uso:  pwsh -NoProfile -File scripts/medir-compilacion.ps1 -Etiqueta antes
 #       pwsh -NoProfile -File scripts/medir-compilacion.ps1 -Etiqueta despues-02 -Lista nextest
 #       pwsh -NoProfile -File scripts/medir-compilacion.ps1 -Etiqueta jobs8 -Pasos binarios -Jobs 8
-#       pwsh -NoProfile -File scripts/medir-compilacion.ps1 -Comparar antes.txt despues.txt
+#       pwsh -NoProfile -File scripts/medir-compilacion.ps1 -Comparar antes.txt,despues.txt
 #
 # Pasos (todos por defecto):
 #   check     calienta con un `check` rápido sin medir (salvo -SinCalentar), cambia la fecha de
@@ -26,7 +26,7 @@
 
 param(
     [string]$Etiqueta = "",
-    [ValidateSet("check", "binarios", "lista")]
+    # Con `pwsh -File` una lista llega como un solo texto: «binarios,lista» se separa abajo.
     [string[]]$Pasos = @("check", "binarios", "lista"),
     [switch]$SinCalentar,
     [int]$Jobs = 2,
@@ -59,11 +59,16 @@ function Compare-TestLists([string]$before, [string]$after) {
     exit 0
 }
 
+$Comparar = @($Comparar | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 if ($Comparar.Count) {
     if ($Comparar.Count -ne 2) { Write-Host "-Comparar pide dos listas" -ForegroundColor Red; exit 2 }
     Compare-TestLists $Comparar[0] $Comparar[1]
 }
 if (-not $Etiqueta) { Write-Host "Falta -Etiqueta (p. ej. antes)" -ForegroundColor Red; exit 2 }
+$Pasos = @($Pasos | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+foreach ($paso in $Pasos) {
+    if (@("check", "binarios", "lista") -notcontains $paso) { Write-Host "-Pasos admite check, binarios y lista" -ForegroundColor Red; exit 2 }
+}
 
 $busy = @(Get-Process -Name cargo, rustc -ErrorAction SilentlyContinue)
 if ($busy.Count) {

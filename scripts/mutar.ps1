@@ -12218,6 +12218,13 @@ $sobrevivieron = @()
 $noRestaurados = @()
 $aplicables = 0
 
+# Las pruebas corren con cargo-nextest (cada binario en paralelo y falla al primer rojo); sin él, con
+# cargo test. Las doc-tests no cuentan: ningún filtro de una mutación nombra una.
+$usarNextest = [bool](Get-Command cargo-nextest -ErrorAction SilentlyContinue)
+if (-not $usarNextest -and -not $Comprobar) {
+    Write-Host "aviso: cargo-nextest no está instalado (cargo install cargo-nextest --locked); las mutaciones corren con cargo test, más lento" -ForegroundColor Yellow
+}
+
 for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
     $m = $mutaciones[$indice]
     if ($Solo -ne "" -and $m.Nombre -ne $Solo) { continue }
@@ -12277,7 +12284,20 @@ for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
         # unitarias en su binario, así que no necesita `Destino`.
         $paquete = "redes-core"
         if ($m.Paquete) { $paquete = $m.Paquete }
-        $salida = (& cargo test -p $paquete @destino $m.Prueba 2>&1 | Out-String)
+        # nextest: 0 todas pasan, 4 ningún filtro casa (--no-tests=fail), 100 alguna falla.
+        if ($usarNextest) {
+            $salida = (& cargo nextest run -p $paquete @destino --no-tests=fail $m.Prueba 2>&1 | Out-String)
+            $codigo = $LASTEXITCODE
+            $ningunaCasa = $codigo -eq 4
+            $pasa = $codigo -eq 0
+            $falla = $codigo -eq 100
+        }
+        else {
+            $salida = (& cargo test -p $paquete @destino $m.Prueba 2>&1 | Out-String)
+            $ningunaCasa = $salida -match "test result: ok" -and $salida -notmatch "running [1-9]"
+            $pasa = $salida -match "test result: ok"
+            $falla = $salida -match "test result: FAILED|error: test failed"
+        }
         # Un mutante que no compila no lo tumbo ninguna prueba: antes contaba como detectado
         # (`inspector-peso-despiece-oculto` tras quitar `WeightLine` de la fachada, retro 17/12).
         if ($salida -match 'error\[E\d{4}\]|error: could not compile') {
@@ -12288,15 +12308,15 @@ for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
         }
         # Un filtro que no casa con ninguna prueba también da "test result: ok. 0 passed": pasó
         # con `registro-acceso-siempre-editable` cuando RD-M9 renombró su prueba (F15-03).
-        elseif ($salida -match "test result: ok" -and $salida -notmatch "running [1-9]") {
+        elseif ($ningunaCasa) {
             Write-Host "   NINGUNA PRUEBA casa con el filtro '$($m.Prueba)': renombrada o borrada" -ForegroundColor Red
             $sobrevivieron += "$($m.Nombre) (no aplicable: ninguna prueba casa con '$($m.Prueba)')"
         }
-        elseif ($salida -match "test result: ok") {
+        elseif ($pasa) {
             Write-Host "   SOBREVIVIO: la suite pasa con el codigo roto ($($m.Prueba))" -ForegroundColor Red
             $sobrevivieron += $m.Nombre
         }
-        elseif ($salida -match "test result: FAILED|error: test failed") {
+        elseif ($falla) {
             Write-Host "   Detectada por $($m.Prueba)" -ForegroundColor Green
         }
         else {

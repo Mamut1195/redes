@@ -223,15 +223,22 @@ detectada; `[regex]::Replace(…, 1)` reemplaza todas las apariciones).
 Dos niveles (decisión del 14/12), en `scripts/check.ps1` (pendiente de escribir y probar):
 
 - `check` (rápido): `cargo fmt … --check` · `documentos.py agents`, `huerfanos` y `mediciones` contra
-  `tools/fabrica/documentos.baseline` · `hallazgos.py validar` · clippy `correctness` y `cargo test` de los
+  `tools/fabrica/documentos.baseline` · `hallazgos.py validar` · clippy `correctness` y las pruebas de los
   crates tocados respecto de `main` (commits, árbol y archivos nuevos; si cambia `redes-core`, los
   manifiestos o cualquier ruta que no sea documentación, los tres crates; `-Crates` los fuerza) · las cinco
   guardias de arquitectura y `function_length` siempre (dentro de los tests si se prueban `redes-core` y
   `redes-cli`). Va antes de reportar un ticket y en el hook pre-push. Medido el 14/12
   (`docs/fabrica/evidencia/check-2026-12-14.txt`): 0,3 min en caliente con un cambio solo de docs, 2,1 min la
   primera vez (compila las guardias y la CLI) y 9,6 min con un cambio en `redes-core` (531 s de pruebas).
+  Desde el 18/12 (compilación en tandas, ticket 02) las pruebas corren con cargo-nextest, cada prueba en su
+  proceso y los binarios en paralelo; las doc-tests aparte con `cargo test -p redes-core --doc`; sin
+  nextest instalado, `cargo test` con un aviso. `.config/nextest.toml` hace correr solas las que miden
+  tiempos (cerrojos de `atomic_file`, `un_escritor` y el binario `banco`). El rápido no corre
+  `banco_20k_tramos_quebrados_caben_en_la_gpu` (en depuración solo mide la memoria de GPU y es la prueba
+  más larga): la corren `check -Completo`, en depuración y en el paso del banco en release, y el CI.
+  Cifras antes y después en `docs/changes/2026-12-18-compilacion-en-tandas/evidencia/02-despues.md`.
 - `check -Completo`: lo mismo que el job `calidad` del CI, que ahora solo llama a este script (fmt, clippy
-  de los tres crates con la línea base de `clippy::all` y del núcleo sin demos, `cargo test --workspace`,
+  de los tres crates con la línea base de `clippy::all` y del núcleo sin demos, `cargo nextest run --workspace` y las doc-tests,
   release, biblioteca oficial `--estricto`, banco y las lecturas de la CLI de punta a punta, CA-29) más los lints de documentos y hallazgos. Va antes de
   `revisar` y de abrir un PR, y en el CI. Medido el 14/12 con el release desde cero
   (`docs/fabrica/evidencia/check-2026-12-14.txt`): 29,9 min, de ellos 865 s de release, 499 s de pruebas y 394 s
@@ -251,14 +258,14 @@ Hooks: nada en pre-commit; pre-push = `check` rápido (`.githooks/pre-push`, se 
 ## Plan de pruebas
 | Tipo | Qué se prueba aquí | Herramienta | Cuándo |
 |---|---|---|---|
-| Unitarias e integración | interfaz de `api` y módulos del núcleo; órdenes de la CLI con el binario real | `cargo test` | check |
+| Unitarias e integración | interfaz de `api` y módulos del núcleo; órdenes de la CLI con el binario real | cargo-nextest 0.9.154 (`cargo nextest run`; doc-tests con `cargo test --doc`) | check |
 | Prueba de feature (regresión y demo) | una por feature: orden de la CLI de punta a punta sobre un proyecto demo y, si toca la UI, `--snap` o `--script` de la app | `cargo test` + `redes-app --snap` | check · demo al cerrar construir |
 | Regresión escondida | tests borrados, apagados o cambiados sin estar en la spec | `regresion.py` | revisar |
 | Casos de validación | los de `docs/DOMINIO.md`: oráculo CRS, DXF de ida y vuelta, EPANET y SWMM a plan, quebrada del TIN; tornillería pendiente de norma | `cargo test` | check |
 | Propiedades | `comando-fallido-intacto`, `guardar-abrir-identidad` | proptest 1.12.0 | check |
 | Golden | `redes esquema`; DXF, GeoJSON, CSV y acta del demo | insta 1.49.0; los cambios los aprueba el revisor y Jonnathan los ve en la puerta 3 | check |
 | Mutación | código tocado por ticket; completa por bloque; umbral 0 | `scripts/mutar.ps1` | ticket ING/DAT/FIA · bloque · CI |
-| Rendimiento | banco de 20k tramos; cifras en docs/21 | `--test banco` | CI |
+| Rendimiento | banco de 20k tramos; cifras en docs/21 | `--test banco` (en nextest, a solas) | check (en depuración, sin `banco_20k_tramos_quebrados_caben_en_la_gpu`) · `check -Completo` (todo el banco, depuración y release) · CI |
 
 Demo: `scripts/demo.ps1 <feature>` (guiones en `demos/`). La CLI se graba con vhs (`.tape`, mp4); la app,
 con su propio `--video` de Rune reproduciendo el guion (por omisión) o con ffmpeg gdigrab sobre la ventana
@@ -287,12 +294,15 @@ Consultadas en crates.io (`https://crates.io/api/v1/crates/<nombre>`) el 2026-12
 | insta | 1.49.0 | https://crates.io/crates/insta | 2026-10-03 | 2026-12-14 | Apache-2.0 |
 | rustfmt y clippy | los del toolchain | vienen con Rust | — | — | MIT OR Apache-2.0 |
 | scripts/mutar.ps1 | propio | este repo | — | — | MIT |
+| cargo-nextest | 0.9.154 (binario oficial firmado de `https://get.nexte.st/latest/windows`; `cargo nextest --version`) | https://nexte.st | 2026-12-14 | 2026-12-18 | MIT OR Apache-2.0 |
+| rust-lld | el del toolchain (enlazador de `x86_64-pc-windows-msvc` en `.cargo/config.toml`) | viene con Rust | — | 2026-12-18 | MIT OR Apache-2.0 |
 | vhs | v2.0.0 (dda4e9d), winget; `vhs --version` | https://github.com/charmbracelet/vhs | — | 2026-12-14 | MIT |
 | ffmpeg (gdigrab) | 9.0-full_build-www.gyan.dev, winget; `ffmpeg -version` | https://ffmpeg.org/ffmpeg-devices.html#gdigrab | — | 2026-12-14 | LGPL/GPL |
 | documentos.py, regresion.py, hallazgos.py | copia de la skill `fabrica` del 2026-12-14; `documentos.py` y `regresion.py` igualados con la skill el 2026-12-16 | `tools/fabrica/` (origen: `~/.agents/skills/fabrica/scripts/`, con sus `test_*.py`) | — | 2026-12-16 | — |
 
-Descartadas: cargo-mutants 27.1.0 (se mantiene `mutar.ps1`), cargo-nextest 0.9.152 (no hace falta con el
-runner actual), cargo-modules 0.28.0 (las guardias ya comprueban los ciclos).
+Descartadas: cargo-mutants 27.1.0 (se mantiene `mutar.ps1`), cargo-modules 0.28.0 (las guardias ya
+comprueban los ciclos). cargo-nextest, descartada el 14/12, entra el 18/12 con la compilación en tandas:
+`check` y `mutar.ps1` la usan y caen a `cargo test` si no está.
 
 ## Sin verificar
 - `INSTA_UPDATE=no` en el runner de GitHub (aquí: `cargo insta test --accept` crea los snapshots y dos

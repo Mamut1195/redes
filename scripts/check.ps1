@@ -5,7 +5,8 @@
 #         powershell -NoProfile -File scripts/check.ps1 -Crates redes-cli
 #         powershell -NoProfile -File scripts/check.ps1 -Completo        same as the CI job `calidad`
 #
-# Quick: fmt, documents and findings lints, clippy and `cargo test` of the touched crates, and the
+# Quick: fmt, documents and findings lints, clippy and the tests (cargo-nextest, falling back to
+# `cargo test`; the doc-tests with `cargo test --doc`) of the touched crates, and the
 # architecture guards always. A crate is touched when it changes against -Base (commits, working
 # tree and untracked files). redes-cli and redes-app consume redes-core through `api`, so a change in
 # redes-core, in the workspace manifests or in any path that is not plain documentation tests all three.
@@ -202,11 +203,47 @@ function Invoke-Clippy([string[]]$names, [switch]$CountWarnings) {
     $global:LASTEXITCODE = 0
 }
 
+# Tests run with cargo-nextest: every binary in parallel, one process per test. nextest does not run
+# doc-tests, so -WithDocTests adds `cargo test --doc` for redes-core, the only crate with a library.
+# Without nextest the same selection runs with `cargo test`, which already includes the doc-tests.
+$script:nextestFound = $null
+function Test-Nextest {
+    if ($null -eq $script:nextestFound) {
+        $script:nextestFound = [bool](Get-Command cargo-nextest -ErrorAction SilentlyContinue)
+        if (-not $script:nextestFound) {
+            Write-Host "  aviso: cargo-nextest no está instalado (cargo install cargo-nextest --locked); las pruebas corren con cargo test, más lento" -ForegroundColor Yellow
+        }
+    }
+    return $script:nextestFound
+}
+
+# Left out of the quick check, run by `check -Completo` (debug and the release bench step) and the CI
+# (docs/fabrica/determinismo.md, "Compuerta"): the 20k bent-links GPU bench takes about five minutes
+# in debug, where it only checks the GPU budget (compilación en tandas, ticket 02).
+$quickCheckSkips = @("banco_20k_tramos_quebrados_caben_en_la_gpu")
+
+function Invoke-Tests([string[]]$selection, [string[]]$filters = @(), [switch]$WithDocTests, [switch]$Quick) {
+    $skips = @(if ($Quick) { $quickCheckSkips })
+    if (-not (Test-Nextest)) {
+        $libtestArgs = @($filters) + @($skips | ForEach-Object { "--skip"; $_ })
+        $libtestFilters = @(if ($libtestArgs.Count) { @("--") + $libtestArgs })
+        cargo test @selection @libtestFilters
+        return
+    }
+    $skipExpression = @(if ($skips.Count) { "-E"; "not (" + (($skips | ForEach-Object { "test(=$_)" }) -join " | ") + ")" })
+    # A guard selected by name that matches no test is a broken guard, not a green one.
+    cargo nextest run @selection --no-tests=fail @skipExpression @filters
+    if ($LASTEXITCODE -ne 0 -or -not $WithDocTests) { return }
+    if (($selection -contains "--workspace") -or ($selection -contains "redes-core")) {
+        cargo test -p redes-core --doc
+    }
+}
+
 function Invoke-ArchitectureGuards {
-    $guardArgs = @("test", "-p", "redes-core") + @($architectureGuards | ForEach-Object { "--test"; $_ })
-    cargo @guardArgs
+    $guardArgs = @("-p", "redes-core") + @($architectureGuards | ForEach-Object { "--test"; $_ })
+    Invoke-Tests $guardArgs
     if ($LASTEXITCODE -ne 0) { return }
-    cargo test -p redes-cli --test canal
+    Invoke-Tests @("-p", "redes-cli", "--test", "canal")
 }
 
 # The PARIDAD guard (docs/fabrica/determinismo.md) lives in redes-app's tests but reads the CLI's
@@ -249,10 +286,10 @@ function Invoke-QuickCheck {
         Invoke-Step "binario redes (lo corren las pruebas de la app)" { Invoke-CliBuild }
     }
     if ($names.Count) {
-        Invoke-Step "pruebas ($($names -join ', '))" { cargo test @(Get-PackageArgs $names) }
+        Invoke-Step "pruebas ($($names -join ', '))" { Invoke-Tests (Get-PackageArgs $names) -WithDocTests -Quick }
     }
     if ($parityOnly) {
-        Invoke-Step "guardia PARIDAD" { cargo test -p redes-app -- @cliReadingAppTests }
+        Invoke-Step "guardia PARIDAD" { Invoke-Tests @("-p", "redes-app") $cliReadingAppTests }
     }
 }
 
@@ -263,7 +300,7 @@ function Invoke-FullCheck {
     Invoke-Step "clippy (tres crates, línea base de clippy::all)" { Invoke-Clippy $workspaceCrates -CountWarnings }
     Invoke-Step "clippy del núcleo sin demos" { cargo clippy -p redes-core --lib -- -D clippy::correctness }
     Invoke-Step "binario redes (lo corren las pruebas de la app)" { Invoke-CliBuild }
-    Invoke-Step "pruebas (workspace)" { cargo test --workspace }
+    Invoke-Step "pruebas (workspace)" { Invoke-Tests @("--workspace") -WithDocTests }
     Invoke-Step "release" { cargo build --release -p redes-app -p redes-cli }
     Invoke-Step "capa oficial (estricta)" { & ./target/release/redes.exe biblioteca validar --capa biblioteca-oficial --estricto }
     Invoke-Step "banco (20k tramos, release)" { cargo test --release -p redes-core --test banco -- --nocapture }
