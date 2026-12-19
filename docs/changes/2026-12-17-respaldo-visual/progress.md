@@ -2,8 +2,8 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: revisar (construir cerrado el 19/12 en `c74d36b6`)
-Siguiente paso: revisar el cambio completo (verify.md) · lanza: agente · puerta pendiente: ninguna hasta entregar (puerta 3)
-Ronda de revisión: 0
+Siguiente paso: arreglo de la ronda 1 (B1–B4 y observaciones 1–4 de verify.md) y ronda 2 por comando · lanza: agente · puerta pendiente: ninguna hasta entregar (puerta 3)
+Ronda de revisión: 1
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
 
@@ -104,3 +104,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Ticket 08, commits `06fe4793`, `4e16ef8e`, `4576bfe9`, `a5f65032` y `c74d36b6` (`evidencia/08-cierre.md`): prueba de feature y videos de la app y la CLI; salidas idénticas a `main` salvo `validar` (7 válvulas) y `.glb` (AX-001 a AX-003, RJ-001, RJ-002, tubos); cadena horneada sin cambio (27 de 27); primer cuadro +8,7 % (`evidencia/08-cierre.md`); capturas rehechas en `a5f65032`; documentos al día; 82 mutaciones del cambio detectadas con `-Solo` (tres reapuntadas, incluidas las de PRU-02); clippy vuelve a 18; `check -Completo` en verde con `NEXTEST_TEST_THREADS=6` tras dos fallos (clippy y memoria de las pruebas de GPU), según el informe del implementador. Pasada completa del catálogo de mutaciones (1408) para la revisión o la entrega. Dudas para revisar: (1) la escena Blender cambia también en AX-002 y TB-203 por las bocas del 03, sin que CA-19 lo nombre; (2) en `07-rj001-iso.png` una conducción pasa por delante del canal, sin medir si lo cruza.
 - Revisar, ronda 1 (en curso): compuerta en verde tras `77ccb425` (prueba propia de CA-20, vista en rojo; CA-23 nombrado) y `436c6c92` (`regresion.py` sin falso positivo de `cam.fit(` en Rust); el aviso de «Tests existentes que cambian» es el ratificado por Jonnathan el 18/12. Revisores de spec, estándares y ARQ, ING/UX/SEG y FIA/PRU entregados; el de DAT/REN y el juez a ciegas, en curso.
 - 19/12, Jonnathan aprueba las capturas `06-vl108-quiebre*.png` (CA-13), `07-reja-*.png` (CA-18), `07-rj001-*.png` (CA-19) y `03-ax002-*.png` (CA-08), con `.commit` `a5f65032`, y acepta las recomendaciones: la escena Blender recorta también los tubos en las bocas de los accesorios de CA-06 (AX-002, TB-203), como la vista; CA-19 lo nombra, y el `.glb` nombra el canal de CA-15.
+- Ronda 1 cerrada: CAMBIOS REQUERIDOS (`verify.md`). Bloqueantes B1 (cifra del cuerpo dibujado en la nota del radio imposible), B2 (rótulo de CA-21), B3 (largo del canal por omisión) y B4 (CA-19 no dice todo lo que cambia); el juez a ciegas sin bloqueantes vigentes; DAT/REN con binarios: contrato idéntico y topes de CA-04 cumplidos (`evidencia/revisar-r1-dat-ren.md`, commit `45fe7176`). Registro: `r1-*`, ronda cerrada.
