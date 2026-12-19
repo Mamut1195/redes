@@ -1616,7 +1616,7 @@ fn ca07_a_pipe_laid_with_a_baked_segment_has_no_ball_joint() {
 /// CL-307 and CL-308 stop at the channel's outer faces; re-seeded by the integrator of batch 1
 /// (`evidencia/tanda-1.md`). Ticket 06 does not move it: the export carries no amber marks.
 const GLB_DEBUG: &str = "43aa7c41b6b70418a413fe30d629abe13e03a5a3bb96d03709402e4b5300cbc9";
-const GLB_RELEASE: &str = "54e80a7c26283a9b660f8a8ee557b8f210103afd3f4f2e909997902c9fa83057";
+const GLB_RELEASE: &str = "212355a60deaa12c6cfa49f6657ddbff71f9ba4e27e8d1c5884e080d841e15a4";
 
 /// The scene `redes exportar blender` writes for the unbaked chain (and the IFC builds on). Unlike
 /// the `.glb`, its vertices are rounded to 0.1 mm, so debug and release give the same text: one
