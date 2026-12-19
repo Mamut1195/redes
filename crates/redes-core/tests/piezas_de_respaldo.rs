@@ -1254,6 +1254,12 @@ fn a_fitting_drawn_as_the_sin_dato_symbol_keeps_its_pipes_at_its_centre() {
     assert_eq!(offset_into(&p, "L3", "C1"), 0.0);
     assert!(!is_flat_symbol(&mesh_of(&p, "K1")));
     assert_eq!(offset_into(&p, "L4", "K1"), 0.0);
+    // Both reasons a cap has no mouth, each on its own: no leg to run along, no leg length.
+    assert!(redes_core::parts::fitting_leg_directions("tapon", 180.0).is_empty());
+    assert_eq!(
+        redes_core::parts::fitting_leg_m("tapon", 110, 180.0, None, None),
+        None
+    );
 }
 
 fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {

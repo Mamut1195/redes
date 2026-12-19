@@ -328,8 +328,8 @@ $mutaciones = @(
     @{
         Nombre = "filtro-familias"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = '(?s)if !def\.can\(caps::HYDRAULIC_NODE\).*?continue;\s*\}'
-        Reemplazo = 'if !def.can(caps::HYDRAULIC_NODE) && !def.can(caps::ATTACHABLE) { continue; }'
+        Patron = '(?s)if !def\.can\(caps::HYDRAULIC_NODE\)\s*&& !def\.can\(caps::ATTACHABLE\)\s*&& !def\.can\(caps::REPORTABLE\)\s*&& !def\.can\(caps::STRUCTURAL\)\s*\{\s*return false;\s*\}'
+        Reemplazo = 'if !def.can(caps::HYDRAULIC_NODE) && !def.can(caps::ATTACHABLE) { return false; }'
         Prueba = "el_render_dibuja_familias_no_hidraulicas"
         Que = "volver al filtro que ocultaba las familias no hidraulicas"
     },
@@ -986,7 +986,7 @@ $mutaciones = @(
         Nombre = "valvula-recorta-en-una-boca"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
         Patron = 'Some\(Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0,'
-        Reemplazo = 'Some(Family::Valve | Family::Cock | Family::Hydrant) => crate::parts::fitting_leg_m("union", 160).map_or(0.0, f64::from),'
+        Reemplazo = 'Some(Family::Valve | Family::Cock | Family::Hydrant) => crate::parts::fitting_leg_m("union", 160, 180.0, None, None).map_or(0.0, f64::from),'
         Prueba = "ca09_valves_cocks_and_hydrants_keep_the_pipe_at_their_centre"
         Destino = "respaldo_visual"
         Que = "las valvulas, llaves e hidrantes de respaldo tambien recortan el tubo en una boca (VR-05, CA-09)"
