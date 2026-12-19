@@ -7,3 +7,5 @@
 **Modo:** AFK
 
 **Criterios:** ver spec; TDD donde haya código (cerrojo); `check` en verde.
+
+**Añadido el 18/12 (guía del 05):** `check.ps1`, `empaquetar.ps1` y `hornear-cadena.ps1` dejan de usar la ruta fija `target/release` y respetan `CARGO_TARGET_DIR`; y un worktree con `target/` compartido no corre artefactos viejos (aviso del 09).
