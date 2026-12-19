@@ -389,20 +389,28 @@ pub(crate) fn bombeo(n: &Node, lod: u8) -> Vec<Parte> {
 /// abajo, como los inclina la receta. Lo que el diseño no declara se dibuja con la proporción de
 /// antes ([`crate::piece_inputs::screen_channel`]); la vista gira el canal hacia sus tramos.
 pub(crate) fn reja(n: &Node, lod: u8) -> Vec<Parte> {
-    let screen = crate::piece_inputs::screen_channel(n);
-    let largo = screen.length_m as f32;
+    reja_de(&crate::piece_inputs::screen_channel(n), lod)
+}
+
+/// [`reja`] dibujada como `screen`: sin el largo del canal (la receta no lo da, B3 de r1), el marco
+/// y las barras sin canal, como antes de VR-07.
+pub(crate) fn reja_de(screen: &crate::piece_inputs::ScreenChannel, lod: u8) -> Vec<Parte> {
     let ancho = screen.width_m.value as f32;
     let alto = screen.height_m.value as f32;
     let pared = screen.wall_m.value as f32;
-    let losa = caja(largo, ancho + 2.0 * pared, pared, HORMIGON).mover([0.0, 0.0, -pared]);
-    let mut muros = crate::parts::Mesh::default();
-    for lado in [-1.0f32, 1.0] {
-        muros.extend(caja(largo, pared, alto, HORMIGON).mover([
-            0.0,
-            lado * (ancho + pared) * 0.5,
-            0.0,
-        ]));
-    }
+    let canal = screen.length_m.map(|largo| {
+        let largo = largo as f32;
+        let losa = caja(largo, ancho + 2.0 * pared, pared, HORMIGON).mover([0.0, 0.0, -pared]);
+        let mut muros = crate::parts::Mesh::default();
+        for lado in [-1.0f32, 1.0] {
+            muros.extend(caja(largo, pared, alto, HORMIGON).mover([
+                0.0,
+                lado * (ancho + pared) * 0.5,
+                0.0,
+            ]));
+        }
+        [parte("losa_fondo", losa), parte("muros", muros)]
+    });
     let run = screen.bar_run_m() as f32;
     let radio_marco = crate::piece_inputs::SCREEN_FRAME_M as f32 * 0.5;
     let eje = |y: f32| screen_bar_axis(run, alto, radio_marco, y);
@@ -424,12 +432,11 @@ pub(crate) fn reja(n: &Node, lod: u8) -> Vec<Parte> {
             barras.extend(barra(pie, cabeza, 0.02, 5, HIERRO));
         }
     }
-    vec![
-        parte("losa_fondo", losa),
-        parte("muros", muros),
-        parte("marco", marco),
-        parte("barras", barras),
-    ]
+    canal
+        .into_iter()
+        .flatten()
+        .chain([parte("marco", marco), parte("barras", barras)])
+        .collect()
 }
 
 /// The axis of a bar of the fallback screen at `y` across the channel, `inset` inside the frame's
@@ -717,7 +724,7 @@ mod tests {
     fn ca15_the_fallback_screen_stands_across_its_channel_leaning_downstream() {
         let n = rj002();
         let parts = reja(&n, 2);
-        let half_length = screen_channel_length_m() as f32 * 0.5;
+        let half_length = screen_channel_length_m().expect("the recipe gives it") as f32 * 0.5;
         assert!(half_length > 0.0, "the recipe gives the channel's length");
         let walls = vertices(&parts, "muros");
         let inner = walls
@@ -788,5 +795,20 @@ mod tests {
             assert!(!vertices(&parts, name).is_empty(), "{name}");
         }
         assert!(vertices(&parts, "barras").is_empty());
+    }
+
+    /// B3 of r1: a recipe without the channel's length draws no channel (no floor or walls of
+    /// 0 m), only the frame and the bars, as before VR-07, and nothing in them is not finite.
+    #[test]
+    fn a_screen_without_the_channel_length_draws_its_frame_and_bars_without_a_channel() {
+        let screen = crate::piece_inputs::screen_channel_with(&rj002(), None);
+        let parts = reja_de(&screen, 2);
+        let names: Vec<&str> = parts.iter().map(|part| part.nombre).collect();
+        assert_eq!(names, ["marco", "barras"]);
+        for name in ["marco", "barras"] {
+            let at = vertices(&parts, name);
+            assert!(!at.is_empty(), "{name}");
+            assert!(at.iter().flatten().all(|v| v.is_finite()), "{name}");
+        }
     }
 }

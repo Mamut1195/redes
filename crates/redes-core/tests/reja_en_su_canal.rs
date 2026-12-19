@@ -14,8 +14,8 @@ use redes_core::model::Node;
 use redes_core::piece_inputs::{
     PRESENTATION_SCREEN_BARS, PRESENTATION_SCREEN_HEIGHT_M, PRESENTATION_SCREEN_INCLINATION_DEG,
     PRESENTATION_SCREEN_WIDTH_M, PRESENTATION_WALL_M, SCREEN_CHANNEL_SHAPE, SCREEN_FRAME_M,
-    connected_pipes, fallback_drawing_notes, recipe_unsourced_shape_m, screen_channel,
-    screen_channel_length_m,
+    connected_pipes, fallback_drawing_notes, pipe_direction_at, recipe_unsourced_shape_m,
+    screen_channel, screen_channel_length_m, screen_channel_with, screen_drawing_notes,
 };
 use redes_core::pipe_layout::drawn_axis_local;
 use redes_core::recipe_params::ORIGIN_RECIPE_UNSOURCED;
@@ -30,6 +30,11 @@ const OUTLET: &str = "CL-308";
 
 fn unbaked_chain() -> Project {
     demos::cadena().expect("the chain builds")
+}
+
+/// The length of the channel the compiled recipe gives.
+fn channel_length_m() -> f64 {
+    screen_channel_length_m().expect("the compiled recipe gives the channel's length")
 }
 
 fn repo() -> PathBuf {
@@ -96,7 +101,7 @@ fn baked_anchor_reach(name: &str) -> f64 {
 /// fallback end the collectors at the same faces. Only an unsourced shape in metres reads as one.
 #[test]
 fn the_screen_channel_is_as_long_as_both_copies_of_its_recipe() {
-    let length = screen_channel_length_m();
+    let length = channel_length_m();
     assert!(length > 0.0, "the compiled recipe gives it: {length}");
     let tools = "tools/blender/build_plant_screen.receta.json";
     let official =
@@ -127,6 +132,67 @@ fn the_screen_channel_is_as_long_as_both_copies_of_its_recipe() {
     );
 }
 
+/// The tools' copy of the screen's recipe without the channel's length.
+fn recipe_without_the_channel_length() -> String {
+    let path = repo().join("tools/blender/build_plant_screen.receta.json");
+    let mut recipe: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("the recipe")).expect("JSON");
+    let removed = recipe["parametros"]
+        .as_object_mut()
+        .expect("its parameters")
+        .remove(SCREEN_CHANNEL_SHAPE);
+    assert!(removed.is_some(), "the recipe gave it");
+    recipe.to_string()
+}
+
+/// B3 of r1 (STANDARDS: no value by default, «—» with its reason): a recipe that does not give the
+/// channel's length draws no channel of 0 m. The screen is drawn as before VR-07, its frame and
+/// bars without a channel, its collectors are not trimmed at a channel, no note gives a length,
+/// and one says «—» and why. What the screen declares is still drawn as its data.
+#[test]
+fn a_recipe_without_the_channel_length_draws_no_channel_and_says_why() {
+    let length =
+        recipe_unsourced_shape_m(&recipe_without_the_channel_length(), SCREEN_CHANNEL_SHAPE);
+    assert_eq!(length, None, "the recipe does not give it");
+
+    let p = unbaked_chain();
+    let n = p.node_by_code(SCREEN).expect("the screen");
+    let drawn = screen_channel_with(n, length);
+    assert_eq!(drawn.length_m, None, "no length by default");
+    for measure in [
+        drawn.width_m,
+        drawn.height_m,
+        drawn.wall_m,
+        drawn.inclination_deg,
+    ] {
+        assert!(measure.declared, "{drawn:?}");
+    }
+    let pipes = connected_pipes(&p, n);
+    for code in [INLET, OUTLET] {
+        let toward = pipe_direction_at(p.link_by_code(code).expect(code), n.id);
+        assert_eq!(
+            drawn.mouth_m(pipes, toward),
+            None,
+            "{code}: no channel face"
+        );
+    }
+
+    let notes = screen_drawing_notes(&p, n, &drawn);
+    assert!(notes.contains(&NO_CHANNEL_NOTE.to_string()), "{notes:?}");
+    assert!(
+        !notes.iter().any(|note| note.contains("0.00 m")),
+        "no channel of 0 m: {notes:?}"
+    );
+    assert!(
+        !notes.iter().any(|note| note.contains("aguas abajo")),
+        "no channel for a collector to reach downstream of the bars: {notes:?}"
+    );
+}
+
+/// What the notes of a screen whose recipe does not give its channel's length say (B3 of r1).
+const NO_CHANNEL_NOTE: &str = "canal de — de largo: la receta de la reja no lo da; la reja se \
+     dibuja sin canal, como antes";
+
 /// CA-15: the channel runs along the plant's line of units, the flow of CL-308 (± 1°), and the
 /// view draws the piece turned so: it spans the channel's length along it and the outer faces of
 /// its walls across it (1.6 m clear and walls of 0.20 m), and the heads of its frame and bars lean
@@ -154,7 +220,7 @@ fn ca15_the_channel_of_the_fallback_screen_runs_along_its_outlet() {
         along = along.max(q[0].abs());
         across = across.max(q[1].abs());
     }
-    let half_length = screen_channel_length_m() / 2.0;
+    let half_length = channel_length_m() / 2.0;
     assert!((along - half_length).abs() < 1e-3, "along: {along}");
     assert!((across - 1.0).abs() < 1e-3, "across: {across}");
     let heads: Vec<[f64; 3]> = mesh
@@ -177,7 +243,7 @@ fn ca15_the_channel_of_the_fallback_screen_runs_along_its_outlet() {
 #[test]
 fn ca16_the_collectors_of_the_fallback_screen_end_at_its_channel_not_at_a_manhole_wall() {
     let p = unbaked_chain();
-    let half_length = screen_channel_length_m() / 2.0;
+    let half_length = channel_length_m() / 2.0;
     let outlet = drawn_axis_local(
         &p,
         p.link_by_code(OUTLET).expect("its outlet"),
@@ -244,7 +310,7 @@ fn ca17_the_notes_of_the_chain_screen_give_its_channel_and_what_is_drawing() {
         vec![
             format!(
                 "canal de {:.2} m de largo: {ORIGIN_RECIPE_UNSOURCED}",
-                screen_channel_length_m()
+                channel_length_m()
             ),
             format!(
                 "{PRESENTATION_SCREEN_BARS} barras, proporción de dibujo: sin número de barras \
@@ -338,7 +404,7 @@ fn ca17_a_screen_without_inclination_wall_or_width_is_drawn_with_the_proportion_
     for expected in [
         format!(
             "canal de {:.2} m de largo: {ORIGIN_RECIPE_UNSOURCED}",
-            screen_channel_length_m()
+            channel_length_m()
         ),
         format!(
             "ancho de {PRESENTATION_SCREEN_WIDTH_M:.2} m, proporción de dibujo: sin ancho declarado"
@@ -374,7 +440,7 @@ fn ca17_unreadable_measures_of_a_screen_are_drawn_with_the_proportion_without_pa
     let too_long = format!(
         "barras a {PRESENTATION_SCREEN_INCLINATION_DEG:.0}°, proporción de dibujo: con la \
          inclinación declarada las barras no caben en el canal de {:.2} m",
-        screen_channel_length_m()
+        channel_length_m()
     );
     let bars = format!("{PRESENTATION_SCREEN_BARS} barras, {unreadable}");
     let cases = [
@@ -426,7 +492,7 @@ fn a_screen_without_pipes_draws_its_channel_unturned() {
     let mesh = pieza_con_detalle(&p, n, 2);
     assert!(!mesh.is_empty() && all_finite(&mesh));
     let (lo, hi) = mesh.bbox();
-    let half_length = (screen_channel_length_m() / 2.0) as f32;
+    let half_length = (channel_length_m() / 2.0) as f32;
     assert!((hi[0] - half_length).abs() < 1e-4 && (lo[0] + half_length).abs() < 1e-4);
     assert!((hi[1] - 1.0).abs() < 1e-4 && (lo[1] + 1.0).abs() < 1e-4);
 }

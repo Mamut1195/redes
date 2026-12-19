@@ -489,15 +489,18 @@ fn port_anchor_offset(
 /// wall: the pipe runs to its centre and the piece covers the joint (RD-M10b: the cock too), as it
 /// does into a fitting drawn as the «sin dato» symbol or along none of its legs, or so steeply that
 /// its end would leave the leg (see [`rises_off_its_leg`]). A screen's pipe stops at the outer face
-/// of its channel (VR-07): half the channel's length along it, a wall from the side.
+/// of its channel (VR-07): half the channel's length along it, a wall from the side; without a
+/// channel (its recipe gives no length, B3 of r1), at its edge as before VR-07.
 fn fallback_wall_offset(p: &Project, n: &crate::model::Node, link: &Link) -> f64 {
     use crate::family_key::Family;
     use crate::piece_inputs::{
         connected_pipes, fallback_fitting_mouth_m, pipe_direction_at, screen_channel_mouth_m,
     };
+    let chamber_edge = || n.drawing_diameter_m() * 0.5 + FALLBACK_WALL_GAP_M;
     match Family::of(&n.family) {
         Some(Family::Screen) => {
             screen_channel_mouth_m(n, connected_pipes(p, n), pipe_direction_at(link, n.id))
+                .unwrap_or_else(chamber_edge)
         }
         Some(Family::Fitting) => {
             let toward = pipe_direction_at(link, n.id);
@@ -506,7 +509,7 @@ fn fallback_wall_offset(p: &Project, n: &crate::model::Node, link: &Link) -> f64
                 .unwrap_or(0.0)
         }
         Some(Family::Valve | Family::Cock | Family::Hydrant) => 0.0,
-        _ => n.drawing_diameter_m() * 0.5 + FALLBACK_WALL_GAP_M,
+        _ => chamber_edge(),
     }
 }
 

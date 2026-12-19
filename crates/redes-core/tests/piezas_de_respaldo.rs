@@ -531,6 +531,8 @@ fn bend_between_pipes(
 /// CA-21 (FIA): a bend drawn with a radius that is not its declared one says so in its drawing
 /// notes: none declared or one that is not a positive number draws one DN, and so does one smaller
 /// than the drawn outer radius of the bend (an impossible piece, decisión de Jonnathan del 18/12).
+/// Without one, its 1 DN says it has no manufacturer's specification (CA-21, B2 of r1); the drawn
+/// body is a drawing proportion and is never given as a figure (B1 of r1), the declared radius is.
 /// A declared one that draws, however long its arms (5 m), says nothing of it.
 #[test]
 fn a_bend_says_the_radius_it_is_drawn_with_when_it_is_not_its_own() {
@@ -540,7 +542,10 @@ fn a_bend_says_the_radius_it_is_drawn_with_when_it_is_not_its_own() {
         (
             "C1",
             &[],
-            Some("radio de curvatura de dibujo 0.11 m (1 DN): sin radio de curvatura declarado"),
+            Some(
+                "radio de curvatura de dibujo 0.11 m (1 DN): sin especificación de fabricante, \
+                 sin radio de curvatura declarado",
+            ),
         ),
         (
             "C2",
@@ -570,7 +575,7 @@ fn a_bend_says_the_radius_it_is_drawn_with_when_it_is_not_its_own() {
             &[("radio_curvatura", 0.03)],
             Some(
                 "radio de curvatura de dibujo 0.11 m (1 DN): radio declarado imposible, el \
-                 declarado (0.03 m) es menor que el radio exterior dibujado del codo (0.07 m)",
+                 declarado (0.03 m) es menor que el cuerpo dibujado del codo",
             ),
         ),
     ];

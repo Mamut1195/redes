@@ -207,6 +207,10 @@ pub fn straight_piece_kink<'a>(
     let Verdict::NotEvaluable(missing) = verdict else {
         return None;
     };
+    // A turn measured with a height that is not a number is no turn of D150 (FIA-08 of r0).
+    if !turn.angle_deg.is_finite() {
+        return None;
+    }
     let valve = turn.fitting.filter(|n| is_straight_valve(n))?;
     let [a, b] = turn.links.as_slice() else {
         return None;
@@ -355,13 +359,16 @@ fn in_flow_order<'a>(valve: &Node, a: &'a Link, b: &'a Link) -> [&'a Link; 2] {
 }
 
 /// The pipes that do not reach the valve along the axis its body is drawn on (D45: along its
-/// first pipe): both when neither lies along it, none when both do (ADV-T1-02).
+/// first pipe): both when neither lies along it, none when both do (ADV-T1-02). Each pipe is read
+/// by the leg the turn is measured with ([`leg_at`]), so a vertex repeated at the valve is dropped
+/// as the turn drops it (obs. 1 of r1).
 fn side_links<'a>(p: &Project, valve: &Node, links: [&'a Link; 2]) -> Vec<&'a Link> {
-    use crate::piece_inputs::{connected_pipes, pipe_direction_at, valve_axis_in_plan};
+    use crate::piece_inputs::{connected_pipes, valve_axis_in_plan};
     let axis = valve_axis_in_plan(connected_pipes(p, valve));
-    let along_the_axis = |l: &Link| match (axis, pipe_direction_at(l, valve.id)) {
-        (Some(axis), Some(d)) => {
-            let off = angle_between([axis[0], axis[1], 0.0], [d[0], d[1], 0.0]);
+    let along_the_axis = |l: &Link| match (axis, leg_at(l, valve)) {
+        (Some(axis), Some(leg)) => {
+            let d = [leg.away.x - leg.vertex.x, leg.away.y - leg.vertex.y, 0.0];
+            let off = angle_between([axis[0], axis[1], 0.0], d);
             runs_straight(off.min(180.0 - off))
         }
         _ => false,

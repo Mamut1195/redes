@@ -12239,8 +12239,8 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "tramo-de-costado-es-el-alineado"
         Archivo = "crates/redes-core/src/routing.rs"
-        Patron = '\.filter\(\|l\| !along_the_axis\(\*l\)\)'
-        Reemplazo = '.filter(|l| along_the_axis(*l))'
+        Patron = '\.filter\(\|l\| !along_the_axis\(l\)\)'
+        Reemplazo = '.filter(|l| along_the_axis(l))'
         Prueba = "ca10_the_chain_kinks_at_vl108_and_vl109_with_one_pipe_from_the_side"
         Destino = "respaldo_visual"
         Que = "el tramo de costado es el alineado con el cuerpo de la válvula (VR-06, CA-10)"
@@ -12329,8 +12329,8 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "reja-recorte-de-pozo"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = 'Some\(Family::Screen\) => \{\s*screen_channel_mouth_m\(n, connected_pipes\(p, n\), pipe_direction_at\(link, n\.id\)\)\s*\}'
-        Reemplazo = 'Some(Family::Screen) => n.drawing_diameter_m() * 0.5 + FALLBACK_WALL_GAP_M,'
+        Patron = 'Some\(Family::Screen\) => \{\s*screen_channel_mouth_m\(n, connected_pipes\(p, n\), pipe_direction_at\(link, n\.id\)\)\s*\.unwrap_or_else\(chamber_edge\)\s*\}'
+        Reemplazo = 'Some(Family::Screen) => chamber_edge(),'
         Destino = "reja_en_su_canal"
         Prueba = "ca16_the_collectors_of_the_fallback_screen_end_at_its_channel"
         Que = "los colectores de la reja de respaldo vuelven a cortarse a 0,75 m, como en un pozo (VR-07, CA-16)"
@@ -12372,8 +12372,8 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "quiebre-de-pendiente-de-costado"
         Archivo = "crates/redes-core/src/routing.rs"
-        Patron = 'links\.into_iter\(\)\.filter\(\|l\| !along_the_axis\(\*l\)\)\.collect\(\)'
-        Reemplazo = '{ let side: Vec<&''a Link> = links.into_iter().filter(|l| !along_the_axis(*l)).collect(); if side.is_empty() { links.to_vec() } else { side } }'
+        Patron = 'links\.into_iter\(\)\.filter\(\|l\| !along_the_axis\(l\)\)\.collect\(\)'
+        Reemplazo = '{ let side: Vec<&''a Link> = links.into_iter().filter(|l| !along_the_axis(l)).collect(); if side.is_empty() { links.to_vec() } else { side } }'
         Prueba = "ca10_a_valve_where_only_the_slope_breaks_has_no_pipe_from_the_side"
         Destino = "trazado"
         Que = "un quiebre solo de pendiente en una válvula vuelve a decir que los dos tramos entran de costado (VR-06, ADV-T1-02)"
@@ -12417,8 +12417,8 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "reja-nota-aguas-abajo-al-reves"
         Archivo = "crates/redes-core/src/piece_inputs.rs"
-        Patron = 'along \* screen_channel_mouth_m\(n, pipes, Some\(toward\)\) > bars_downstream_edge_m'
-        Reemplazo = 'along * screen_channel_mouth_m(n, pipes, Some(toward)) < -bars_downstream_edge_m'
+        Patron = '\.is_some_and\(\|mouth\| along \* mouth > bars_downstream_edge_m\)'
+        Reemplazo = '.is_some_and(|mouth| along * mouth < -bars_downstream_edge_m)'
         Prueba = "ca17_"
         Destino = "reja_en_su_canal"
         Que = "la reja nombra el colector que entra aguas arriba de las barras y calla el que entra aguas abajo (VR-07, ADV-T1-06)"
@@ -12426,12 +12426,74 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "reja-nota-aguas-abajo-fuera-de-objeto-ver"
         Archivo = "crates/redes-core/src/piece_inputs.rs"
-        Patron = 'along \* screen_channel_mouth_m\(n, pipes, Some\(toward\)\) > bars_downstream_edge_m'
-        Reemplazo = 'along * screen_channel_mouth_m(n, pipes, Some(toward)) > f64::INFINITY'
+        Patron = '\.is_some_and\(\|mouth\| along \* mouth > bars_downstream_edge_m\)'
+        Reemplazo = '.is_some_and(|mouth| along * mouth > f64::INFINITY)'
         Prueba = "ca17_objeto_ver_says_cl307_reaches_the_channel_downstream_of_the_bars"
         Paquete = "redes-cli"
         Destino = "reja_en_su_canal"
         Que = "redes objeto ver no dice que CL-307 entra aguas abajo de la reja (VR-07, ADV-T1-06, D154)"
+    }
+    @{
+        Nombre = "valvula-con-tres-tramos-juzgada"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'let \[a, b\] = links\.as_slice\(\) else \{'
+        Reemplazo = 'let [a, b, ..] = links.as_slice() else {'
+        Prueba = "a_valve_with_one_or_three_pipes_is_not_judged"
+        Destino = "trazado"
+        Que = "una válvula con tres tramos se juzga por los dos primeros y da el aviso de D150 (VR-06, FIA, revisar r1 obs. 2)"
+    }
+    @{
+        Nombre = "marca-en-tramo-de-largo-cero-al-salir"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'first: self\.first\.then\(\|\| runs\.clone\(\)\.find\(has_length\)\)\.flatten\(\),'
+        Reemplazo = 'first: self.first.then(|| runs.clone().next()).flatten(),'
+        Prueba = "ca12_with_a_vertex_repeated_at_the_start_of_a_side_pipe_the_amber_goes_on_the_stretch_that_is_seen"
+        Destino = "trazado"
+        Que = "con un vértice repetido al salir de la válvula el ámbar cae en el tramo de 0 m (VR-06, ADV-T1-04, revisar r1 obs. 2)"
+    }
+    @{
+        Nombre = "giro-nan-en-la-valvula"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'if !turn\.angle_deg\.is_finite\(\) \{\s+return None;\s+\}'
+        Reemplazo = ''
+        Prueba = "a_valve_turn_measured_with_a_nan_height_stays_not_evaluable"
+        Destino = "trazado"
+        Que = "un giro de NaN grados en una válvula da el aviso de D150 en vez de no evaluable (VR-06, FIA-08 de r0, revisar r1 obs. 2)"
+    }
+    @{
+        Nombre = "costado-con-vertice-repetido"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'let d = \[leg\.away\.x - leg\.vertex\.x, leg\.away\.y - leg\.vertex\.y, 0\.0\];'
+        Reemplazo = 'let _ = leg; let d = crate::piece_inputs::pipe_direction_at(l, valve.id).map_or([f64::NAN; 3], |d| [d[0], d[1], 0.0]);'
+        Prueba = "ca10_a_slope_break_with_a_vertex_repeated_at_the_valve_has_no_pipe_from_the_side"
+        Destino = "trazado"
+        Que = "el tramo alineado con un vértice repetido en la válvula sale de costado y en ámbar (VR-06, revisar r1 obs. 1)"
+    }
+    @{
+        Nombre = "reja-largo-por-omision"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'pub fn screen_channel_with\(n: &Node, length_m: Option<f64>\) -> ScreenChannel \{'
+        Reemplazo = 'pub fn screen_channel_with(n: &Node, length_m: Option<f64>) -> ScreenChannel { let length_m = length_m.or(Some(0.0));'
+        Prueba = "a_recipe_without_the_channel_length_draws_no_channel_and_says_why"
+        Destino = "reja_en_su_canal"
+        Que = "sin el largo del canal en la receta la reja dibuja y anota un canal de 0 m (VR-07, revisar r1 B3)"
+    }
+    @{
+        Nombre = "reja-canal-de-cero"
+        Archivo = "crates/redes-core/src/parts_cadena.rs"
+        Patron = 'let canal = screen\.length_m\.map\(\|largo\| \{'
+        Reemplazo = 'let canal = Some(screen.length_m.unwrap_or(0.0)).map(|largo| {'
+        Prueba = "a_screen_without_the_channel_length_draws_its_frame_and_bars_without_a_channel"
+        Que = "sin el largo del canal la reja dibuja losa y muros de 0 m (VR-07, revisar r1 B3)"
+    }
+    @{
+        Nombre = "ambar-distinto-del-aviso"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'pub const SIDE_PIPE_AMBER: \[f32; 3\] = \[0\.867, 0\.496, 0\.084\];'
+        Reemplazo = 'pub const SIDE_PIPE_AMBER: [f32; 3] = [0.867, 0.596, 0.084];'
+        Prueba = "the_amber_of_the_mark_is_the_warning_colour_of_the_app"
+        Paquete = "redes-app"
+        Que = "el ámbar de la marca se aparta del color de aviso de la app (VR-06, revisar r1 obs. 5)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

@@ -54,3 +54,44 @@ pub fn marks(s: &State) -> Vec<El> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use redes_core::api;
+    use redes_core::api::escena::pase3d::{GPU_BUDGET, Scene};
+    use redes_core::api::escena::{CachePiezas, Layers, SidePipeMarks};
+
+    use crate::look::{Look, Theme};
+
+    /// Obs. 5 of r1 (UX: «el ámbar es el de aviso de la app»): the amber the core tints the pipes
+    /// from the side with is the app's warning colour, `pending` of its dark theme, in linear
+    /// light; the scene of the unbaked chain paints exactly its marked stretches so.
+    #[test]
+    fn the_amber_of_the_mark_is_the_warning_colour_of_the_app() {
+        let pending = Look::new(Theme::Dark).pending;
+        let warning = [pending.r, pending.g, pending.b];
+        let p = api::demos::cadena().unwrap();
+        let layers = Layers {
+            terreno: false,
+            ..Layers::default()
+        };
+        let scene = Scene::build(&p, layers, &[], &mut CachePiezas::default(), GPU_BUDGET);
+        let tinted = scene
+            .near_runs
+            .iter()
+            .filter(|run| {
+                run.colour
+                    .color
+                    .iter()
+                    .zip(warning)
+                    .all(|(a, b)| (a - b).abs() <= 1e-3)
+            })
+            .count();
+        let marks = SidePipeMarks::of(&p, |_| true).ends().len();
+        assert!(marks > 0, "the chain has pipes from the side");
+        assert_eq!(
+            tinted, marks,
+            "the marked stretches, in the app's warning colour"
+        );
+    }
+}
