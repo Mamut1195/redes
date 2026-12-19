@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: segunda pasada del 09; luego 05, 06 y 07 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: cambio «Compilación en tandas» (docs/changes/2026-12-18-compilacion-en-tandas); luego 05, 06 y 07 en paralelo con la cola · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -20,7 +20,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 06 | listo | — | — |
 | 07 | listo | — | — |
 | 08 | listo | — | — |
-| 09 | en curso (segunda pasada) | cambio/respaldo-visual | c6267432 |
+| 09 | construido | cambio/respaldo-visual | 523d263a |
 
 ## Notas
 - Entrada: `out/inv-vista-2026-12-16/LEEME.md` (síntomas 1, 2b, 3 y 4) y docs/18 §VR.
@@ -89,3 +89,5 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - 18/12, Jonnathan: ratifica la línea de la spec del codo de 45° (ADV-09-06). Sobre el resto pide analizar antes de decidir: los datos vienen de otros programas que ya calcularon, aquí solo se dibuja, se detalla y se revisa; la geometría del codo es la del fabricante, que cumple su norma, y no se modifica para que calce (D22, D83). Se lanza un análisis de normativa de codos y deflexión de juntas (`evidencia/09-normativa-codos.md`) antes de volver al implementador.
 - 18/12, decisiones de Jonnathan tras el análisis de normativa (`evidencia/09-normativa-codos.md`): (1) sin tope de 3 DN, el radio declarado se dibuja tal cual; (2) los 4° quedan como margen de dibujo y, con una desviación mayor, el tubo llega a su vértice y el hueco se ve (D83), FIA corregida; (3) un radio menor que el radio exterior se dibuja con 1 DN y nota «radio declarado imposible», sin tocar el dato; (4) radio y centro a boca en el catálogo van al backlog (VR-19) y el aviso de radio imposible también (VR-20). Blender dibuja el mismo codo (la geometría no se acomoda), con spec corregida y huella nueva. Spec CA-21, CA-19, FIA y «Fuera de alcance», ticket 09 y docs/18 al día. Se lanza la segunda pasada del 09.
 - 18/12, Jonnathan aprueba las capturas del 09 (`09-ax001-iso.png` y `09-vl110-junta-12m-gpu.png`, `.commit` en `450274ec`): CA-23 cumplido y CA-08 en la parte de AX-001; si la segunda pasada cambia el codo de AX-001, la captura nueva vuelve a él. Acepta las recomendaciones pendientes del orquestador.
+- Segunda pasada del 09, commit `523d263a` (evidencia en `evidencia/09-despues.md`, sección «Segunda pasada»): radio declarado dibujado tal cual, sin tope; radio menor que el cuerpo con 1 DN y nota «radio declarado imposible», el dato intacto (`parts::fitting_body_radius_m` compartida por pieza, recorte y nota); prueba que fija el hueco del tubo que no va por ninguna pata (ADV-09-01, el código ya cumplía la FIA); `distance_to_body` mide por número de vueltas y ve el hueco junto a la curva; huella nueva de la escena Blender sin hornear (`ca19_the_blender_scene_of_the_unbaked_chain_keeps_its_fingerprint`) tras comparar objeto por objeto con `5ac599f2`: solo cambian AX-001, AX-003 y el recorte de sus cuatro tubos. Rojo visto en las tres pruebas nuevas; mutaciones `codo-con-tope-de-3-dn` y `codo-con-radio-imposible` nuevas, `pared-del-codo-facetada` completa y `accesorio-respaldo-cuerpo-del-dn` reapuntada, todas detectadas; huella del `.glb` sin cambio; `check` rápido en verde; captura de AX-001 sin cambio (sigue aprobada).
+- Decisiones del orquestador (Jonnathan aceptó sus recomendaciones el 18/12) sobre las dudas de la segunda pasada: (1) el tope de 3 DN queda solo para la proporción de 1 DN cerca de una vuelta en U, que no es dato; (2) un radio declarado en un codo de 180° o cuyo arco no cabe en `f32` se dibuja con 1 DN y la nota de radio imposible, y va con VR-20. El 09 queda construido sin otra pasada del adversario: cada bloqueo tiene ahora su prueba vista en rojo y la huella de Blender lo vigila. Aviso del implementador: un worktree temporal que comparte `target/` corrió código viejo hasta forzar la recompilación; entra al cambio «Compilación en tandas» (ticket 04).
