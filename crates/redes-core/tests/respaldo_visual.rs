@@ -896,7 +896,8 @@ fn ball_joints(p: &Project) -> Vec<([f64; 3], f64)> {
 /// normal of their faces (a sharp edge). The ball joints where a pipe turns (CA-07) are lit with
 /// the normal from their centre (± 1°): smooth. CA-22 (VR-05): each joint is a ring coaxial with
 /// its pipe, its wall at `JOINT_OVER_PIPE` of the pipe's outer radius lit radially (± 1°) and its
-/// faces square to the pipe's axis (± 1°), in pipes level, sloped or steep.
+/// faces square to the pipe's axis (± 1°), in pipes level, sloped or steep. CA-23: the joints as
+/// rings that the capture `--objeto VL-110 --distancia 12` shows (`evidencia/09-despues.md`).
 #[test]
 fn ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat() {
     let p = unbaked_chain();
@@ -1269,7 +1270,8 @@ fn ca06_no_pipe_vertex_lies_inside_the_body_of_the_tee_or_the_bend() {
 /// round the arc of its declared `radio_curvatura` (0.16 m) tangent to both legs: its wall lit
 /// radially from the arc (± 1°), each mouth at the tangent plus the socket from the corner, where
 /// the shared function puts it (`parts::fitting_leg_m`, the one the trim reads); no vertex of
-/// TB-201 or TB-202 lies inside the curved body.
+/// TB-201 or TB-202 lies inside the curved body. CA-23: the curved bend with its pipes at its
+/// mouths that the capture `--objeto AX-001 --distancia 3` shows (`evidencia/09-despues.md`).
 #[test]
 fn ca21_the_bend_ax001_is_a_torus_sector_of_its_bend_radius() {
     let p = unbaked_chain();
@@ -2270,4 +2272,123 @@ fn ca12_the_amber_wins_over_the_grey_of_a_side_pipe_without_heights() {
         marked_stretches(&p, &marks).len(),
         "one amber line per marked stretch, the pipe without heights too"
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// VR-05 · CA-20: the baked chain draws as before
+
+/// The versioned baked chain and the pipes the app lays on it (`redes-app` `modelos::tuberias`):
+/// the baked segment of every link with a piece and the anchors of every node with one.
+fn baked_chain() -> (Project, redes_core::pipe_layout::PipePieces) {
+    use redes_core::pipe_layout::{PipePieces, PipeSegment};
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demo");
+    let p = redes_core::project_io::load(&folder.join("cadena-completa.redes")).expect("the chain");
+    let library = redes_core::biblioteca::Biblioteca::cargar(&folder.join("biblioteca.json"))
+        .expect("its library");
+    let entry = |id: &String| library.piezas.iter().find(|e| &e.id == id);
+    let mut pipes = PipePieces::default();
+    for n in p.nodes.iter().filter(|n| !n.deleted) {
+        if let Some(e) = n.modelo.as_ref().and_then(entry)
+            && !e.anclas.is_empty()
+        {
+            let anchors = redes_core::bake::piece_anchors(&p, n, e);
+            pipes.node_anchors.insert(n.id, anchors);
+        }
+    }
+    for l in p.links.iter().filter(|l| !l.deleted) {
+        if let Some(e) = l.modelo.as_ref().and_then(entry) {
+            let glb = std::fs::read(folder.join(&e.archivo)).expect("its baked segment");
+            let segment = PipeSegment::from_glb(&glb).expect("a segment");
+            pipes.insert(&p, l, std::sync::Arc::new(segment));
+        }
+    }
+    (p, pipes)
+}
+
+/// CA-20: in the versioned baked chain, close up to VL-110 (`--distancia 2.5`), TB-110 and TB-111
+/// are drawn by their baked segment alone: no cell of static geometry, at its near level (the
+/// painter's twelve-sided pipe with its rings) or its six-sided one, adds a fallback tube, a
+/// ring or a ball joint of this change on them. The baked meshes themselves are VR-03's
+/// (`vista_de_cerca.rs`); no recipe changes, so the guard without Blender stays green.
+#[test]
+fn ca20_the_baked_pipes_of_vl110_draw_no_fallback_piece_of_this_change() {
+    let (p, pipes) = baked_chain();
+    for code in PIPES {
+        let l = p.link_by_code(code).expect("the pipe");
+        assert!(
+            pipes.by_link.contains_key(&l.id),
+            "{code} has a baked segment"
+        );
+    }
+    let layers = Layers {
+        terreno: false,
+        ..Layers::default()
+    };
+    let scene = Scene::build_with_pipes(
+        &p,
+        layers,
+        &[],
+        &pipes,
+        &mut CachePiezas::default(),
+        GPU_BUDGET,
+    );
+    let target = valve_on_axis(&p);
+    let axes: Vec<Vec<[f64; 3]>> = PIPES
+        .map(|code| drawn_axis_local(&p, p.link_by_code(code).unwrap(), &pipes.node_anchors))
+        .to_vec();
+    // DN 150: outer radius ≈ 0.08 m, its rings at `JOINT_OVER_PIPE` of it, all within 0.1 m.
+    let on_the_pipes = |t: &[[f32; 3]; 3]| {
+        let corners = t.map(wide);
+        let centre = [0, 1].map(|k| corners.iter().map(|c| c[k]).sum::<f64>() / 3.0);
+        (NEAR_M.0..=NEAR_M.1).contains(&plan_distance(
+            [centre[0], centre[1], 0.0],
+            [target[0], target[1]],
+        )) && axes.iter().any(|axis| {
+            corners.iter().all(|c| {
+                axis.windows(2).any(|w| {
+                    let d = sub(w[1], w[0]);
+                    let s = (dot(sub(*c, w[0]), d) / dot(d, d)).clamp(0.0, 1.0);
+                    let foot = [0, 1, 2].map(|k| w[0][k] + s * d[k]);
+                    let r = dot(sub(*c, foot), sub(*c, foot)).sqrt();
+                    r < 0.1
+                })
+            })
+        })
+    };
+
+    let shot = camera(target, 2.5);
+    let mut memory = LodMemory::default();
+    let plan = settled_plan(&scene, &shot, SceneDetail::REFERENCE, None, &mut memory);
+    for near in &plan.near_draws {
+        let on = near
+            .mesh
+            .triangles()
+            .iter()
+            .filter(|t| on_the_pipes(t))
+            .count();
+        assert_eq!(
+            on, 0,
+            "cell {} draws {on} fallback triangles on {PIPES:?}",
+            near.cell
+        );
+    }
+    for cell in 0..scene.batches.len() {
+        for level in [LOD_SIMPLE, LOD_FULL] {
+            let on = scene
+                .batch_triangles(cell, level)
+                .iter()
+                .filter(|t| on_the_pipes(t))
+                .count();
+            assert_eq!(
+                on, 0,
+                "cell {cell} at level {level:?} draws {on} triangles on {PIPES:?}"
+            );
+        }
+    }
+    let baked = scene
+        .world_triangles(LOD_FULL)
+        .iter()
+        .filter(|t| on_the_pipes(t))
+        .count();
+    assert!(baked > 0, "the baked segments are drawn beside VL-110");
 }
