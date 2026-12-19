@@ -12293,8 +12293,8 @@ $1to: end_code(p, l.from),'
     @{
         Nombre = "marca-fuera-de-la-gpu"
         Archivo = "crates/redes-core/src/gltf.rs"
-        Patron = 'colour: if marked\.marks\(i, stretches\) \{'
-        Reemplazo = 'colour: if false && marked.marks(i, stretches) {'
+        Patron = 'colour: if marked\.marks\(i\) \{'
+        Reemplazo = 'colour: if false && marked.marks(i) {'
         Prueba = "ca12_the_gpu_scene_tints_the_side_pipe_amber_and_only_it"
         Destino = "respaldo_visual"
         Que = "la escena GPU no tiñe el tramo marcado (VR-06, CA-12)"
@@ -12368,6 +12368,70 @@ $1to: end_code(p, l.from),'
         Destino = "reja_en_su_canal"
         Prueba = "ca17_"
         Que = "la nota del ancho de la reja de respaldo no dice que es proporcion de dibujo (VR-07, CA-17)"
+    }
+    @{
+        Nombre = "quiebre-de-pendiente-de-costado"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'links\.into_iter\(\)\.filter\(\|l\| !along_the_axis\(\*l\)\)\.collect\(\)'
+        Reemplazo = '{ let side: Vec<&''a Link> = links.into_iter().filter(|l| !along_the_axis(*l)).collect(); if side.is_empty() { links.to_vec() } else { side } }'
+        Prueba = "ca10_a_valve_where_only_the_slope_breaks_has_no_pipe_from_the_side"
+        Destino = "trazado"
+        Que = "un quiebre solo de pendiente en una válvula vuelve a decir que los dos tramos entran de costado (VR-06, ADV-T1-02)"
+    },
+    @{
+        Nombre = "quiebre-de-pendiente-dice-de-costado"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'if kink\.is_slope_break\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "ca10_a_valve_where_only_the_slope_breaks_has_no_pipe_from_the_side"
+        Destino = "trazado"
+        Que = "el aviso de una válvula en un quiebre solo de pendiente dice «entra de costado» (VR-06, ADV-T1-02)"
+    },
+    @{
+        Nombre = "marca-en-tramo-de-largo-cero"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'last: self\.last\.then\(\|\| runs\.rev\(\)\.find\(has_length\)\)\.flatten\(\),'
+        Reemplazo = 'last: self.last.then(|| runs.last()).flatten(),'
+        Prueba = "ca12_with_a_vertex_repeated_at_the_valve_the_amber_goes_on_the_stretch_that_is_seen"
+        Destino = "trazado"
+        Que = "con un vértice repetido en la boca de la válvula el ámbar cae en el tramo de 0 m (VR-06, ADV-T1-04)"
+    },
+    @{
+        Nombre = "adv-marca-en-tubo-horneado"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '\s+&& !pipes\.by_link\.contains_key\(&l\.id\)'
+        Reemplazo = ''
+        Prueba = "ca12_a_side_pipe_laid_with_a_baked_segment_carries_no_amber"
+        Destino = "respaldo_visual"
+        Que = "un tubo de costado con pieza horneada lleva la marca ámbar (VR-06, CA-12, ADV-T1-07)"
+    },
+    @{
+        Nombre = "adv-gris-gana-al-ambar"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let base = if amber \{\s+crate::routing::SIDE_PIPE_AMBER\s+\} else if grey \{\s+COLOR_SIN_DATO'
+        Reemplazo = 'let base = if grey { COLOR_SIN_DATO } else if amber { crate::routing::SIDE_PIPE_AMBER'
+        Prueba = "ca12_the_amber_wins_over_the_grey_of_a_side_pipe_without_heights"
+        Destino = "respaldo_visual"
+        Que = "en el pintor el gris de un tubo sin cotas gana al ámbar de la marca (VR-06, CA-12, ADV-T1-07)"
+    },
+    @{
+        Nombre = "reja-nota-aguas-abajo-al-reves"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'along \* screen_channel_mouth_m\(n, pipes, Some\(toward\)\) > bars_downstream_edge_m'
+        Reemplazo = 'along * screen_channel_mouth_m(n, pipes, Some(toward)) < -bars_downstream_edge_m'
+        Prueba = "ca17_"
+        Destino = "reja_en_su_canal"
+        Que = "la reja nombra el colector que entra aguas arriba de las barras y calla el que entra aguas abajo (VR-07, ADV-T1-06)"
+    }
+    @{
+        Nombre = "reja-nota-aguas-abajo-fuera-de-objeto-ver"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'along \* screen_channel_mouth_m\(n, pipes, Some\(toward\)\) > bars_downstream_edge_m'
+        Reemplazo = 'along * screen_channel_mouth_m(n, pipes, Some(toward)) > f64::INFINITY'
+        Prueba = "ca17_objeto_ver_says_cl307_reaches_the_channel_downstream_of_the_bars"
+        Paquete = "redes-cli"
+        Destino = "reja_en_su_canal"
+        Que = "redes objeto ver no dice que CL-307 entra aguas abajo de la reja (VR-07, ADV-T1-06, D154)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

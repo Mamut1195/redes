@@ -184,7 +184,12 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
 - CA-17 DADO una reja sin `inclinacion`, sin `espesor_pared` o sin `ancho` CUANDO se dibuja su
   respaldo ENTONCES se dibuja con la proporción de dibujo de hoy, ningún atributo del nodo se
   rellena, y las notas de dibujo del inspector y de `objeto ver` dicen qué medida es proporción de
-  dibujo y no dato; el largo del canal sale en las notas con el origen de D-2.
+  dibujo y no dato; el largo del canal sale en las notas con el origen de D-2. DADO la cadena sin
+  hornear ENTONCES las notas de dibujo de RJ-002, en el inspector y en `objeto ver` texto a texto,
+  dicen «el colector CL-307 entra aguas abajo de la reja: el agua que trae no cruza las barras; el
+  dibujo sigue al diseño y no se corrige», porque el eje de CL-307 cruza la cara del canal aguas
+  abajo del marco y las barras; un colector que entra aguas arriba de ellas no da nota; el dibujo no
+  cambia (decisión de Jonnathan del 19/12, ADV-T1-06).
 - CA-18 DADO la cadena sin hornear CUANDO se captura `--snap --scene validar --objeto RJ-002
   --sin-terreno --distancia 8` en iso y en planta ENTONCES se ven los dos colectores entrando al
   canal y la reja atravesada en él (capturas aprobadas por Jonnathan).
@@ -215,8 +220,10 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
   idénticos; `validar` solo difiere en los avisos de CA-10; la revisión no cambia; y la exportación
   glTF, que dibuja los tubos de respaldo como la vista, cambia solo por los recortes de CA-06 y
   CA-16, las rótulas de CA-07 y las formas de CA-21 y CA-22; la escena de `redes exportar blender`
-  de la cadena sin hornear cambia solo por el codo de CA-21 y su recorte, con una huella que lo
-  vigila.
+  de la cadena sin hornear cambia solo por el codo de CA-21 y su recorte, por el canal de toda reja
+  de respaldo (RJ-002 y RJ-001, la de la bocatoma) con los recortes de CA-16 en CL-307 y CL-308, y
+  por las cámaras de obra de RJ-001 y RJ-002, que encuadran la pieza más grande (decisión de
+  Jonnathan del 19/12, ADV-T1-01), con una huella que lo vigila y una captura de RJ-001 en su canal.
 - CA-20 DADO la cadena versionada de `demo/` (horneada) CUANDO se captura `--snap --scene validar
   --objeto VL-110 --sin-terreno --distancia 2.5` y se corre la guardia sin Blender de la cadena
   horneada ENTONCES los tubos y piezas horneados se dibujan como antes (prueba de escena: mismas
@@ -278,6 +285,10 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
   curvo ese vértice puede quedar fuera del cuerpo y el hueco se ve: es la discrepancia que marca
   `validar` (D83) y no se acomoda (decisión de Jonnathan del 18/12, ADV-09-01); un tubo cuyo primer tramo no tiene largo en planta no
   se recorta;
+  una válvula donde los dos tramos van por su eje en planta y solo quiebra la pendiente sigue con su
+  aviso (D150), pero ningún tramo «entra de costado» ni lleva ámbar: el mensaje y la nota dicen
+  «quiebre de pendiente» (ADV-T1-02); con un vértice repetido en la boca de la válvula, el ámbar va
+  al último tramo recto con largo, el que se ve, en la GPU y en el pintor (ADV-T1-04);
   un tubo entre dos nodos muy cercanos sigue dejando un trozo visible (tope de recorte de hoy); una
   válvula con más o menos de dos tramos no se juzga, como hoy; una reja sin tramos dibuja su canal
   sin recortar nada.

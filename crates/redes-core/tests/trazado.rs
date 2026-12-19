@@ -520,3 +520,153 @@ fn every_catalogue_declares_whether_its_system_is_flexible_or_rigid() {
     let err = redes_core::catalogue::parse_catalogue(&v.to_string()).unwrap_err();
     assert!(err.to_string().starts_with("E_CATALOGO_VALOR"), "{err}");
 }
+
+/// `U1 —TB-01→ VL-01 (compuerta) —TB-02→ U2` without a catalogue: TB-01 runs 10 m east into the
+/// valve and TB-02 is given by `second` (its object), so each case shapes the turn at the valve.
+fn valve_without_catalogue(second: Value, u2: [f64; 2], name: &str) -> Project {
+    let valve = json!({ "tipo": "nodo", "codigo": "VL-01", "familia": "agua.valvula",
+            "subtipo": "compuerta", "e": E0 + 10.0, "n": N0, "cota": 2500.0,
+            "attrs": { "material": "PVC", "diametro_nominal": 110.0 } });
+    project(
+        vec![
+            fitting("U1", "union", E0, N0, "PVC"),
+            valve,
+            fitting("U2", "union", u2[0], u2[1], "PVC"),
+            pipe(
+                "TB-01",
+                "U1",
+                "VL-01",
+                "PVC",
+                PVC_CLASS,
+                &[[E0, N0], [E0 + 10.0, N0]],
+            ),
+            second,
+        ],
+        name,
+    )
+}
+
+/// ADV-T1-02 (D150): a valve where the pipes run straight on in plan and only the slope breaks
+/// still has its notice and its note, but no pipe comes in from the side: both run along the
+/// body of the valve, so neither message nor note says «de costado» and the view marks no pipe.
+#[test]
+fn ca10_a_valve_where_only_the_slope_breaks_has_no_pipe_from_the_side() {
+    let mut second = pipe(
+        "TB-02",
+        "VL-01",
+        "U2",
+        "PVC",
+        PVC_CLASS,
+        &[[E0 + 10.0, N0], [E0 + 20.0, N0]],
+    );
+    second["cota_solera_fin"] = json!(2499.0);
+    let p = valve_without_catalogue(second, [E0 + 20.0, N0], "valvula-quiebre-de-pendiente");
+
+    let found = findings(&p);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let h = &found[0];
+    assert_eq!(h.severidad, Severidad::Aviso, "{h:?}");
+    assert_eq!(h.objetos, ["VL-01", "TB-01", "TB-02"]);
+    assert!(h.mensaje.contains("quiebre de pendiente"), "{}", h.mensaje);
+    assert!(!h.mensaje.contains("de costado"), "{}", h.mensaje);
+
+    let kinks = redes_core::routing::straight_piece_kinks(&p);
+    assert_eq!(kinks.len(), 1);
+    assert!(
+        kinks[0].side_links.is_empty(),
+        "no pipe from the side: {}",
+        kinks[0].side_text()
+    );
+    let valve = p.node_by_code("VL-01").expect("the valve");
+    let notes = redes_core::api::escena::drawing_notes(&p, valve, &Default::default());
+    assert!(
+        notes.contains(
+            &"quiebre de pendiente entre los tramos TB-01 y TB-02, que van por el eje de la \
+              válvula: la válvula es recta y el diseño no trae codo (D150)"
+                .to_string()
+        ),
+        "{notes:?}"
+    );
+    assert!(!notes.iter().any(|n| n.contains("de costado")), "{notes:?}");
+    assert!(
+        redes_core::routing::SidePipeMarks::of(&p, |_| true).is_empty(),
+        "no amber mark"
+    );
+}
+
+/// A camera over the whole project from high above: every pipe is a line of the painter.
+fn from_high_above(p: &Project) -> redes_core::view::Camera {
+    let b = p.bbox();
+    let size = (b.xmax - b.xmin).max(b.ymax - b.ymin);
+    let (z_min, z_max) = p.z_range();
+    redes_core::view::Camera {
+        viewport: [742.0, 714.0],
+        target: [
+            (b.xmin + b.xmax) * 0.5 - p.origin.x,
+            (b.ymin + b.ymax) * 0.5 - p.origin.y,
+            (z_min + z_max) * 0.5,
+        ],
+        distance: 3.0 * size + 30.0,
+        elevation: 88.0,
+        ..Default::default()
+    }
+}
+
+/// ADV-T1-04 (CA-12): TB-02 reaches the valve from the side with its last vertex repeated at the
+/// valve; the amber goes on the last stretch with a length (3 m), the one that is seen, never on
+/// the stretch of 0 m between the repeated vertices, on the GPU and in the painter alike.
+#[test]
+fn ca12_with_a_vertex_repeated_at_the_valve_the_amber_goes_on_the_stretch_that_is_seen() {
+    use redes_core::routing::SIDE_PIPE_AMBER;
+    use redes_core::view::{Layers, Prim};
+    let u2 = [E0 + 13.0, N0 + 3.0];
+    let second = pipe(
+        "TB-02",
+        "U2",
+        "VL-01",
+        "PVC",
+        PVC_CLASS,
+        &[u2, [E0 + 10.0, N0 + 3.0], [E0 + 10.0, N0], [E0 + 10.0, N0]],
+    );
+    let p = valve_without_catalogue(second, u2, "valvula-vertice-repetido");
+    let kinks = redes_core::routing::straight_piece_kinks(&p);
+    assert_eq!(kinks.len(), 1);
+    assert_eq!(kinks[0].side_text(), "TB-02");
+
+    let layers = Layers {
+        terreno: false,
+        ..Layers::default()
+    };
+    let scene = redes_core::scene3d::Scene::build(
+        &p,
+        layers,
+        &[],
+        &mut redes_core::mallas::CachePiezas::default(),
+        redes_core::scene3d::GPU_BUDGET,
+    );
+    let amber: Vec<f64> = scene
+        .near_runs
+        .iter()
+        .filter(|r| r.colour.color == SIDE_PIPE_AMBER)
+        .map(|r| {
+            let (dx, dy, dz) = (r.to.x - r.from.x, r.to.y - r.from.y, r.to.z - r.from.z);
+            (dx * dx + dy * dy + dz * dz).sqrt()
+        })
+        .collect();
+    assert_eq!(amber.len(), 1, "one amber stretch on the GPU: {amber:?}");
+    assert!((amber[0] - 3.0).abs() < 0.05, "the 3 m stretch: {amber:?}");
+
+    let drawing = redes_core::view::build(&p, &from_high_above(&p), layers, None);
+    let lines: Vec<f32> = drawing
+        .prims
+        .iter()
+        .filter_map(|pr| match pr {
+            Prim::Line { a, b, color, .. } if [color[0], color[1], color[2]] == SIDE_PIPE_AMBER => {
+                Some((b[0] - a[0]).hypot(b[1] - a[1]))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lines.len(), 1, "one amber line in the painter: {lines:?}");
+    assert!(lines[0] > 1.0, "a line that is seen: {lines:?} px");
+}

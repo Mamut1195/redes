@@ -305,8 +305,7 @@ fn runs_of<'a>(
     let material: Arc<str> = Arc::from(l.get("material").and_then(|v| v.as_str()).unwrap_or(""));
     crate::pipe_layout::drawn_axis(p, l, pipes.anchors, axis);
     let axis: &'a [P3] = axis;
-    let stretches = axis.len().saturating_sub(1);
-    let marked = pipes.marks.stretches_of(l.id);
+    let marked = pipes.marks.stretches_of(l.id).on_axis(axis);
     let mut joints = crate::pipe_layout::ball_joint_vertices(axis).peekable();
     let origin = p.origin;
     // En local: construir tubos con coordenadas UTM en f32 los colapsa. `tuberia` devuelve esas
@@ -315,7 +314,7 @@ fn runs_of<'a>(
         from: P3::new(w[0].x - origin.x, w[0].y - origin.y, w[0].z),
         to: P3::new(w[1].x - origin.x, w[1].y - origin.y, w[1].z),
         outer_diameter_m,
-        colour: if marked.marks(i, stretches) {
+        colour: if marked.marks(i) {
             SIDE_PIPE_MATERIAL
         } else {
             colour

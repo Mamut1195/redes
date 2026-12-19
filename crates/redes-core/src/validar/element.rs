@@ -205,16 +205,21 @@ pub fn drawing_notes(p: &Project, n: &Node, rules: &ReglasValidacion) -> Vec<Str
     notes
 }
 
-/// The pipe that comes in from the side of a straight valve at a turn without an elbow, from the
-/// same [`crate::routing::straight_piece_kink_at`] `validar` reports and the view marks.
+/// The pipe that comes in from the side of a straight valve at a turn without an elbow, or the
+/// break of slope where none does (ADV-T1-02), from the same
+/// [`crate::routing::straight_piece_kink_at`] `validar` reports and the view marks.
 fn straight_piece_kink_note(p: &Project, n: &Node) -> Option<String> {
     let kink = crate::routing::straight_piece_kink_at(p, n)?;
-    let side = match kink.side_links.as_slice() {
-        [one] => format!("el tramo {} entra", one.code),
-        _ => format!("los tramos {} entran", kink.side_text()),
+    let what = match kink.side_links.as_slice() {
+        [] => format!(
+            "quiebre de pendiente entre los tramos {}, que van por el eje de la válvula",
+            kink.links_text()
+        ),
+        [one] => format!("el tramo {} entra de costado", one.code),
+        _ => format!("los tramos {} entran de costado", kink.side_text()),
     };
     Some(format!(
-        "{side} de costado: la válvula es recta y el diseño no trae codo (D150)"
+        "{what}: la válvula es recta y el diseño no trae codo (D150)"
     ))
 }
 

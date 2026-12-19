@@ -1513,12 +1513,11 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
     let mut joints = crate::pipe_layout::ball_joint_vertices(traza).peekable();
     // A turn whose joint the stretch coming in left undrawn: the next one draws it (ADV-04-04).
     let mut joint_left: Option<usize> = None;
-    let marked = cx.side_pipe_marks.stretches_of(l.id);
-    let stretches = traza.len().saturating_sub(1);
+    let marked = cx.side_pipe_marks.stretches_of(l.id).on_axis(traza);
     for (i, w) in traza.windows(2).enumerate() {
         // The amber of a pipe that comes into a valve from the side (VR-06); the selection's
         // colour still wins over it.
-        let amber = marked.marks(i, stretches);
+        let amber = marked.marks(i);
         let joint_at_start = joint_left.take() == Some(i);
         let ball_joint_at_end = joints.next_if_eq(&(i + 1)).is_some();
         joint_left = ball_joint_at_end.then_some(i + 1);

@@ -1102,9 +1102,9 @@ pub fn screen_channel_mouth_m(n: &Node, pipes: ConnectedPipes, toward: Option<[f
 }
 
 /// The fallback screen in its channel (VR-07, D-2 (a)): the channel's length and where it comes
-/// from, and each measure drawn with a proportion because the design does not give it or gives it
-/// so it cannot be drawn (D20, D22).
-fn push_screen_notes(n: &Node, notes: &mut Vec<String>) {
+/// from, each measure drawn with a proportion because the design does not give it or gives it so
+/// it cannot be drawn (D20, D22), and each inlet whose water does not cross the bars.
+fn push_screen_notes(p: &Project, n: &Node, notes: &mut Vec<String>) {
     let screen = screen_channel(n);
     notes.push(format!(
         "canal de {} de largo: {}",
@@ -1163,6 +1163,39 @@ fn push_screen_notes(n: &Node, notes: &mut Vec<String>) {
             why("numero_barras", "sin número de barras declarado")
         ));
     }
+    for code in inlets_downstream_of_the_bars(p, n, &screen) {
+        notes.push(format!(
+            "el colector {code} entra aguas abajo de la reja: el agua que trae no cruza las \
+             barras; el dibujo sigue al diseño y no se corrige"
+        ));
+    }
+}
+
+/// The collectors that flow into a fallback screen and reach its channel downstream of the frame
+/// and bars, by the axis where they cross the channel's outer face (ADV-T1-06, decision of
+/// Jonnathan of 19/12): what enters there leaves without crossing the screen. It is said in the
+/// notes, never corrected: the channel still runs along the outlet and each collector still ends
+/// on the face it crosses (CA-15, CA-16). By code.
+fn inlets_downstream_of_the_bars<'p>(
+    p: &'p Project,
+    n: &Node,
+    screen: &ScreenChannel,
+) -> Vec<&'p str> {
+    let pipes = connected_pipes(p, n);
+    let bars_downstream_edge_m = screen.bar_run_m() * 0.5 + SCREEN_FRAME_M * 0.5;
+    let mut codes: Vec<&str> = p
+        .tramos_de(n.id)
+        .filter(|l| l.to == n.id && l.from != n.id)
+        .filter(|l| {
+            pipe_direction_at(l, n.id).is_some_and(|toward| {
+                let [along, _] = into_piece_frame(toward, pipes.turn);
+                along * screen_channel_mouth_m(n, pipes, Some(toward)) > bars_downstream_edge_m
+            })
+        })
+        .map(|l| l.code.as_str())
+        .collect();
+    codes.sort_unstable();
+    codes
 }
 
 fn metres(v: f64) -> String {
@@ -1205,7 +1238,7 @@ pub fn fallback_drawing_notes(p: &Project, n: &Node) -> Vec<String> {
             Some(_) => {}
         },
         Some(Family::WaterTank) => push_water_tank_notes(n, &mut notes),
-        Some(Family::Screen) => push_screen_notes(n, &mut notes),
+        Some(Family::Screen) => push_screen_notes(p, n, &mut notes),
         _ if is_plan_sized(n) => match declared_plan(n) {
             None => notes.push(format!(
                 "sin largo y ancho ni diámetro interior declarados: {SYMBOL}"

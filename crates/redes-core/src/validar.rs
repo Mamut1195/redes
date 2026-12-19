@@ -1623,11 +1623,11 @@ fn straight_piece_kink_finding(
     let objects = kink.codes();
     let message = format!(
         "{}: giro de {:.1}°{} en una válvula, que es una pieza recta: el diseño no trae codo y no se \
-         corrige; entra de costado {}; no se sabe si una junta lo absorbe (falta {})",
+         corrige; {}; no se sabe si una junta lo absorbe (falta {})",
         objects.join(" / "),
         kink.turn.angle_deg,
         kink.turn.parts_text(),
-        kink.side_text(),
+        straight_piece_kink_words(kink),
         kink.missing
     );
     let mut finding = hallazgo(
@@ -1642,6 +1642,15 @@ fn straight_piece_kink_finding(
     );
     finding.threshold_source = threshold_source::STRAIGHT_PIECE_TURN.to_string();
     finding
+}
+
+/// Which pipe comes in from the side of the valve, or that only the slope breaks (ADV-T1-02).
+fn straight_piece_kink_words(kink: &crate::routing::StraightPieceKink<'_>) -> String {
+    if kink.is_slope_break() {
+        "es un quiebre de pendiente: los dos tramos van por el eje de la válvula".to_string()
+    } else {
+        format!("entra de costado {}", kink.side_text())
+    }
 }
 
 /// The tighter of two findings of one link: the smaller radius, or the larger turn.

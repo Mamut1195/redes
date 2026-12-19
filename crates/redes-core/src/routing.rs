@@ -162,7 +162,8 @@ pub struct StraightPieceKink<'a> {
     pub valve: &'a Node,
     /// The pipe that arrives and the one that leaves, as the design declares their ends.
     pub links: [&'a Link; 2],
-    /// The pipes of the turn not along the drawn axis of the valve; both when neither is.
+    /// The pipes of the turn not along the drawn axis of the valve in plan: both when neither is,
+    /// none when both are (a break of slope only, [`StraightPieceKink::is_slope_break`]).
     pub side_links: Vec<&'a Link>,
     /// What the catalogue lacked to tell whether a joint takes the turn.
     pub missing: String,
@@ -180,6 +181,18 @@ impl StraightPieceKink<'_> {
     pub fn side_text(&self) -> String {
         let codes: Vec<&str> = self.side_links.iter().map(|l| l.code.as_str()).collect();
         codes.join(" y ")
+    }
+
+    /// Both pipes run along the body of the valve in plan and only the slope breaks there: no
+    /// pipe comes in from the side and the view marks none, but the valve still has its notice
+    /// and its note (D150, ADV-T1-02 of «Respaldo visual»).
+    pub fn is_slope_break(&self) -> bool {
+        self.side_links.is_empty()
+    }
+
+    /// The codes of the two pipes, as «TB-1 y TB-2».
+    pub fn links_text(&self) -> String {
+        format!("{} y {}", self.links[0].code, self.links[1].code)
     }
 }
 
@@ -239,9 +252,37 @@ pub struct MarkedStretches {
 }
 
 impl MarkedStretches {
-    /// Whether the stretch `run` of a drawn axis of `runs` stretches carries the mark.
-    pub fn marks(self, run: usize, runs: usize) -> bool {
-        (run == 0 && self.first) || (run + 1 == runs && self.last)
+    /// The stretches of the drawn `axis` that carry the mark: the first and the last with a
+    /// length, so a vertex repeated at the valve never leaves the amber on a stretch of 0 m that
+    /// is not seen (ADV-T1-04). The GPU and the painter ask it alike.
+    pub fn on_axis(self, axis: &[P3]) -> MarkedRuns {
+        let has_length = |i: &usize| {
+            let (a, b) = (axis[*i], axis[*i + 1]);
+            (b.x - a.x).hypot(b.y - a.y).hypot(b.z - a.z) > MIN_MARKED_STRETCH_M
+        };
+        let runs = 0..axis.len().saturating_sub(1);
+        MarkedRuns {
+            first: self.first.then(|| runs.clone().find(has_length)).flatten(),
+            last: self.last.then(|| runs.rev().find(has_length)).flatten(),
+        }
+    }
+}
+
+/// Below this length (m) a stretch of a drawn axis is a repeated vertex, not a stretch that is
+/// seen: the tolerance [`distinct_points`] drops a repeated point with.
+const MIN_MARKED_STRETCH_M: f64 = 1e-6;
+
+/// Which stretches of one drawn axis carry the amber mark ([`MarkedStretches::on_axis`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MarkedRuns {
+    first: Option<usize>,
+    last: Option<usize>,
+}
+
+impl MarkedRuns {
+    /// Whether the stretch `run` of the axis carries the mark.
+    pub fn marks(self, run: usize) -> bool {
+        self.first == Some(run) || self.last == Some(run)
     }
 }
 
@@ -314,7 +355,7 @@ fn in_flow_order<'a>(valve: &Node, a: &'a Link, b: &'a Link) -> [&'a Link; 2] {
 }
 
 /// The pipes that do not reach the valve along the axis its body is drawn on (D45: along its
-/// first pipe); both when one alone cannot be told (neither, or both, lie along it).
+/// first pipe): both when neither lies along it, none when both do (ADV-T1-02).
 fn side_links<'a>(p: &Project, valve: &Node, links: [&'a Link; 2]) -> Vec<&'a Link> {
     use crate::piece_inputs::{connected_pipes, pipe_direction_at, valve_axis_in_plan};
     let axis = valve_axis_in_plan(connected_pipes(p, valve));
@@ -325,12 +366,7 @@ fn side_links<'a>(p: &Project, valve: &Node, links: [&'a Link; 2]) -> Vec<&'a Li
         }
         _ => false,
     };
-    let side: Vec<&'a Link> = links.into_iter().filter(|l| !along_the_axis(*l)).collect();
-    if side.len() == 1 {
-        side
-    } else {
-        links.to_vec()
-    }
+    links.into_iter().filter(|l| !along_the_axis(*l)).collect()
 }
 
 /// Heights of the path are the delivery's, not interpolated for drawing (F12-03, F12-15).

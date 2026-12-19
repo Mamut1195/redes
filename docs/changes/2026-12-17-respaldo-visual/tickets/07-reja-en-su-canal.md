@@ -45,7 +45,12 @@ del núcleo y de la CLI (`objeto ver`). Ninguna receta cambia.
       sin recortar nada.
 - [ ] ING/ARQ: el largo del canal está escrito en un solo sitio (la receta); `parts` no abre disco
       (`io_ports` en verde); ninguna receta cambia (la guardia de la cadena horneada sigue verde sin
-      Blender); de las huellas solo cambia el `.glb` (recorte de CA-16 y canal).
+      Blender); de las huellas cambian el `.glb` y la escena de Blender (`BLENDER_SCENE`), las dos
+      por el canal de toda reja de respaldo (RJ-002 y RJ-001, la de la bocatoma), el recorte de
+      CA-16 en CL-307 y CL-308 y las cámaras de obra de RJ-001 y RJ-002 (decisión de Jonnathan del
+      19/12, ADV-T1-01).
+- [ ] ING (ADV-T1-06): las notas de RJ-002 dicen que CL-307 entra aguas abajo de la reja, igual en el
+      inspector y en `objeto ver`; un colector que entra aguas arriba no da nota; el dibujo no cambia.
 
 ## Pruebas (TDD)
 Primero CA-16 en el recorte (falla: hoy 0,75 m), luego CA-15 sobre la malla del respaldo, luego CA-17
@@ -60,7 +65,8 @@ Las entradas de `mutar.ps1` de la reja se reapuntan al código nuevo (listado en
 sobrevivientes.
 
 ## Captura
-Sí: RJ-002 iso y planta en `out/respaldo-visual/` con su `.commit`.
+Sí: RJ-002 iso y planta en `out/respaldo-visual/` con su `.commit`, y RJ-001 en su canal, iso y
+planta (ADV-T1-01).
 
 ## Documentos
 Ficha `docs/familias/fichas/comun.reja.md` (el respaldo dibuja el canal con el largo de la receta) en

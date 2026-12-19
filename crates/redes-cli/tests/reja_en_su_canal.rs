@@ -145,3 +145,43 @@ fn ca17_objeto_ver_says_which_measure_of_the_fallback_screen_is_drawing() {
         "D16: nothing filled in"
     );
 }
+
+/// ADV-T1-06 (CA-17, D154): with RJ-002 drawn as its fallback, `redes objeto ver` says, as the
+/// inspector does, text for text, that CL-307 reaches its channel downstream of the bars; the
+/// project is read, not changed.
+#[test]
+fn ca17_objeto_ver_says_cl307_reaches_the_channel_downstream_of_the_bars() {
+    let project = copy_the_chain("reja-en-su-canal-aguas-abajo");
+    let mut saved: Json =
+        serde_json::from_str(&std::fs::read_to_string(&project).unwrap()).unwrap();
+    saved["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|o| o["code"] == SCREEN)
+        .expect("the screen in the project")["modelo"] = Json::Null;
+    std::fs::write(&project, serde_json::to_string_pretty(&saved).unwrap()).unwrap();
+    let before = std::fs::read(&project).unwrap();
+
+    let shown = drawing_texts(&card(&project, SCREEN));
+
+    let p = api::abrir(&project).unwrap();
+    let n = p.node_by_code(SCREEN).unwrap();
+    let rules = p.reglas_validacion.clone().unwrap_or_default();
+    let inspector: Vec<String> = api::escena::drawing_notes(&p, n, &rules)
+        .iter()
+        .map(|note| api::inspector::drawing_note_line(note))
+        .collect();
+    assert_eq!(shown, inspector, "the inspector's notes, in order");
+    let expected = "el colector CL-307 entra aguas abajo de la reja: el agua que trae no cruza las \
+                    barras; el dibujo sigue al diseño y no se corrige";
+    assert!(
+        shown.iter().any(|line| line.contains(expected)),
+        "{shown:?}"
+    );
+    assert_eq!(
+        std::fs::read(&project).unwrap(),
+        before,
+        "read, not changed"
+    );
+}

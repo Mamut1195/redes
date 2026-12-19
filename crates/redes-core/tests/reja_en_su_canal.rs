@@ -13,8 +13,9 @@ use redes_core::families::Value;
 use redes_core::model::Node;
 use redes_core::piece_inputs::{
     PRESENTATION_SCREEN_BARS, PRESENTATION_SCREEN_HEIGHT_M, PRESENTATION_SCREEN_INCLINATION_DEG,
-    PRESENTATION_SCREEN_WIDTH_M, PRESENTATION_WALL_M, SCREEN_CHANNEL_SHAPE, connected_pipes,
-    fallback_drawing_notes, recipe_unsourced_shape_m, screen_channel, screen_channel_length_m,
+    PRESENTATION_SCREEN_WIDTH_M, PRESENTATION_WALL_M, SCREEN_CHANNEL_SHAPE, SCREEN_FRAME_M,
+    connected_pipes, fallback_drawing_notes, recipe_unsourced_shape_m, screen_channel,
+    screen_channel_length_m,
 };
 use redes_core::pipe_layout::drawn_axis_local;
 use redes_core::recipe_params::ORIGIN_RECIPE_UNSOURCED;
@@ -249,7 +250,64 @@ fn ca17_the_notes_of_the_chain_screen_give_its_channel_and_what_is_drawing() {
                 "{PRESENTATION_SCREEN_BARS} barras, proporción de dibujo: sin número de barras \
                  declarado"
             ),
+            INLET_DOWNSTREAM_NOTE.to_string(),
         ]
+    );
+}
+
+/// What the notes of RJ-002 say of CL-307 (ADV-T1-06, decision of Jonnathan of 19/12).
+const INLET_DOWNSTREAM_NOTE: &str = "el colector CL-307 entra aguas abajo de la reja: el agua que \
+     trae no cruza las barras; el dibujo sigue al diseño y no se corrige";
+
+/// ADV-T1-06 (CA-17): CL-307 reaches the channel of RJ-002 through its south wall, wholly
+/// downstream of the frame and bars, so the screen's notes say so; the drawing is not changed:
+/// CL-307 still ends on the face it crosses (CA-16). CL-308 leaves the screen and is not named.
+#[test]
+fn ca17_rj002_says_its_inlet_cl307_reaches_the_channel_downstream_of_the_bars() {
+    let p = unbaked_chain();
+    let n = p.node_by_code(SCREEN).expect("the screen");
+    let notes = fallback_drawing_notes(&p, n);
+    let about_collectors: Vec<&String> = notes
+        .iter()
+        .filter(|note| note.contains("aguas abajo"))
+        .collect();
+    assert_eq!(about_collectors, [INLET_DOWNSTREAM_NOTE], "{notes:?}");
+
+    let channel = screen_channel(n);
+    let inlet = drawn_axis_local(
+        &p,
+        p.link_by_code(INLET).expect("its inlet"),
+        &Default::default(),
+    );
+    let [along, _] = in_channel(&p, *inlet.last().expect("an axis"));
+    let bars_downstream_edge = channel.bar_run_m() / 2.0 + SCREEN_FRAME_M / 2.0;
+    assert!(
+        along > bars_downstream_edge,
+        "CL-307 still reaches the wall downstream of the bars: {along} m"
+    );
+}
+
+/// ADV-T1-06: an inlet that reaches the channel upstream of the bars (CL-307 moved to come along
+/// the channel's axis from upstream) gives no such note.
+#[test]
+fn ca17_an_inlet_upstream_of_the_bars_gives_no_note() {
+    let mut p = unbaked_chain();
+    let (s, c) = channel_heading_rad(&p).sin_cos();
+    let screen = p.node_by_code(SCREEN).expect("the screen").pos;
+    let inlet = p
+        .links
+        .iter_mut()
+        .find(|l| l.code == INLET)
+        .expect("its inlet");
+    let end = *inlet.path.last().expect("an axis");
+    let first = inlet.path[0];
+    let upstream = redes_core::geom::P3::new(screen.x - 20.0 * c, screen.y - 20.0 * s, end.z);
+    inlet.path = vec![first, upstream, end];
+    let n = p.node_by_code(SCREEN).expect("the screen");
+    let notes = fallback_drawing_notes(&p, n);
+    assert!(
+        !notes.iter().any(|note| note.contains("aguas abajo")),
+        "{notes:?}"
     );
 }
 

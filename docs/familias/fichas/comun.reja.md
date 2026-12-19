@@ -117,7 +117,10 @@ ancla (`rect_exit`): a lo largo, a medio canal; de lado, en la cara de un muro. 
 o da de forma que no se puede dibujar, se dibuja con la proporción de antes (ancho 1,2 m, altura 1,4 m,
 muros de 0,12 m, barras verticales, 8 barras) y la nota del inspector y de `redes objeto ver` lo dice
 («proporción de dibujo»); no se rellena ningún atributo. La losa del respaldo tiene el espesor de los
-muros, no el `floor_thickness_m` de la receta.
+muros, no el `floor_thickness_m` de la receta. Si el eje de un colector que entra cruza la cara del
+canal aguas abajo del marco y las barras, la nota lo dice («el colector CL-307 entra aguas abajo de
+la reja: el agua que trae no cruza las barras; el dibujo sigue al diseño y no se corrige»); el
+dibujo no se acomoda (decisión de Jonnathan del 19/12).
 
 ## 8. Qué cambia en la receta (tickets propuestos)
 

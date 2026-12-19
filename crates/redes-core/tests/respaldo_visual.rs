@@ -1959,10 +1959,10 @@ fn marked_stretches(p: &Project, marks: &SidePipeMarks) -> Vec<([f64; 3], [f64; 
         seen.push(end.link);
         let l = p.links.iter().find(|l| l.id == end.link).expect("its pipe");
         let axis = drawn_axis_local(p, l, &Default::default());
-        let stretches = axis.len() - 1;
-        let marked = marks.stretches_of(l.id);
+        let points: Vec<P3> = axis.iter().map(|q| P3::new(q[0], q[1], q[2])).collect();
+        let marked = marks.stretches_of(l.id).on_axis(&points);
         for (i, w) in axis.windows(2).enumerate() {
-            if marked.marks(i, stretches) {
+            if marked.marks(i) {
                 out.push((w[0], w[1]));
             }
         }
@@ -2181,4 +2181,93 @@ fn ca12_the_painter_tints_the_side_pipe_the_selection_wins_and_a_layer_off_has_n
         GPU_BUDGET,
     );
     assert!(scene.side_pipe_marks.is_empty(), "nor on the GPU");
+}
+
+/// CA-12 and the 06's decision (Dudas): a side pipe laid with a baked segment carries no amber, in
+/// the painter and on the GPU; the other side pipes keep theirs (ADV-T1-07).
+#[test]
+fn ca12_a_side_pipe_laid_with_a_baked_segment_carries_no_amber() {
+    use redes_core::gltf::Vertice;
+    use redes_core::pipe_layout::{PipePieces, PipeSegment};
+    use std::sync::Arc;
+    let p = unbaked_chain();
+    let (side, _) = side_and_other(&p, "VL-108");
+    let vertex = |pos: [f32; 3]| Vertice {
+        pos,
+        normal: [0.0, 0.0, 1.0],
+        color: [0.5, 0.5, 0.5],
+    };
+    let tri = Arc::new(vec![
+        vertex([0.0, 0.0, 0.1]),
+        vertex([6.0, 0.0, 0.1]),
+        vertex([6.0, 0.1, 0.0]),
+    ]);
+    let pipes = PipePieces {
+        by_link: [(
+            side.id,
+            Arc::new(PipeSegment {
+                full: Arc::clone(&tri),
+                barrel: tri,
+                laying_length_m: 6.0,
+                barrel_end_m: 5.8,
+                radius_m: 0.13,
+                span_m: (0.0, 6.1),
+            }),
+        )]
+        .into(),
+        node_anchors: Default::default(),
+        along_path: Default::default(),
+    };
+    let layers = Layers {
+        terreno: false,
+        ..Layers::default()
+    };
+    let expected: Vec<SidePipeEnd> = notice_marks(&p)
+        .into_iter()
+        .filter(|e| e.link != side.id)
+        .collect();
+    let painter = redes_core::view::side_pipe_marks(&p, layers, &pipes);
+    assert_eq!(sorted_ends(&painter), expected, "the painter's marks");
+    let scene = Scene::build_with_pipes(
+        &p,
+        layers,
+        &[],
+        &pipes,
+        &mut CachePiezas::default(),
+        GPU_BUDGET,
+    );
+    assert_eq!(
+        sorted_ends(&scene.side_pipe_marks),
+        expected,
+        "the GPU's marks"
+    );
+}
+
+/// CA-12 and the 06's decision (Dudas): the amber of a side pipe wins over the grey of a pipe
+/// without heights in the painter, as on the GPU, which has no grey (ADV-T1-07).
+#[test]
+fn ca12_the_amber_wins_over_the_grey_of_a_side_pipe_without_heights() {
+    let mut p = unbaked_chain();
+    let side = side_and_other(&p, "VL-108").0.id;
+    p.links
+        .iter_mut()
+        .find(|l| l.id == side)
+        .expect("the side pipe")
+        .sin_dato
+        .push(redes_core::model::COTA_SOLERA.to_string());
+    let layers = Layers {
+        terreno: false,
+        ..Layers::default()
+    };
+    let marks = redes_core::view::side_pipe_marks(&p, layers, &Default::default());
+    assert!(
+        marks.ends().iter().any(|e| e.link == side),
+        "still a side pipe without heights"
+    );
+    let drawing = redes_core::view::build(&p, &whole_chain_from_above(&p), layers, None);
+    assert_eq!(
+        amber_lines(&drawing),
+        marked_stretches(&p, &marks).len(),
+        "one amber line per marked stretch, the pipe without heights too"
+    );
 }
