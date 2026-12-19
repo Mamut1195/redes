@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/respaldo-visual`
 Estación actual: construir (puerta 2 aprobada el 17/12: desglose tal cual, dudas 1–5 según la recomendación)
-Siguiente paso: cambio «Compilación en tandas» (docs/changes/2026-12-18-compilacion-en-tandas); luego 05, 06 y 07 en paralelo con la cola · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: adversario corto único de la tanda 1 (05, 06 y 07) sobre `96f648fa`; luego ticket 08 · lanza: agente · puerta pendiente: capturas de VL-108 y RJ-002 (CA-12, CA-17)
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -16,9 +16,9 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 02 | construido | cambio/respaldo-visual | 50a415f6 |
 | 03 | construido | cambio/respaldo-visual | e6370e4f |
 | 04 | construido | cambio/respaldo-visual | 17360a5d |
-| 05 | en tanda 1 (escritura) | lote1/05-06 | — |
-| 06 | en tanda 1 (escritura) | lote1/05-06 | — |
-| 07 | en tanda 1 (escritura) | lote1/07 | — |
+| 05 | construido | cambio/respaldo-visual | 96f648fa (tanda 1) |
+| 06 | construido | cambio/respaldo-visual | 96f648fa (tanda 1) |
+| 07 | construido | cambio/respaldo-visual | 96f648fa (tanda 1) |
 | 08 | listo | — | — |
 | 09 | construido | cambio/respaldo-visual | 523d263a |
 
@@ -94,3 +94,5 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - 18/12, flujo en tandas (propuesta de Jonnathan): 05+06 (rama `lote1/05-06`, worktree `.claude/worktrees/lote1-a`) y 07 (rama `lote1/07`, worktree `lote1-b`) se escriben en paralelo sin compilar. Después un integrador los junta en una rama provisional `lote/1`, compila y corre `check` una vez, corrige lo que no compile, saca las capturas y corre las mutaciones nuevas con `-Solo`: la mutación detectada sustituye al «rojo visto» por ticket. Si queda verde, `cambio/respaldo-visual` avanza a `lote/1` y un solo adversario revisa la tanda.
 - Ticket 07 escrito en la tanda 1, commit `34033bbb` en `lote1/07` (detalle en la evidencia `07-tanda.md` de la rama): canal con losa y muros del largo de la receta compilado en el núcleo, marco y barras inclinados aguas abajo, colectores cortados en la cara del canal, notas con la proporción de dibujo; 10 pruebas y 5 mutaciones nuevas; huellas `.glb` y Blender a resembrar en la tanda. Decisiones del orquestador (Jonnathan acepta sus recomendaciones): CA-15 y CA-16 ajustados a la regla del implementador (el canal sigue al colector de salida y cada colector termina en la cara que cruza, porque llegan a unos 115°); se aceptan la nota «8 barras, proporción de dibujo», la losa con `espesor_pared` en vez de los 0,25 m sin fuente de la receta, y la inclinación que no cabe dibujada vertical con nota.
 - Tickets 05 y 06 escritos en la tanda 1, commits `64c7aba4` y `2841596f` en `lote1/05-06` (evidencias `05-tanda.md` y `06-tanda.md` de la rama): aviso de la válvula en un quiebre con fuente propia y nota del tramo de costado; marca ámbar del tramo de costado en GPU y pintor, clave en el árbol y fila de PARIDAD; 10 pruebas y 13 mutaciones nuevas; la línea `validar` del snapshot de huellas se resiembra en la tanda. Decisiones del orquestador (recomendaciones aceptadas por Jonnathan): sin ámbar ni clave en tubos horneados (el aviso y la nota sí salen); nota de costado también en válvula horneada o fijada; en el pintor el ámbar gana al gris de «sin cotas»; `push_pipe_mesh` extraída de `dibujar_tramo` sin cambio de lógica. Riesgos que vigilar en la tanda: la clave 2×2 en el árbol de accesibilidad de Rune y el conteo de líneas ámbar de la prueba del pintor.
+- Tanda 1 integrada en `lote/1` (commits `c77acd5d`, `b580c4b3`, `19ae63f7`, `34037f9b`, `96f648fa`; detalle en `evidencia/tanda-1.md`): cero errores de compilación en los tres tickets; conflicto de `mutar.ps1` resuelto con las mutaciones de las dos ramas y el BOM intacto; una prueba del 06 mal escrita (`ca12_the_gpu_scene_tints_the_side_pipe_amber_and_only_it` juzgaba el tubo de VL-109 por la marca de VL-108) arreglada sin pedir menos; huellas `GLB_DEBUG`, `GLB_RELEASE`, `BLENDER_SCENE` y la línea `validar` del snapshot resembradas; 19 mutaciones detectadas con `-Solo`; `check` rápido en verde, según el informe del integrador. `cambio/respaldo-visual` avanza a `96f648fa` por avance rápido; el orquestador descartó en el árbol principal una copia suelta de dos huellas que ya estaban en `lote/1`. Capturas en `out/respaldo-visual/` (`06-vl108-quiebre.png`, `06-vl108-quiebre-planta.png`, `06-vl108.tree.json`, `07-reja-iso.png`, `07-reja-planta.png`), pendientes de Jonnathan. Sin verificar: que la escena Blender cambie solo en RJ-002, CL-307 y CL-308.
+- Dudas de la tanda para Jonnathan: (1) con D150 pasan a aviso siete válvulas, no las dos que nombra CA-10 (VL-001 a 5,8°, VL-002 a 4,3°, VL-101, VL-104, VL-105, VL-108, VL-109), todas con marca ámbar; recomendación del orquestador: aceptarlo, porque una válvula es pieza recta y el umbral de 0,5° es el de la regla; (2) el árbol con VL-108 enfocada nombra 4 de las 7 marcas (se sospecha que solo las que entran en pantalla; va al adversario); (3) en planta CL-307 llega al muro sur casi a la altura de las barras de la reja.
