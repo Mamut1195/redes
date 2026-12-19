@@ -1713,3 +1713,205 @@ fn ca05_output_fingerprints_of_the_unbaked_chain() {
         .collect();
     insta::assert_snapshot!("huellas_salidas", text);
 }
+
+// ---------------------------------------------------------------------------------------------
+// VR-06 · a valve at a turn without an elbow (D150, D-1 (a))
+
+use redes_core::routing::{StraightPieceKink, straight_piece_kinks};
+
+/// The two valves of the chain where the main turns 90° without an elbow.
+const KINKED_VALVES: [&str; 2] = ["VL-108", "VL-109"];
+
+fn kink_at<'k, 'p>(kinks: &'k [StraightPieceKink<'p>], code: &str) -> &'k StraightPieceKink<'p> {
+    kinks
+        .iter()
+        .find(|k| k.valve.code == code)
+        .unwrap_or_else(|| panic!("a kink at {code}"))
+}
+
+/// Where the body of a valve's fallback piece runs in plan: its own Y axis (`parts::valvula`),
+/// turned counter-clockwise by the heading the view gives it toward its pipes.
+fn valve_body_axis(p: &Project, code: &str) -> [f64; 2] {
+    let n = p.node_by_code(code).expect("the valve");
+    let turn = redes_core::piece_inputs::connected_pipes(p, n)
+        .turn
+        .expect("turned along its pipes");
+    let (s, c) = turn.heading_rad().sin_cos();
+    [-s, c]
+}
+
+/// The angle in plan between a pipe's direction and an axis, either way along it (degrees).
+fn off_axis_deg(axis: [f64; 2], d: [f64; 2]) -> f64 {
+    (axis[0] * d[0] + axis[1] * d[1])
+        .abs()
+        .min(1.0)
+        .acos()
+        .to_degrees()
+}
+
+/// CA-10 (the core function under `validar` and the view): the chain turns its main 90° at
+/// VL-108 and VL-109, two straight valves whose turn the catalogue cannot judge; the pipe that
+/// arrives goes first, and the pipe from the side is the one not along the drawn body of the valve.
+#[test]
+fn ca10_the_chain_kinks_at_vl108_and_vl109_with_one_pipe_from_the_side() {
+    let p = unbaked_chain();
+    let kinks = straight_piece_kinks(&p);
+    for code in KINKED_VALVES {
+        let kink = kink_at(&kinks, code);
+        let angle = kink.turn.angle_deg;
+        assert!((angle - 90.0).abs() <= 0.1, "{code}: {angle}°");
+        assert!(
+            !kink.missing.trim().is_empty(),
+            "{code}: says what the catalogue lacked"
+        );
+        let [arrives, leaves] = kink.links;
+        assert_eq!(
+            arrives.to, kink.valve.id,
+            "{code}: the pipe that arrives first"
+        );
+        assert_eq!(
+            leaves.from, kink.valve.id,
+            "{code}: then the one that leaves"
+        );
+        assert_eq!(
+            kink.side_links.len(),
+            1,
+            "{code}: one pipe comes in from the side: {}",
+            kink.side_text()
+        );
+        let axis = valve_body_axis(&p, code);
+        for l in kink.links {
+            let d = redes_core::piece_inputs::pipe_direction_at(l, kink.valve.id)
+                .expect("a direction in plan");
+            let off = off_axis_deg(axis, d);
+            if kink.side_links.iter().any(|s| s.id == l.id) {
+                assert!(off > 89.0, "{code}: {} from the side, {off}° off", l.code);
+            } else {
+                assert!(off < 0.5, "{code}: {} along the valve, {off}° off", l.code);
+            }
+        }
+    }
+    for kink in &kinks {
+        let n = kink.valve;
+        assert!(
+            redes_core::family_key::Family::Valve.is(&n.family),
+            "only valves: {}",
+            n.code
+        );
+    }
+}
+
+/// CA-10 in memory: `validar` no longer says «no evaluable» at VL-108 and VL-109 but gives a
+/// notice on the valve and its two pipes, with the turn in degrees, «runs straight on» (0.5°) and
+/// its own source, and a message that the valve is straight, the design has no elbow, nothing is
+/// corrected and what the catalogue lacked. The summary counts them as failures, the rule's
+/// description says so, and a rules file (`--reglas`) does not change the source.
+#[test]
+fn ca10_validar_gives_a_notice_on_vl108_and_vl109_not_an_unevaluable_turn() {
+    let p = unbaked_chain();
+    let kinks = straight_piece_kinks(&p);
+    let rules = p.reglas_validacion.clone().unwrap_or_default();
+    let only = ["cambio_direccion"];
+    let report = validar::validar(&p, &rules, Some(&only));
+    for code in KINKED_VALVES {
+        let found: Vec<&validar::Hallazgo> = report
+            .hallazgos
+            .iter()
+            .filter(|h| h.objetos.first().is_some_and(|o| o == code))
+            .collect();
+        assert_eq!(found.len(), 1, "{code}: {found:?}");
+        let h = found[0];
+        let kink = kink_at(&kinks, code);
+        assert_eq!(h.regla, "cambio_direccion");
+        assert_eq!(h.severidad, validar::Severidad::Aviso, "{h:?}");
+        assert_eq!(
+            h.objetos,
+            [
+                code,
+                kink.links[0].code.as_str(),
+                kink.links[1].code.as_str()
+            ],
+            "[valve, pipe that arrives, pipe that leaves]"
+        );
+        let measured = h.medido.expect("the turn measured");
+        assert!((measured - 90.0).abs() <= 0.1, "{h:?}");
+        assert_eq!(h.umbral, Some(0.5), "«runs straight on» (F20-00c)");
+        assert_eq!(h.unidad, "°");
+        assert_eq!(h.threshold_source, redes_core::validar::STRAIGHT_PIECE_TURN);
+        for words in [
+            "pieza recta",
+            "no trae codo",
+            "no se corrige",
+            "falta",
+            kink.side_links[0].code.as_str(),
+        ] {
+            assert!(h.mensaje.contains(words), "«{words}» in {}", h.mensaje);
+        }
+        assert!(h.mensaje.contains(&kink.missing), "{}", h.mensaje);
+    }
+    for h in report
+        .hallazgos
+        .iter()
+        .filter(|h| h.severidad == validar::Severidad::NoEvaluable)
+    {
+        let first = h.objetos.first().and_then(|c| p.node_by_code(c));
+        assert!(
+            !first.is_some_and(|n| redes_core::family_key::Family::Valve.is(&n.family)),
+            "no unevaluable turn at a valve: {h:?}"
+        );
+    }
+    let summary = report
+        .resumen
+        .iter()
+        .find(|r| r.regla == "cambio_direccion")
+        .expect("the rule's summary");
+    assert!(
+        summary.incumplen >= KINKED_VALVES.len(),
+        "the notices are failures: {summary:?}"
+    );
+    assert!(summary.descripcion.contains("D150"), "{summary:?}");
+
+    let whole = validar::validar(&p, &rules, None);
+    let of_rule = |r: &validar::Informe| -> Vec<validar::Hallazgo> {
+        r.hallazgos
+            .iter()
+            .filter(|h| h.regla == "cambio_direccion")
+            .cloned()
+            .collect()
+    };
+    assert_eq!(of_rule(&whole), of_rule(&report), "`--solo` gives the same");
+
+    let mut from_file = rules.clone();
+    from_file.sources.insert(
+        "salto_max_sin_caida_m".to_string(),
+        validar::rules_file_label("reglas.json"),
+    );
+    let with_file = validar::validar(&p, &from_file, Some(&only));
+    assert_eq!(
+        of_rule(&with_file),
+        of_rule(&report),
+        "`--reglas` changes nothing here"
+    );
+}
+
+/// CA-13 (the note): the drawing notes of VL-108 and VL-109, which the inspector and `objeto ver`
+/// show, name the pipe from the side and say the valve is straight and the design has no elbow; a
+/// valve on a straight run says nothing of it.
+#[test]
+fn ca13_the_drawing_notes_of_vl108_name_the_pipe_from_the_side() {
+    let p = unbaked_chain();
+    let rules = p.reglas_validacion.clone().unwrap_or_default();
+    let kinks = straight_piece_kinks(&p);
+    for code in KINKED_VALVES {
+        let side = &kink_at(&kinks, code).side_links[0].code;
+        let n = p.node_by_code(code).expect("the valve");
+        let notes = redes_core::api::escena::drawing_notes(&p, n, &rules);
+        let expected = format!(
+            "el tramo {side} entra de costado: la válvula es recta y el diseño no trae codo (D150)"
+        );
+        assert!(notes.contains(&expected), "{code}: {notes:?}");
+    }
+    let straight = p.node_by_code(VALVE).expect("VL-110");
+    let notes = redes_core::api::escena::drawing_notes(&p, straight, &rules);
+    assert!(!notes.iter().any(|n| n.contains("de costado")), "{notes:?}");
+}

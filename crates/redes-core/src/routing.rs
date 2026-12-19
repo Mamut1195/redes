@@ -125,23 +125,134 @@ pub fn turns(p: &Project) -> Vec<Turn<'_>> {
         }
     }
     for node in p.nodes.iter().filter(|n| !n.deleted && is_judged_piece(n)) {
-        let links: Vec<&Link> = p.tramos_de(node.id).collect();
-        let [a, b] = links.as_slice() else { continue };
-        let (Some(leg_a), Some(leg_b)) = (leg_at(a, node), leg_at(b, node)) else {
-            continue;
-        };
-        let heights = heights_are_data(a) && heights_are_data(b);
-        if let Some(turn) = turn_at(leg_a, leg_b, heights, vec![*a, *b], Some(node)) {
-            out.push(turn);
-        }
+        out.extend(piece_turn(p, node));
     }
     out
+}
+
+/// The turn of the two pipes of a piece exactly two reach, if they do not run straight on there.
+fn piece_turn<'a>(p: &'a Project, node: &'a Node) -> Option<Turn<'a>> {
+    let links: Vec<&Link> = p.tramos_de(node.id).collect();
+    let [a, b] = links.as_slice() else {
+        return None;
+    };
+    let (leg_a, leg_b) = (leg_at(a, node)?, leg_at(b, node)?);
+    let heights = heights_are_data(a) && heights_are_data(b);
+    turn_at(leg_a, leg_b, heights, vec![*a, *b], Some(node))
 }
 
 /// A fitting, or a straight piece with ports (a valve): the pipes may only turn at it as the
 /// catalogue allows.
 fn is_judged_piece(n: &Node) -> bool {
     Family::Fitting.is(&n.family) || matches!(piece(n), Some(Piece::Ports { straight: true, .. }))
+}
+
+/// A valve whose recipe draws a straight body with two ports: it never turns the pipe (D150).
+fn is_straight_valve(n: &Node) -> bool {
+    Family::Valve.is(&n.family) && matches!(piece(n), Some(Piece::Ports { straight: true, .. }))
+}
+
+/// Two pipes turning at a straight valve where the catalogue cannot judge the turn (D150, D-1 (a)
+/// of «Respaldo visual»): the valve is a straight piece and the design brings no elbow there.
+/// `validar` reports it as a notice, the view marks the pipe that comes in from the side and the
+/// valve's drawing notes say so; all three read it from here, so they never disagree.
+#[derive(Clone, Debug)]
+pub struct StraightPieceKink<'a> {
+    pub turn: Turn<'a>,
+    pub valve: &'a Node,
+    /// The pipe that arrives and the one that leaves, as the design declares their ends.
+    pub links: [&'a Link; 2],
+    /// The pipes of the turn not along the drawn axis of the valve; both when neither is.
+    pub side_links: Vec<&'a Link>,
+    /// What the catalogue lacked to tell whether a joint takes the turn.
+    pub missing: String,
+}
+
+impl StraightPieceKink<'_> {
+    /// Codes of the valve, the pipe that arrives and the one that leaves.
+    pub fn codes(&self) -> Vec<String> {
+        std::iter::once(self.valve.code.clone())
+            .chain(self.links.iter().map(|l| l.code.clone()))
+            .collect()
+    }
+
+    /// The codes of the pipes that come in from the side, as «TB-1» or «TB-1 y TB-2».
+    pub fn side_text(&self) -> String {
+        let codes: Vec<&str> = self.side_links.iter().map(|l| l.code.as_str()).collect();
+        codes.join(" y ")
+    }
+}
+
+/// [`StraightPieceKink`] of a turn and what the catalogue said of it: only a turn at a straight
+/// valve that the catalogue could not judge. A turn the catalogue judges (covered or not) is not
+/// one, whatever it said (D-1 (a)).
+pub fn straight_piece_kink<'a>(
+    p: &Project,
+    turn: &Turn<'a>,
+    verdict: &Verdict,
+) -> Option<StraightPieceKink<'a>> {
+    let Verdict::NotEvaluable(missing) = verdict else {
+        return None;
+    };
+    let valve = turn.fitting.filter(|n| is_straight_valve(n))?;
+    let [a, b] = turn.links.as_slice() else {
+        return None;
+    };
+    let links = in_flow_order(valve, *a, *b);
+    Some(StraightPieceKink {
+        turn: turn.clone(),
+        valve,
+        links,
+        side_links: side_links(p, valve, links),
+        missing: missing.clone(),
+    })
+}
+
+/// Every [`StraightPieceKink`] of the project, in the order of its nodes. Reads only the valves,
+/// so the scene can ask for it when it is built.
+pub fn straight_piece_kinks(p: &Project) -> Vec<StraightPieceKink<'_>> {
+    p.nodes
+        .iter()
+        .filter_map(|n| straight_piece_kink_at(p, n))
+        .collect()
+}
+
+/// The [`StraightPieceKink`] at the node `n`, if it is one: what its drawing notes say.
+pub fn straight_piece_kink_at<'a>(p: &'a Project, n: &'a Node) -> Option<StraightPieceKink<'a>> {
+    if n.deleted || !is_straight_valve(n) {
+        return None;
+    }
+    let turn = piece_turn(p, n)?;
+    straight_piece_kink(p, &turn, &judge(p, &turn))
+}
+
+/// The pipe whose declared end is the valve first; as they are when both or neither end there.
+fn in_flow_order<'a>(valve: &Node, a: &'a Link, b: &'a Link) -> [&'a Link; 2] {
+    if a.to != valve.id && b.to == valve.id {
+        [b, a]
+    } else {
+        [a, b]
+    }
+}
+
+/// The pipes that do not reach the valve along the axis its body is drawn on (D45: along its
+/// first pipe); both when one alone cannot be told (neither, or both, lie along it).
+fn side_links<'a>(p: &Project, valve: &Node, links: [&'a Link; 2]) -> Vec<&'a Link> {
+    use crate::piece_inputs::{connected_pipes, pipe_direction_at, valve_axis_in_plan};
+    let axis = valve_axis_in_plan(connected_pipes(p, valve));
+    let along_the_axis = |l: &Link| match (axis, pipe_direction_at(l, valve.id)) {
+        (Some(axis), Some(d)) => {
+            let off = angle_between([axis[0], axis[1], 0.0], [d[0], d[1], 0.0]);
+            runs_straight(off.min(180.0 - off))
+        }
+        _ => false,
+    };
+    let side: Vec<&'a Link> = links.into_iter().filter(|l| !along_the_axis(*l)).collect();
+    if side.len() == 1 {
+        side
+    } else {
+        links.to_vec()
+    }
 }
 
 /// Heights of the path are the delivery's, not interpolated for drawing (F12-03, F12-15).

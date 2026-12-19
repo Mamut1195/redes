@@ -12207,6 +12207,70 @@ $1to: end_code(p, l.from),'
         Reemplazo = 'crate::family_sheet::topic_sheets(dir, family, &declared)'
         Prueba = "the_card_reads_its_sheets_from_the_storage"
         Que = "la ficha lee las fichas de tema del disco y no del puerto (Paridad CLI-app, revisar r1 obs. 2)"
+    },
+    @{
+        Nombre = "valvula-en-quiebre-vuelve-a-no-evaluable"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'if let Some\(kink\) = crate::routing::straight_piece_kink\(p, &turn, &verdict\) \{'
+        Reemplazo = 'if let Some(kink) = crate::routing::straight_piece_kink(p, &turn, &verdict).filter(|_| false) {'
+        Prueba = "ca10_validar_gives_a_notice_on_vl108_and_vl109_not_an_unevaluable_turn"
+        Destino = "respaldo_visual"
+        Que = "la válvula en un quiebre sin codo vuelve a no evaluable (VR-06, CA-10, D150)"
+    },
+    @{
+        Nombre = "valvula-en-quiebre-vuelve-a-no-evaluable-cli"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'if let Some\(kink\) = crate::routing::straight_piece_kink\(p, &turn, &verdict\) \{'
+        Reemplazo = 'if let Some(kink) = crate::routing::straight_piece_kink(p, &turn, &verdict).filter(|_| false) {'
+        Prueba = "ca10_validar_gives_the_valve_notice_on_the_unbaked_and_the_versioned_chain"
+        Paquete = "redes-cli"
+        Destino = "respaldo_visual"
+        Que = "redes validar vuelve a dar no evaluable en VL-108 y VL-109 (VR-06, CA-10, D150)"
+    },
+    @{
+        Nombre = "aviso-de-valvula-aunque-el-catalogo-juzgue"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'let Verdict::NotEvaluable\(missing\) = verdict else \{\s+return None;\s+\};'
+        Reemplazo = 'let missing = format!("{verdict:?}");'
+        Prueba = "ca11_a_turn_the_catalogue_judges_or_away_from_a_valve_keeps_todays_finding"
+        Destino = "trazado"
+        Que = "el aviso de la válvula se da también cuando el catálogo juzga el giro (VR-06, CA-11, D-1 a)"
+    },
+    @{
+        Nombre = "tramo-de-costado-es-el-alineado"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = '\.filter\(\|l\| !along_the_axis\(\*l\)\)'
+        Reemplazo = '.filter(|l| along_the_axis(*l))'
+        Prueba = "ca10_the_chain_kinks_at_vl108_and_vl109_with_one_pipe_from_the_side"
+        Destino = "respaldo_visual"
+        Que = "el tramo de costado es el alineado con el cuerpo de la válvula (VR-06, CA-10)"
+    },
+    @{
+        Nombre = "fuente-de-la-valvula-del-catalogo"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'finding\.threshold_source = threshold_source::STRAIGHT_PIECE_TURN\.to_string\(\);'
+        Reemplazo = 'finding.threshold_source = threshold_source::CATALOGUE_LIMIT.to_string();'
+        Prueba = "ca10_a_valve_turn_the_catalogue_cannot_judge_is_a_notice_with_its_own_source"
+        Destino = "trazado"
+        Que = "la fuente del umbral del aviso de la válvula vuelve a la del catálogo (VR-06, CA-10, D-1 a)"
+    },
+    @{
+        Nombre = "fuente-de-la-valvula-pisada"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = '\.filter\(\|h\| h\.threshold_source\.is_empty\(\)\)'
+        Reemplazo = '.filter(|_| true)'
+        Prueba = "ca10_a_valve_turn_the_catalogue_cannot_judge_is_a_notice_with_its_own_source"
+        Destino = "trazado"
+        Que = "la fuente propia del aviso de la válvula se pisa con la de la regla (VR-06, CA-10, D28)"
+    },
+    @{
+        Nombre = "nota-de-costado-ausente"
+        Archivo = "crates/redes-core/src/validar/element.rs"
+        Patron = 'notes\.extend\(straight_piece_kink_note\(p, n\)\);'
+        Reemplazo = 'notes.extend(straight_piece_kink_note(p, n).filter(|_| false));'
+        Prueba = "ca13_the_drawing_notes_of_vl108_name_the_pipe_from_the_side"
+        Destino = "respaldo_visual"
+        Que = "la nota de dibujo de la válvula en un quiebre no nombra el tramo de costado (VR-06, CA-13, D154)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
