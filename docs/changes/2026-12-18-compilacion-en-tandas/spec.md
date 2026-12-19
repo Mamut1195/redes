@@ -59,6 +59,22 @@ Cuánto tarda `check` rápido hoy y dónde se va el tiempo está sin verificar h
 - `scripts/check.ps1` (`--test <guardia>` pasa a filtro por nombre) y `scripts/mutar.ps1` (rutas de
   pruebas en sus patrones, si las hay).
 
-## Dimensiones
-- PRU: ninguna prueba perdida (CA-02, CA-03). REN: medido antes y después (CA-01, CA-05). FIA: el
-  cerrojo se libera si el proceso muere (CA-04). ARQ: las guardias siguen activas (CA-03).
+## Calidad
+- ARQ: sin reglas tocadas; las guardias de arquitectura (`facade_only`, `module_layers`, `io_ports`,
+  `canal`, `family_keys` y las demás de `check`) solo cambian de binario y siguen corriendo por nombre
+  (CA-03). Nada cambia en el código de producción.
+- PRU: ninguna prueba perdida, ignorada ni relajada; lista de nombres antes y después (CA-02, CA-03);
+  mutaciones de `mutar.ps1` siguen aplicando (CA-03).
+- REN: medido antes y después con el mismo método (CA-01, CA-05).
+- FIA: el cerrojo de compilación se libera si su dueño muere (CA-04).
+- SEG, DAT, ING, UX: no aplican al producto (herramientas de desarrollo); sin datos ni salidas nuevas.
+
+## Pruebas
+- La lista de nombres de pruebas antes y después (01, 02, 03), comparada por un script.
+- Prueba del cerrojo con dos procesos (04), vista en rojo antes del código.
+- `check` rápido en verde en cada ticket y `check -Completo` al cerrar.
+
+## Demo
+- `scripts/check.ps1` antes y después con sus tiempos, y dos `check` lanzados a la vez donde el
+  segundo espera al primero (CA-04).
+
