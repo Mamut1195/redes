@@ -1915,3 +1915,262 @@ fn ca13_the_drawing_notes_of_vl108_name_the_pipe_from_the_side() {
     let notes = redes_core::api::escena::drawing_notes(&p, straight, &rules);
     assert!(!notes.iter().any(|n| n.contains("de costado")), "{notes:?}");
 }
+
+// ---------------------------------------------------------------------------------------------
+// VR-06 · the amber mark of the pipe from the side (D150, D154)
+
+use redes_core::routing::{MarkedStretches, SIDE_PIPE_AMBER, SidePipeEnd, SidePipeMarks};
+use redes_core::view::Prim;
+
+/// The marks the notices name: of each straight-piece kink, each pipe from the side with the end
+/// at its valve.
+fn notice_marks(p: &Project) -> Vec<SidePipeEnd> {
+    let mut ends: Vec<SidePipeEnd> = straight_piece_kinks(p)
+        .iter()
+        .flat_map(|k| {
+            k.side_links.iter().map(|l| SidePipeEnd {
+                link: l.id,
+                at_its_end: l.to == k.valve.id,
+            })
+        })
+        .collect();
+    ends.sort_by_key(|e| (e.link, e.at_its_end));
+    ends
+}
+
+fn sorted_ends(marks: &SidePipeMarks) -> Vec<SidePipeEnd> {
+    let mut ends = marks.ends().to_vec();
+    ends.sort_by_key(|e| (e.link, e.at_its_end));
+    ends
+}
+
+/// The straight stretches of the drawn axes (local, no baked anchors) the marks name, as segments.
+fn marked_stretches(p: &Project, marks: &SidePipeMarks) -> Vec<([f64; 3], [f64; 3])> {
+    let mut out = Vec::new();
+    let mut seen = Vec::new();
+    for end in marks.ends() {
+        if seen.contains(&end.link) {
+            continue;
+        }
+        seen.push(end.link);
+        let l = p.links.iter().find(|l| l.id == end.link).expect("its pipe");
+        let axis = drawn_axis_local(p, l, &Default::default());
+        let stretches = axis.len() - 1;
+        let marked = marks.stretches_of(l.id);
+        for (i, w) in axis.windows(2).enumerate() {
+            if marked.marks(i, stretches) {
+                out.push((w[0], w[1]));
+            }
+        }
+    }
+    out
+}
+
+/// Distance in plan from `q` to the segment `a`–`b`.
+fn plan_distance_to_segment(q: [f64; 3], (a, b): ([f64; 3], [f64; 3])) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 > 0.0 {
+        (((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / len2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (q[0] - a[0] - t * dx).hypot(q[1] - a[1] - t * dy)
+}
+
+fn centroid(t: &[[f32; 3]; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|k| t.iter().map(|v| f64::from(v[k])).sum::<f64>() / 3.0)
+}
+
+/// The side pipe of a kinked valve and the other one.
+fn side_and_other<'p>(
+    p: &'p Project,
+    code: &str,
+) -> (&'p redes_core::model::Link, &'p redes_core::model::Link) {
+    let kinks = straight_piece_kinks(p);
+    let kink = kink_at(&kinks, code);
+    let side = kink.side_links[0];
+    let other = kink
+        .links
+        .into_iter()
+        .find(|l| l.id != side.id)
+        .expect("the other pipe");
+    (side, other)
+}
+
+/// CA-12 on the GPU: the scene marks exactly the pipes of the notices of CA-10, once when it is
+/// built; the last straight stretch of the side pipe at VL-108 and VL-109 is amber at the three
+/// levels (near stretches, six-sided and coarse cells) and the other pipe is not; nothing else
+/// changes colour.
+#[test]
+fn ca12_the_gpu_scene_tints_the_side_pipe_amber_and_only_it() {
+    let p = unbaked_chain();
+    let scene = gpu_scene(&p);
+    let marks = &scene.side_pipe_marks;
+    assert_eq!(
+        sorted_ends(marks),
+        notice_marks(&p),
+        "the pipes of the notices"
+    );
+    for code in KINKED_VALVES {
+        let (side, other) = side_and_other(&p, code);
+        assert_ne!(
+            marks.stretches_of(side.id),
+            MarkedStretches::default(),
+            "{code}"
+        );
+        assert_eq!(
+            marks.stretches_of(other.id),
+            MarkedStretches::default(),
+            "{code}"
+        );
+    }
+    let stretches = marked_stretches(&p, marks);
+    // Near level: the stretches the cells build close up.
+    let amber: Vec<_> = scene
+        .near_runs
+        .iter()
+        .filter(|r| r.colour.color == SIDE_PIPE_AMBER)
+        .collect();
+    assert_eq!(amber.len(), stretches.len(), "one amber stretch per mark");
+    for run in amber {
+        let ends = [run.from, run.to].map(|q| [q.x, q.y, q.z]);
+        assert!(
+            stretches.iter().any(|s| {
+                plan_distance_to_segment(ends[0], *s) < 1e-3
+                    && plan_distance_to_segment(ends[1], *s) < 1e-3
+            }),
+            "an amber stretch off the marks: {run:?}"
+        );
+    }
+    // Six-sided and coarse levels: the same triangles as without marks, amber only on the marks.
+    let none = SidePipeMarks::default();
+    let (left_out, anchors) = (Default::default(), Default::default());
+    for (level, with, without) in [
+        (
+            "six-sided",
+            redes_core::gltf::static_triangles_around(&p, false, &left_out, &anchors, marks),
+            redes_core::gltf::static_triangles_around(&p, false, &left_out, &anchors, &none),
+        ),
+        (
+            "coarse",
+            redes_core::gltf::coarse_static_pipes(&p, &left_out, &anchors, marks),
+            redes_core::gltf::coarse_static_pipes(&p, &left_out, &anchors, &none),
+        ),
+    ] {
+        assert_eq!(with.tris.len(), without.tris.len(), "{level}");
+        let changed: Vec<_> = with
+            .tris
+            .iter()
+            .zip(&without.tris)
+            .filter(|(a, b)| a.color != b.color)
+            .map(|(a, b)| {
+                assert_eq!(a.pos, b.pos, "{level}: the same triangle");
+                a
+            })
+            .collect();
+        assert!(!changed.is_empty(), "{level}: the marks show");
+        for t in changed {
+            let at = centroid(&t.pos);
+            assert!(
+                stretches
+                    .iter()
+                    .any(|s| plan_distance_to_segment(at, *s) <= 0.5),
+                "{level}: a tinted triangle off the marked stretches at {at:?}"
+            );
+            assert!(
+                t.color[0] > t.color[2],
+                "{level}: amber, not the water's blue"
+            );
+        }
+    }
+}
+
+/// A camera over the whole chain, from high above: every pipe is a line of the painter, whose
+/// colour is the pipe's own (only the alpha takes the fog).
+fn whole_chain_from_above(p: &Project) -> Camera {
+    let b = p.bbox();
+    let size = (b.xmax - b.xmin).max(b.ymax - b.ymin);
+    let (z_min, z_max) = p.z_range();
+    Camera {
+        viewport: APP_VIEWPORT,
+        target: [
+            (b.xmin + b.xmax) * 0.5 - p.origin.x,
+            (b.ymin + b.ymax) * 0.5 - p.origin.y,
+            (z_min + z_max) * 0.5,
+        ],
+        distance: 3.0 * size + 300.0,
+        elevation: 88.0,
+        ..Default::default()
+    }
+}
+
+fn amber_lines(scene: &redes_core::view::Scene) -> usize {
+    scene
+        .prims
+        .iter()
+        .filter(|pr| matches!(pr, Prim::Line { color, .. } if [color[0], color[1], color[2]] == SIDE_PIPE_AMBER))
+        .count()
+}
+
+fn green_lines(scene: &redes_core::view::Scene) -> usize {
+    scene
+        .prims
+        .iter()
+        .filter(|pr| matches!(pr, Prim::Line { color, .. } if color[0] < 0.5 && color[1] > 0.9))
+        .count()
+}
+
+/// CA-12 in the painter: the same stretches are amber lines from afar; with the side pipe of
+/// VL-108 selected it takes the selection's colour (plan, Dudas 1); with the water layer off there
+/// is no mark.
+#[test]
+fn ca12_the_painter_tints_the_side_pipe_the_selection_wins_and_a_layer_off_has_no_mark() {
+    let p = unbaked_chain();
+    let layers = Layers {
+        terreno: false,
+        ..Layers::default()
+    };
+    let cam = whole_chain_from_above(&p);
+    let marks = redes_core::view::side_pipe_marks(&p, layers, &Default::default());
+    let stretches = marked_stretches(&p, &marks).len();
+    assert!(stretches >= KINKED_VALVES.len());
+    let plain = redes_core::view::build(&p, &cam, layers, None);
+    assert_eq!(
+        amber_lines(&plain),
+        stretches,
+        "one amber line per marked stretch"
+    );
+
+    let (side, _) = side_and_other(&p, "VL-108");
+    let of_side = marked_stretches(&p, &SidePipeMarks::of(&p, |l| l.id == side.id)).len();
+    let selected = redes_core::view::build(&p, &cam, layers, Some(side.code.as_str()));
+    assert_eq!(
+        amber_lines(&selected),
+        stretches - of_side,
+        "the selected side pipe is not amber"
+    );
+    assert!(
+        green_lines(&selected) > 0,
+        "it takes the selection's colour"
+    );
+
+    let water_off = Layers {
+        agua: false,
+        ..layers
+    };
+    assert!(
+        redes_core::view::side_pipe_marks(&p, water_off, &Default::default()).is_empty(),
+        "no marks with the layer off"
+    );
+    let filtered = redes_core::view::build(&p, &cam, water_off, None);
+    assert_eq!(amber_lines(&filtered), 0, "nor amber lines");
+    let scene = redes_core::scene3d::Scene::build(
+        &p,
+        water_off,
+        &[],
+        &mut CachePiezas::default(),
+        GPU_BUDGET,
+    );
+    assert!(scene.side_pipe_marks.is_empty(), "nor on the GPU");
+}

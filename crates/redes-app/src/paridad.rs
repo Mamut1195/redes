@@ -367,6 +367,12 @@ pub(crate) const PARIDAD: &[Row] = &[
         shown("luz cálida del halo de la selección (D152)"),
     ),
     exact("anillo-seleccion", shown("anillo de la selección")),
+    prefix(
+        crate::side_pipe_mark::KEY_PREFIX,
+        shown(
+            "marca del aviso `cambio_direccion` de `validar`: el tubo que entra de costado en una válvula, en ámbar (D154)",
+        ),
+    ),
     // The ribbon's «Terreno»: how the terrain is drawn, one `aspecto_terreno` each.
     exact("btn-sombreado", TERRAIN_LOOK),
     prefix("luz-", TERRAIN_LOOK),

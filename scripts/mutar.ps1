@@ -12271,6 +12271,60 @@ $1to: end_code(p, l.from),'
         Prueba = "ca13_the_drawing_notes_of_vl108_name_the_pipe_from_the_side"
         Destino = "respaldo_visual"
         Que = "la nota de dibujo de la válvula en un quiebre no nombra el tramo de costado (VR-06, CA-13, D154)"
+    },
+    @{
+        Nombre = "marca-en-el-tubo-alineado"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'for &l in &kink\.side_links \{'
+        Reemplazo = 'for &l in &kink.links {'
+        Prueba = "ca12_the_gpu_scene_tints_the_side_pipe_amber_and_only_it"
+        Destino = "respaldo_visual"
+        Que = "la marca ámbar cae también en el tubo alineado con la válvula (VR-06, CA-12)"
+    },
+    @{
+        Nombre = "marca-en-el-otro-extremo"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'at_its_end: l\.to == kink\.valve\.id,'
+        Reemplazo = 'at_its_end: l.to != kink.valve.id,'
+        Prueba = "ca12_the_gpu_scene_tints_the_side_pipe_amber_and_only_it"
+        Destino = "respaldo_visual"
+        Que = "la marca ámbar cae en el tramo del extremo lejano a la válvula (VR-06, CA-12)"
+    },
+    @{
+        Nombre = "marca-fuera-de-la-gpu"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'colour: if marked\.marks\(i, stretches\) \{'
+        Reemplazo = 'colour: if false && marked.marks(i, stretches) {'
+        Prueba = "ca12_the_gpu_scene_tints_the_side_pipe_amber_and_only_it"
+        Destino = "respaldo_visual"
+        Que = "la escena GPU no tiñe el tramo marcado (VR-06, CA-12)"
+    },
+    @{
+        Nombre = "marca-gana-a-la-seleccion"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let \[cr, cg, cb\] = selected_line_colour\(sel, base\);'
+        Reemplazo = 'let [cr, cg, cb] = if amber { base } else { selected_line_colour(sel, base) };'
+        Prueba = "ca12_the_painter_tints_the_side_pipe_the_selection_wins_and_a_layer_off_has_no_mark"
+        Destino = "respaldo_visual"
+        Que = "el ámbar de la marca gana al color de selección en el pintor (VR-06, CA-12, plan Dudas 1)"
+    },
+    @{
+        Nombre = "marca-con-la-capa-apagada"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'layers\.shows_network_of\(&l\.family\)\s+&& layers\.filter\.admits_link\(l\)\s+&& !pipes'
+        Reemplazo = 'layers.filter.admits_link(l) && !pipes'
+        Prueba = "ca12_the_painter_tints_the_side_pipe_the_selection_wins_and_a_layer_off_has_no_mark"
+        Destino = "respaldo_visual"
+        Que = "se marca el tubo de costado con su capa apagada (VR-06, CA-12)"
+    },
+    @{
+        Nombre = "marca-sin-clave-en-el-arbol"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = '\.children\(side_pipe_mark::marks\(s\)\);'
+        Reemplazo = '.children(side_pipe_mark::marks(s).into_iter().take(0));'
+        Prueba = "ca14_the_side_pipe_mark_has_its_row_and_the_note_is_objeto_ver"
+        Paquete = "redes-app"
+        Que = "la ventana no nombra la marca ámbar en su árbol (VR-06, CA-14, D154)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

@@ -398,6 +398,8 @@ pub struct Scene {
     /// Which build this scene came out of: what a [`LodMemory`] tells one scene from the next
     /// by. A clone is the same scene; the empty one is build 0.
     pub generation: u64,
+    /// The amber marks its pipes carry (VR-06): of the pipes that come into a valve from the side.
+    pub side_pipe_marks: crate::routing::SidePipeMarks,
 }
 
 /// Builds counted so far: an address would not do, a scene is often built where the one just
@@ -446,10 +448,13 @@ impl Scene {
         b.add_models(&filtered_in_models(p, layers, models));
         let mut left_out = b.add_pipes(p, layers, pipes);
         left_out.extend(filtered_out_links(p, layers));
+        // Once per scene, never per frame (VR-06): the same marks for the three levels.
+        let marks = crate::view::side_pipe_marks(p, layers, pipes);
+        let anchors = &pipes.node_anchors;
         let fixed =
-            crate::gltf::static_triangles_around(p, layers.terreno, &left_out, &pipes.node_anchors);
-        let coarse_pipes = crate::gltf::coarse_static_pipes(p, &left_out, &pipes.node_anchors);
-        let near_runs = crate::gltf::near_pipe_runs(p, &left_out, &pipes.node_anchors, |family| {
+            crate::gltf::static_triangles_around(p, layers.terreno, &left_out, anchors, &marks);
+        let coarse_pipes = crate::gltf::coarse_static_pipes(p, &left_out, anchors, &marks);
+        let near_runs = crate::gltf::near_pipe_runs(p, &left_out, anchors, &marks, |family| {
             family_visible(family, layers)
         });
         let pipe_families: std::collections::HashSet<&str> =
@@ -474,7 +479,10 @@ impl Scene {
             .collect();
         b.add_batches([&rest, &six_sided, &coarse], near_runs);
         b.batch_pipe_radius = static_pipe_radius(p, layers, &left_out);
-        b.finish(budget)
+        Scene {
+            side_pipe_marks: marks,
+            ..b.finish(budget)
+        }
     }
 
     /// Placed triangles with every object at `lod` and every cell with its six-sided pipes, as
@@ -1332,6 +1340,7 @@ impl Builder {
             requested_bytes,
             warning,
             generation: SCENES_BUILT.fetch_add(1, Ordering::Relaxed) + 1,
+            side_pipe_marks: Default::default(),
         }
     }
 }

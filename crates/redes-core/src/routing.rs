@@ -217,6 +217,84 @@ pub fn straight_piece_kinks(p: &Project) -> Vec<StraightPieceKink<'_>> {
         .collect()
 }
 
+/// The amber the view tints a pipe that comes into a valve from the side with (VR-06): the app's
+/// warning colour, `pending` of its dark theme (oklch 0.82 0.135 82), in linear light as the 3D
+/// pass and Rune read colours.
+pub const SIDE_PIPE_AMBER: [f32; 3] = [0.867, 0.496, 0.084];
+
+/// A pipe that comes into a valve from the side ([`StraightPieceKink::side_links`]), with which of
+/// its ends is at that valve.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SidePipeEnd {
+    pub link: crate::model::ElementId,
+    /// The valve is at the pipe's end (`to`), not at its start (`from`).
+    pub at_its_end: bool,
+}
+
+/// Which straight stretches of a pipe's drawn axis carry the mark: the first, the last or both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MarkedStretches {
+    pub first: bool,
+    pub last: bool,
+}
+
+impl MarkedStretches {
+    /// Whether the stretch `run` of a drawn axis of `runs` stretches carries the mark.
+    pub fn marks(self, run: usize, runs: usize) -> bool {
+        (run == 0 && self.first) || (run + 1 == runs && self.last)
+    }
+}
+
+/// The marks of the view on the pipes that come into a valve from the side (VR-06, D150, D154):
+/// the straight stretch of each one next to its valve is tinted [`SIDE_PIPE_AMBER`]. They come
+/// from [`straight_piece_kinks`], the function of the `cambio_direccion` notice, so the view marks
+/// exactly the pipes of those notices without anyone pressing «Validar». Worked out once when a
+/// scene or a drawing is built, never per frame or per pipe.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SidePipeMarks {
+    ends: Vec<SidePipeEnd>,
+}
+
+impl SidePipeMarks {
+    /// The marks of the side pipes `shown` lets through: a pipe whose layer is off, that the
+    /// review filter takes out or that is drawn some other way carries none.
+    pub fn of(p: &Project, shown: impl Fn(&Link) -> bool) -> SidePipeMarks {
+        let mut ends = Vec::new();
+        for kink in straight_piece_kinks(p) {
+            for &l in &kink.side_links {
+                if shown(l) {
+                    ends.push(SidePipeEnd {
+                        link: l.id,
+                        at_its_end: l.to == kink.valve.id,
+                    });
+                }
+            }
+        }
+        SidePipeMarks { ends }
+    }
+
+    pub fn ends(&self) -> &[SidePipeEnd] {
+        &self.ends
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.ends.is_empty()
+    }
+
+    /// The stretches of `link` that carry the mark.
+    pub fn stretches_of(&self, link: crate::model::ElementId) -> MarkedStretches {
+        let mut marked = MarkedStretches::default();
+        for end in self.ends.iter().filter(|e| e.link == link) {
+            if end.at_its_end {
+                marked.last = true;
+            } else {
+                marked.first = true;
+            }
+        }
+        marked
+    }
+}
+
 /// The [`StraightPieceKink`] at the node `n`, if it is one: what its drawing notes say.
 pub fn straight_piece_kink_at<'a>(p: &'a Project, n: &'a Node) -> Option<StraightPieceKink<'a>> {
     if n.deleted || !is_straight_valve(n) {

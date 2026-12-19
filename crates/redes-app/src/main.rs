@@ -52,6 +52,7 @@ mod search;
 mod section_view;
 mod selection_glow;
 mod sheet_link;
+mod side_pipe_mark;
 mod sidebar;
 mod snapshot_scenes;
 mod surface_gpu;
@@ -142,6 +143,9 @@ struct State {
     geom: Arc<Mutex<gpu3d::Geometry>>,
     /// De qué se generó la malla del pase 3D: si no cambia, la cámara no la regenera (F14-02).
     clave_malla: Option<ClaveMalla>,
+    /// The amber marks of the pipes that come into a valve from the side (VR-06): worked out when
+    /// the project or the layers change, never per frame.
+    side_pipe_marks: side_pipe_mark::Memo,
     /// Rectángulo del lienzo en puntos (x, y, ancho, alto): el pase 3D se limita a él.
     canvas_rect: [f32; 4],
     /// Caché de mallas de la biblioteca (un `.glb` se lee una vez).
@@ -413,6 +417,7 @@ impl State {
             aviso: error_carga,
             geom: Arc::new(Mutex::new(geometry)),
             clave_malla: None,
+            side_pipe_marks: Default::default(),
             canvas_rect: canvas,
             modelos: modelos::Cache::default(),
             piezas: Default::default(),
@@ -645,6 +650,7 @@ impl State {
             g.contours = self.contour_set.clone();
             g.density = self.sparse_mask.clone();
         }
+        self.refresh_side_pipe_marks();
         let biblioteca_rota = self.bib.is_none() && self.project.biblioteca.is_some();
         self.aviso_modelos = biblioteca_rota
             .then(|| "El proyecto declara una biblioteca que no se pudo abrir".to_string());
@@ -714,6 +720,18 @@ impl State {
             }
             self.refresh_contour_labels();
         }
+    }
+
+    /// The marks of the pipes that come into a valve from the side, again only when the project
+    /// or the layers changed (VR-06).
+    fn refresh_side_pipe_marks(&mut self) {
+        let key = ClaveMalla::de(self);
+        if self.side_pipe_marks.is_for(key) {
+            return;
+        }
+        let pipes = self.tuberias();
+        let marks = api::escena::side_pipe_marks(&self.project, self.layers, &pipes);
+        self.side_pipe_marks.set(key, marks);
     }
 
     /// The contours a view draws, when they are on and the pyramid is there. `trace_now`: the
@@ -2076,7 +2094,8 @@ fn viewport(s: &State) -> El {
 fn over_the_canvas(s: &State) -> Vec<El> {
     let glow = el()
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .children(selection_glow::glow(s));
+        .children(selection_glow::glow(s))
+        .children(side_pipe_mark::marks(s));
     let mut over = vec![glow, label_layer(s).children(validacion::marker(s))];
     over.extend(view_legend(s));
     over.extend(s.no_gpu_warning().map(no_gpu_banner));
