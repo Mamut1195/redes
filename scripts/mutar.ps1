@@ -910,8 +910,8 @@ $mutaciones = @(
     @{
         Nombre = "tubo-sin-inclinar"
         Archivo = "crates/redes-core/src/scene3d.rs"
-        Patron = 'let \(x, z\) = \(x \* cp - z \* sp, x \* sp \+ z \* cp\);'
-        Reemplazo = 'let (x, z) = (x, z); let _ = (cp, sp);'
+        Patron = 'let \(x, z\) = \(x \* cp - z \* sp, x \* sp \+ z \* cp\);(\r?\n\s+let \[c, s\] = self\.rotation;\r?\n\s+\[)'
+        Reemplazo = 'let (x, z) = (x, z); let _ = (cp, sp);$1'
         Prueba = "baked_pipe_segments_are_instanced_on_their_sloped_axis"
         Que = "colocar los tramos de tubo horneados horizontales en un tramo con pendiente (F17-04)"
     },
@@ -3483,9 +3483,9 @@ $mutaciones = @(
     @{
         Nombre = "celda-cercana-armada-al-cargar"
         Archivo = "crates/redes-core/src/scene3d.rs"
-        Patron = 'if !mesh\.is_empty\(\) \{\r?\n(\s+)self\.near_runs\.push\(run\);'
-        Reemplazo = 'if !mesh.is_empty() {
-$1self.add_indexed(mesh.tris.iter().map(|t| (t.p, normal_of(t.p), [t.color[0], t.color[1], t.color[2]])));
+        Patron = 'if draws \{\r?\n(\s+)self\.near_runs\.push\(run\);'
+        Reemplazo = 'if draws {
+$1self.add_indexed(pipe.tris.iter().map(|t| (t.p, normal_of(t.p), [t.color[0], t.color[1], t.color[2]])));
 $1self.near_runs.push(run);'
         Prueba = "ca04_a_new_scene_holds_no_near_mesh"
         Destino = "respaldo_visual"

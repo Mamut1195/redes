@@ -1,0 +1,9 @@
+{
+  "descripcion": "Respaldo visual (VR-04, VR-05, VR-06, VR-07; docs/02 §5 y §6, D150, D151): la cadena sin hornear de `redes proyecto cadena` abre en el aviso `cambio_direccion` de Validar sobre VL-108, una válvula en un quiebre sin codo (CA-10): la lista de hallazgos lo muestra primero, el tubo de costado va en ámbar y el inspector da la nota (CA-13), también en planta; la búsqueda va a VL-110 de cerca, con los tubos redondos y sus juntas y la válvula sin facetas en la GPU (CA-03), a la tee AX-002 y al codo curvo AX-001 con los tubos en sus bocas, a TB-003 con la rótula en su quiebre (CA-08) y a RJ-002 en planta, con la reja atravesada en su canal, CL-307 y CL-308 cortados en sus caras y la nota «CL-307 entra aguas abajo de la reja» (CA-17, CA-18). La misma validación por la CLI, `redes validar --solo cambio_direccion`, va en `demos/respaldo-visual-cli.tape`.",
+  "proyecto": "cadena",
+  "escena": "validar",
+  "guion": "demos/respaldo-visual.guion.json",
+  "opciones": ["--objeto", "VL-108", "--regla", "cambio_direccion", "--distancia", "3", "--sin-terreno"],
+  "duracion_s": 38,
+  "tamano": "1280x800"
+}
