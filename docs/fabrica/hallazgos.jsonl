@@ -250,3 +250,5 @@
 {"cierra": "2026-12-17-respaldo-visual-r0-FIA-08", "estado": "cerrado", "fecha": "2026-12-19"}
 {"id": "2026-12-17-respaldo-visual-r2-PRU-01", "fecha": "2026-12-19", "cambio": "2026-12-17-respaldo-visual", "ronda": 2, "origen": "revision", "tipo": "comportamiento", "dim": "PRU", "clase": "pru/criterio-sin-test", "sev": "observacion", "detecto": "revisor-llm", "debio": "construir", "estado": "abierto", "donde": "crates/redes-core/src/pipe_layout.rs:503 rama chamber_edge sin prueba propia", "regla": "", "revisor": "cierre"}
 {"ronda_cerrada": 2, "cambio": "2026-12-17-respaldo-visual", "veredicto": "CAMBIOS REQUERIDOS", "fecha": "2026-12-19"}
+{"cierra": "2026-12-17-respaldo-visual-r1-DAT-01", "estado": "cerrado", "fecha": "2026-12-19"}
+{"ronda_cerrada": 3, "cambio": "2026-12-17-respaldo-visual", "veredicto": "APROBADO", "fecha": "2026-12-19"}

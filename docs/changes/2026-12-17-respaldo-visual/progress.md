@@ -1,9 +1,9 @@
 # Progreso: Respaldo visual (VR-04, VR-05, VR-06, VR-07)
 
 Rama de integración: `cambio/respaldo-visual`
-Estación actual: revisar (construir cerrado el 19/12 en `c74d36b6`)
-Siguiente paso: arreglo de la ronda 1 (B1–B4 y observaciones 1–4 de verify.md) y ronda 2 por comando · lanza: agente · puerta pendiente: ninguna hasta entregar (puerta 3)
-Ronda de revisión: 1
+Estación actual: entregar (revisar APROBADO en la ronda 3, 19/12)
+Siguiente paso: pasada completa de mutaciones y `/entregar` · lanza: Jonnathan · puerta pendiente: 3 (entrega)
+Ronda de revisión: 3 (APROBADO)
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
 
@@ -105,3 +105,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Revisar, ronda 1 (en curso): compuerta en verde tras `77ccb425` (prueba propia de CA-20, vista en rojo; CA-23 nombrado) y `436c6c92` (`regresion.py` sin falso positivo de `cam.fit(` en Rust); el aviso de «Tests existentes que cambian» es el ratificado por Jonnathan el 18/12. Revisores de spec, estándares y ARQ, ING/UX/SEG y FIA/PRU entregados; el de DAT/REN y el juez a ciegas, en curso.
 - 19/12, Jonnathan aprueba las capturas `06-vl108-quiebre*.png` (CA-13), `07-reja-*.png` (CA-18), `07-rj001-*.png` (CA-19) y `03-ax002-*.png` (CA-08), con `.commit` `a5f65032`, y acepta las recomendaciones: la escena Blender recorta también los tubos en las bocas de los accesorios de CA-06 (AX-002, TB-203), como la vista; CA-19 lo nombra, y el `.glb` nombra el canal de CA-15.
 - Ronda 1 cerrada: CAMBIOS REQUERIDOS (`verify.md`). Bloqueantes B1 (cifra del cuerpo dibujado en la nota del radio imposible), B2 (rótulo de CA-21), B3 (largo del canal por omisión) y B4 (CA-19 no dice todo lo que cambia); el juez a ciegas sin bloqueantes vigentes; DAT/REN con binarios: contrato idéntico y topes de CA-04 cumplidos (`evidencia/revisar-r1-dat-ren.md`, commit `45fe7176`). Registro: `r1-*`, ronda cerrada.
+- Rondas 2 y 3: B1–B3 cerrados por comando (`evidencia/cierre-r2.txt`) y B4 (texto de CA-19 y de la huella de Blender) cerrado por el revisor de cierre en la ronda 3, commit `c023606`. Veredicto APROBADO en `verify.md`; observaciones al backlog VR-21. Falta la pasada completa del catálogo de mutaciones antes de entregar.
