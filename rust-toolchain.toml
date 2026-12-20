@@ -1,0 +1,4 @@
+[toolchain]
+# Igual que el CI: la línea base de clippy::all (tools/fabrica/clippy-all.baseline) depende de la versión.
+channel = "1.95.0"
+components = ["rustfmt", "clippy"]
