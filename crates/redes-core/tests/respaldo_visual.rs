@@ -1627,13 +1627,13 @@ const GLB_RELEASE: &str = "212355a60deaa12c6cfa49f6657ddbff71f9ba4e27e8d1c5884e0
 /// the `.glb`, its vertices are rounded to 0.1 mm, so debug and release give the same text: one
 /// fingerprint, checked in both profiles when it was seeded. Seeded
 /// in the second pass of ticket 09 (ADV-09-03, CA-19): against the scene before ticket 09
-/// (`5ac599f2`) only the bends AX-001 and AX-003 (the curved bend of CA-21: 96 triangles each
+/// (`5ac599f2`) only the bends AX-001 and AX-003 (the curved bends of CA-21: 96 triangles each
 /// before, 216 and 144 now) and the trim of their pipes TB-201, TB-202, TB-204 and TB-205 (their
 /// mesh, the `ubicacion` of the two that start at a bend and their review axes) moved
-/// (`evidencia/09-despues.md`). Ticket 07 moves it too, by the same RJ-002, CL-307 and CL-308 and
-/// nothing else (plan, «Dudas» 2); re-seeded by the integrator of batch 1 (`evidencia/tanda-1.md`).
+/// (`evidencia/09-despues.md`). Ticket 07 moves it too, by RJ-002, CL-307 and CL-308 (plan, «Dudas» 2)
+/// and by RJ-001 and the cameras «obra · RJ-001/002» (ADV-T1-01); re-seeded by the integrator of batch 1 (`evidencia/tanda-1.md`).
 /// Measured against `main` in r1 (`evidencia/revisar-r1-dat-ren.md`, B4): of its objects only
-/// AX-001, AX-002 and AX-003 (the curved bend of CA-21 and the mouths of CA-06, AX-002 and TB-203
+/// AX-001, AX-002 and AX-003 (the curved bends AX-001 and AX-003 of CA-21; the mouths of CA-06, AX-002 and TB-203
 /// accepted by Jonnathan on 19/12), RJ-001 and RJ-002 (the channel of CA-15), TB-201 to TB-205,
 /// CL-307 and CL-308 (their trims) change; in `revision.ejes`, the review axes of those pipes; in
 /// `camaras`, «obra · RJ-001» and «obra · RJ-002» (ADV-T1-01). Nothing else.

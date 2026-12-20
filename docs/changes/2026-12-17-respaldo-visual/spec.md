@@ -219,9 +219,9 @@ biblioteca). La cadena versionada de `demo/` está horneada (VR-03) y no sirve p
   despiece, `exportar dxf`, `exportar geojson`, `perfil`, `proyecto info` y el journal ENTONCES son
   idénticos; `validar` solo difiere en los avisos de CA-10; la revisión no cambia; la exportación
   glTF (`.glb`), que dibuja los tubos de respaldo como la vista en su nivel simple, cambia solo en
-  los accesorios AX-001 (el codo de CA-21), AX-002 y AX-003 (las bocas de CA-06), en el canal de
-  CA-15 de toda reja de respaldo (RJ-002 y RJ-001, la de la bocatoma) y en los recortes de CA-06 y
-  CA-16 de sus tubos (TB-201 a TB-205, CL-307 y CL-308), sin rótulas ni anillos (son del nivel
+  los accesorios AX-001 y AX-003 (los codos curvos de CA-21) y AX-002 (las bocas de CA-06), en el
+  canal de CA-15 de toda reja de respaldo (RJ-002 y RJ-001, la de la bocatoma) y en los recortes de
+  CA-06, CA-16 y CA-21 de sus tubos (TB-201 a TB-205, CL-307 y CL-308), sin rótulas ni anillos (son del nivel
   cercano, CA-07 y CA-22); la escena de `redes exportar blender` de la cadena sin hornear cambia solo
   en esos mismos objetos (AX-001 a AX-003, RJ-001, RJ-002, TB-201 a TB-205, CL-307 y CL-308), en los
   ejes de revisión de esos tubos y en las cámaras «obra · RJ-001» y «obra · RJ-002», que encuadran la
