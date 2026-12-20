@@ -1506,7 +1506,7 @@ de ×8 de punta a punta y de más de ×150 después de abrir. La densidad recorr
 ### 4.45 Respaldo visual con 20 000 tramos (VR-04…VR-07, CA-04, D151, 19/12/2026)
 
 Release, Windows 11 de 16 hilos, RTX 3060 Laptop (Dx12). «Antes»: `main` medido en el ticket 01
-(`docs/changes/2026-12-17-respaldo-visual/evidencia/01-antes.md`); «después»: `cambio/respaldo-visual`
+(`docs/changes/archive/2026-12-17-respaldo-visual/evidencia/01-antes.md`); «después»: `cambio/respaldo-visual`
 en `06fe4793` con todo el cambio (`evidencia/08-cierre.md`). Red en peine del banco (§4.3).
 
 **Escena GPU** (`cargo test --release -p redes-core --test banco -- --nocapture --test-threads=1`):

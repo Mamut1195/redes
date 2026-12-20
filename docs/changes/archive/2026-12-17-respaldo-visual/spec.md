@@ -1,6 +1,6 @@
 # Spec: Respaldo visual — tubo de primer plano en la GPU, accesorio con bocas, válvula en un quiebre y reja en su canal
 
-Estado: aprobada (puerta 1, 17/12)
+Estado: entregada (puerta 3, 19/12; revisar APROBADO en la ronda 3)
 Épica: [ROADMAP](../../product/ROADMAP.md), fila 16 «VR — Vista y revisión (ROADMAP 16)», tickets
 VR-04, VR-05, VR-06 y VR-07 de docs/18 §VR (D150, D151). Diagnóstico de partida:
 `out/inv-vista-2026-12-16/LEEME.md` (síntomas 1, 2b, 3 y 4; ninguno lo causó F25-06, todos pasan
