@@ -240,3 +240,13 @@
 {"id": "2026-12-17-respaldo-visual-r1-UX-02", "fecha": "2026-12-19", "cambio": "2026-12-17-respaldo-visual", "ronda": 1, "origen": "revision", "tipo": "comportamiento", "dim": "UX", "clase": "forma/estilo", "sev": "observacion", "detecto": "revisor-llm", "debio": "construir", "estado": "descartado", "donde": "crates/redes-core/src/validar/element.rs:222 «(D150)» en la nota: descartado, CA-13 lo incluye", "regla": "", "revisor": "UX"}
 {"id": "2026-12-17-respaldo-visual-r1-UX-03", "fecha": "2026-12-19", "cambio": "2026-12-17-respaldo-visual", "ronda": 1, "origen": "revision", "tipo": "comportamiento", "dim": "UX", "clase": "ux/captura-faltante", "sev": "bloqueante", "detecto": "revisor-llm", "debio": "construir", "estado": "descartado", "donde": "capturas sin visto de AX-002, VL-108, RJ-002, RJ-001: aprobadas el 19/12", "regla": "", "revisor": "spec"}
 {"ronda_cerrada": 1, "cambio": "2026-12-17-respaldo-visual", "veredicto": "CAMBIOS REQUERIDOS", "fecha": "2026-12-19"}
+{"cierra": "2026-12-17-respaldo-visual-r1-ING-01", "estado": "cerrado", "fecha": "2026-12-19"}
+{"cierra": "2026-12-17-respaldo-visual-r1-ING-02", "estado": "cerrado", "fecha": "2026-12-19"}
+{"cierra": "2026-12-17-respaldo-visual-r1-FIA-01", "estado": "cerrado", "fecha": "2026-12-19"}
+{"cierra": "2026-12-17-respaldo-visual-r1-FIA-02", "estado": "cerrado", "fecha": "2026-12-19"}
+{"cierra": "2026-12-17-respaldo-visual-r1-PRU-01", "estado": "cerrado", "fecha": "2026-12-19"}
+{"cierra": "2026-12-17-respaldo-visual-r1-REN-01", "estado": "cerrado", "fecha": "2026-12-19"}
+{"cierra": "2026-12-17-respaldo-visual-r1-UX-01", "estado": "cerrado", "fecha": "2026-12-19"}
+{"cierra": "2026-12-17-respaldo-visual-r0-FIA-08", "estado": "cerrado", "fecha": "2026-12-19"}
+{"id": "2026-12-17-respaldo-visual-r2-PRU-01", "fecha": "2026-12-19", "cambio": "2026-12-17-respaldo-visual", "ronda": 2, "origen": "revision", "tipo": "comportamiento", "dim": "PRU", "clase": "pru/criterio-sin-test", "sev": "observacion", "detecto": "revisor-llm", "debio": "construir", "estado": "abierto", "donde": "crates/redes-core/src/pipe_layout.rs:503 rama chamber_edge sin prueba propia", "regla": "", "revisor": "cierre"}
+{"ronda_cerrada": 2, "cambio": "2026-12-17-respaldo-visual", "veredicto": "CAMBIOS REQUERIDOS", "fecha": "2026-12-19"}

@@ -72,3 +72,9 @@ rótulas y anillos que no lleva (medido). Cambio mínimo: CA-19 y el comentario 
 
 Descartados: «(D150)» en la nota (la redacción de CA-13 lo incluye); capturas sin visto (aprobadas el 19/12);
 CA-20 sin prueba (cerrado en `77ccb425`).
+
+## Ronda 2 · 19/12 · arreglo `a20b9ba4`, `902ccae2`, `36a9e419`: CAMBIOS REQUERIDOS
+
+Por comando (`evidencia/cierre-r2.txt`): B1, B2 y B3 cerrados; `check -Completo` verde en el arreglo y 20 de 20 mutaciones detectadas (`evidencia/arreglo-r1.md`). Revisor de cierre (B4 es de juicio): B1, B2 y B3 cerrados leyendo el diff; B4 sigue abierto en dos frases: CA-19 atribuía AX-003 a las bocas de CA-06 (es un codo curvo de CA-21, y sus tubos se recortan también por CA-21) y el comentario de `BLENDER_SCENE` decía que el ticket 07 no movía «nothing else» que RJ-002, CL-307 y CL-308. Observaciones 1 a 4 de la ronda 1 cerradas por el arreglo; la 5 (ARQ y D13), al backlog VR, con los identificadores nuevos en español de `parts_cadena.rs:396-401`. Observaciones nuevas del revisor de cierre: la rama `unwrap_or_else(chamber_edge)` de `pipe_layout.rs:503` sin prueba propia, y la prueba de librería `parts_cadena.rs:803` solo cubierta por `check -Completo`; al backlog VR.
+
+Arreglo de B4 (solo texto, commit `c023606d`): CA-19 dice «AX-001 y AX-003 (los codos curvos de CA-21) y AX-002 (las bocas de CA-06)» y «los recortes de CA-06, CA-16 y CA-21»; el comentario nombra RJ-001 y las cámaras de obra en el ticket 07 y los dos codos curvos.

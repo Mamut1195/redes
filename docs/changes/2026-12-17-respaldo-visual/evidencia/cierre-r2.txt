@@ -1,0 +1,26 @@
+== cierre ronda 2 sobre 36a9e419
+== B1: git grep "radio exterior dibujado del codo ("
+(vacío)
+== B2, B3 y obs. 1-2: cargo nextest run -p redes-core --test piezas_de_respaldo --test reja_en_su_canal --test trazado
+PASS [   0.039s] ( 2/70) redes-core::piezas_de_respaldo a_bend_says_the_radius_it_is_drawn_with_when_it_is_not_its_own
+PASS [   0.191s] (44/70) redes-core::reja_en_su_canal a_recipe_without_the_channel_length_draws_no_channel_and_says_why
+PASS [   0.192s] (45/70) redes-core::reja_en_su_canal a_screen_without_pipes_draws_its_channel_unturned
+PASS [   0.193s] (46/70) redes-core::reja_en_su_canal ca15_the_channel_of_the_fallback_screen_runs_along_its_outlet
+PASS [   0.212s] (49/70) redes-core::reja_en_su_canal ca16_the_collectors_of_the_fallback_screen_end_at_its_channel_not_at_a_manhole_wall
+PASS [   0.158s] (50/70) redes-core::reja_en_su_canal the_screen_channel_is_as_long_as_both_copies_of_its_recipe
+PASS [   0.197s] (51/70) redes-core::reja_en_su_canal ca17_rj002_says_its_inlet_cl307_reaches_the_channel_downstream_of_the_bars
+PASS [   0.196s] (52/70) redes-core::reja_en_su_canal ca17_the_notes_of_the_chain_screen_give_its_channel_and_what_is_drawing
+PASS [   0.174s] (59/70) redes-core::trazado a_valve_turn_measured_with_a_nan_height_stays_not_evaluable
+PASS [   0.141s] (62/70) redes-core::trazado ca10_a_slope_break_with_a_vertex_repeated_at_the_valve_has_no_pipe_from_the_side
+PASS [   0.131s] (64/70) redes-core::trazado ca10_a_valve_where_only_the_slope_breaks_has_no_pipe_from_the_side
+Summary [   0.740s] 70 tests run: 70 passed, 0 skipped
+== documentos.py tests / mediciones
+documentos en orden
+documentos en orden
+== git diff --stat 436c6c92..HEAD (sin tests)
+ crates/redes-app/src/side_pipe_mark.rs |  41 +++++++++++
+ crates/redes-core/src/parts_cadena.rs  |  58 ++++++++++-----
+ crates/redes-core/src/piece_inputs.rs  | 130 ++++++++++++++++++++-------------
+ crates/redes-core/src/pipe_layout.rs   |   7 +-
+ crates/redes-core/src/routing.rs       |  17 +++--
+ 5 files changed, 179 insertions(+), 74 deletions(-)
