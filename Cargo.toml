@@ -34,3 +34,8 @@ codegen-units = 1
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# Compilación en tandas, ticket 02: solo tablas de líneas en dev (los backtraces siguen con archivo y
+# línea; se pierden las variables en el depurador), menos que escribir y que enlazar en cada binario.
+[profile.dev]
+debug = "line-tables-only"

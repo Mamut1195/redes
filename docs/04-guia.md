@@ -1059,6 +1059,21 @@ conectados». Si no hay de dónde leerlo, el símbolo plano «sin dato»: un acc
 DN 200, y su disco mide el doble del mayor diámetro exterior de sus tramos (0,30 m sin tramos con
 diámetro), no 1,20 m.
 
+**Respaldo de cerca (VR-04, VR-05, VR-07; D151).** En la vista GPU, de cerca, el tubo de respaldo es
+el de 12 caras del pintor con su junta en anillo a la separación de su material, y las paredes
+redondas (tubo, tanque, válvula, pozo) se ven lisas; lejos siguen los prismas de seis y tres caras
+(el pintor, `--cpu`, sombrea siempre por cara). El codo, la tee, la cruz, la reducción y la unión de
+respaldo tienen una boca por pata y el tubo termina en ella si va por la pata en planta; el codo es
+curvo, con su `radio_curvatura` tal cual o 1 DN rotulado («sin especificación de fabricante»,
+«radio declarado imposible»); un tubo que no va por ninguna pata llega al vértice y el hueco se ve,
+porque es lo que `angulo_codo` marca. Cada quiebre de más de 0,5° de un tramo lleva una rótula de
+cerca. La reja de respaldo (`comun.reja`) se dibuja dentro de su canal, del largo de la receta
+(3,0 m, «forma de la receta, sin fuente»), con las barras inclinadas aguas abajo y los colectores
+cortados en la cara del canal; si un colector entra aguas abajo de las barras, la nota lo dice y el
+dibujo no se corrige. Para verlo: `redes proyecto cadena` (sin hornear) y, por ejemplo,
+`redes-app --snap reja.png --scene validar --objeto RJ-002 --sin-terreno --distancia 8 --vista planta`;
+la demo es `scripts/demo.ps1 respaldo-visual` (y `respaldo-visual-cli` para la CLI).
+
 Las demás piezas de respaldo tampoco tienen medidas fijas (RD-M10b): el dado de anclaje es su
 `largo` × `ancho` × `altura`; el hito, su `altura` (con la placa de `lado_placa` si se declara);
 la tapa, su `diametro_tapa` o `diametro` (o `lado`, `lado_mayor` × `lado_menor`, `largo` × `ancho`);
@@ -1331,7 +1346,7 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `nodo_aislado` | nodo de red sin tramos ni enlaces | — |
 | `longitud` | longitud declarada contra la medida en planta o 3D (la más próxima); la 3D solo si las cotas del tramo son dato (D30): sin cotas o con vértices interpolados se compara solo con la de planta y el hallazgo dice por qué. Se lee de `datos.longitud_origen` (la que escribe la skill de ingesta), si no de `attrs.longitud` o `datos.longitud`; un dato en otra unidad que m no se convierte: «no evaluable (falta longitud declarada en m)» | máx(0,5 m; 1 %) |
 | `angulo_codo` | `angulo` declarado de un codo − desviación en planta de sus dos tramos (180° − el ángulo entre ellos), en valor absoluto, mayor que la tolerancia; `medido` lleva el signo. Se dibuja el declarado (D45 a): no se corrige nada. Un codo sin `angulo` no se evalúa; con `angulo` y sin dos tramos con dirección en planta → `no_evaluable` (RD-I7d, D83) | `codo_angulo_tolerancia_grados` (sin referencia) |
-| `cambio_direccion` | cambio de dirección en planta (vértice de un tramo o accesorio con dos tramos) que el catálogo del tramo (tramo → zona → red) no cubre: en un sistema `flexible`, radio dibujado < radio mínimo de curvatura; en uno `rigido`, giro > deflexión de junta sin codo del catálogo a ese ángulo (F20-00d). Un giro que no casa con un codo del catálogo se acepta si la diferencia con el codo de ángulo más próximo cabe en la deflexión de junta de sus tramos: sale como `informativo`, no como incumplimiento (47° con codo de 45° y 2° de junta) | el del catálogo |
+| `cambio_direccion` | cambio de dirección en planta (vértice de un tramo o accesorio con dos tramos) que el catálogo del tramo (tramo → zona → red) no cubre: en un sistema `flexible`, radio dibujado < radio mínimo de curvatura; en uno `rigido`, giro > deflexión de junta sin codo del catálogo a ese ángulo (F20-00d). Un giro que no casa con un codo del catálogo se acepta si la diferencia con el codo de ángulo más próximo cabe en la deflexión de junta de sus tramos: sale como `informativo`, no como incumplimiento (47° con codo de 45° y 2° de junta). Una **válvula recta en un quiebre sin codo** cuyo giro el catálogo no puede juzgar es `aviso` (D150), no `no_evaluable`: `objetos` [válvula, tramo que llega, tramo que sale], `medido` el giro en grados y el mensaje dice qué dato faltó; la vista tiñe de ámbar el tubo que entra de costado (un quiebre solo de pendiente no lleva ámbar) y el inspector y `redes objeto ver` dicen «el tramo X entra de costado: la válvula es recta y el diseño no trae codo (D150)» | el del catálogo; en la válvula sin catálogo, 0,5° («referencia de Redes, no norma: una válvula es una pieza recta (D150)») |
 | `zona_catalogo_doble` | tramo o accesorio en dos zonas que tienen catálogo del mismo material de su red (F20-00f) | — |
 | `zona_borde` | tramo que cruza el borde de una zona de polígono con parte del trazado dentro; ubicación en el cruce (F20-00f) | — |
 | `extremo_suelto` | extremo de un tramo que no llega a su nodo: más lejos que la planta declarada del nodo (mitad del diámetro, o de la diagonal de largo × ancho) más la tolerancia; ubicación en el extremo (F20-12) | `tolerancia_posicion_m` |

@@ -106,6 +106,22 @@ y `plataforma` en piezas, con material `—`.
 de 0,05 m (`bar_depth_m` cuando el diseño no da `profundidad_barra`). Ninguna fuente leída da esos
 valores; que 0,05 m caiga en los 30–75 mm de la OS.090 no lo convierte en dato citado.
 
+**Pieza de respaldo (sin pieza horneada, VR-07):** la reja se dibuja dentro de su tramo de canal, del
+largo de `channel_length_m` de esta misma receta (3,0 m, «forma de la receta, sin fuente»; el núcleo
+lee la receta de `tools/blender`, y una prueba la compara con la copia de `biblioteca-oficial`): losa
+y dos muros de `espesor_pared`, ancho libre `ancho`, altura `altura`, y el marco y las barras
+atravesados al flujo, inclinados `inclinacion` sobre la horizontal con la cabeza aguas abajo, como
+los inclina la receta. El canal sigue el flujo del colector que sale de la reja (si no hay, el del que
+entra), y cada colector termina en la cara exterior del canal que cruza, donde la receta pone su
+ancla (`rect_exit`): a lo largo, a medio canal; de lado, en la cara de un muro. Lo que el diseño no da,
+o da de forma que no se puede dibujar, se dibuja con la proporción de antes (ancho 1,2 m, altura 1,4 m,
+muros de 0,12 m, barras verticales, 8 barras) y la nota del inspector y de `redes objeto ver` lo dice
+(«proporción de dibujo»); no se rellena ningún atributo. La losa del respaldo tiene el espesor de los
+muros, no el `floor_thickness_m` de la receta. Si el eje de un colector que entra cruza la cara del
+canal aguas abajo del marco y las barras, la nota lo dice («el colector CL-307 entra aguas abajo de
+la reja: el agua que trae no cruza las barras; el dibujo sigue al diseño y no se corrige»); el
+dibujo no se acomoda (decisión de Jonnathan del 19/12).
+
 ## 8. Qué cambia en la receta (tickets propuestos)
 
 | # | Diferencia | Fuente | Propuesta |

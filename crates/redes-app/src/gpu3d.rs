@@ -6,17 +6,20 @@
 //!
 //! 1. el modelo con prueba de profundidad: prototipos indexados con instancias (piezas y
 //!    modelos) y lotes fijos (tuberías, ciudad, terreno), con LOD y recorte por cámara
-//!    ([`redes_core::scene3d`]);
+//!    ([`redes_core::scene3d`]); los tubos cercanos de una celda llegan con el plan y se suben
+//!    cuando el plan los dibuja (VR-04);
 //! 2. la interfaz de Rune encima, reabriendo el pase con `LoadOp::Load`.
 //!
 //! El canvas se pinta transparente para que el pase 3D se vea a través de él. Es la vista por
 //! omisión (F21-11); con `--cpu`, sin adaptador o en los modos que solo dibuja el pintor (corte,
 //! explosión, rayos X) la app usa el renderer 2D de siempre.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use redes_core::api::escena::pase3d::{
-    DrawPlan, Focus, INSTANCE_BYTES, LodMemory, PlanOptions, Scene, SceneDetail, VERTEX_BYTES,
+    DrawPlan, Focus, INSTANCE_BYTES, LodMemory, NearMesh, PlanOptions, Scene, SceneDetail,
+    VERTEX_BYTES,
 };
 use redes_core::api::escena::{TRANSLUCENT_ALPHA, WorksMask, WorksStyle};
 use redes_core::api::terreno::calidad::{SPARSE_COLOUR, SPARSE_OPACITY, SparseMask};
@@ -686,6 +689,17 @@ impl Geometry {
         ));
     }
 
+    /// Plans again while cells wait for their near pipes (VR-04): a plan builds a share of them
+    /// and draws the others six-sided. The window asks for one more plan per frame; a capture,
+    /// which is one frame, asks for `all` of them before it.
+    pub fn build_waiting_near_cells(&mut self, all: bool) {
+        let mut plans_left = if all { self.scene.batches.len() } else { 1 };
+        while self.plan.near_pending > 0 && plans_left > 0 {
+            self.replan();
+            plans_left -= 1;
+        }
+    }
+
     /// Lo que el compositor toma en un frame: el plan siempre (un puntero); la escena solo si es
     /// de otra generación que la ya subida.
     pub fn take(&self, uploaded: u64) -> Snapshot {
@@ -785,6 +799,43 @@ struct SceneBuffers {
     instance_capacity: u64,
     /// Plan whose instances are in `instances`.
     plan: Option<Arc<DrawPlan>>,
+    /// The near pipes of the cells that plan draws close up, by cell (VR-04).
+    near: HashMap<usize, NearBuffers>,
+}
+
+/// The near pipes of one cell on the device, and the mesh they were uploaded from.
+struct NearBuffers {
+    mesh: Arc<NearMesh>,
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+}
+
+impl NearBuffers {
+    fn upload(device: &wgpu::Device, queue: &wgpu::Queue, mesh: &Arc<NearMesh>) -> NearBuffers {
+        let buffer = |label: &str, data: &[u8], usage: wgpu::BufferUsages| {
+            let b = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size: (data.len() as u64).max(4),
+                usage: usage | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            queue.write_buffer(&b, 0, data);
+            b
+        };
+        NearBuffers {
+            mesh: Arc::clone(mesh),
+            vertices: buffer(
+                "redes-3d-cerca-vertices",
+                &mesh.vertices,
+                wgpu::BufferUsages::VERTEX,
+            ),
+            indices: buffer(
+                "redes-3d-cerca-indices",
+                &mesh.indices,
+                wgpu::BufferUsages::INDEX,
+            ),
+        }
+    }
 }
 
 /// The ground's three ways of drawing: plain, cut by the works window, and the translucent
@@ -834,6 +885,8 @@ pub struct Compositor3d {
     surfaces: Vec<SurfaceTiles>,
     /// A visible surface other than the reference is still building its pyramid.
     waiting_for_surface: bool,
+    /// The plan last drawn left cells waiting for their near pipes: the next frame plans again.
+    waiting_for_near_cells: bool,
     works_style: WorksStyle,
     contour_lift: f32,
     streaming: Streaming,
@@ -937,6 +990,7 @@ impl Compositor3d {
             photo: None,
             surfaces: Vec::new(),
             waiting_for_surface: false,
+            waiting_for_near_cells: false,
             works_style: WorksStyle::default(),
             contour_lift: 0.0,
             streaming,
@@ -1194,6 +1248,7 @@ impl Compositor3d {
             instances,
             instance_capacity,
             plan: None,
+            near: HashMap::new(),
         });
     }
 
@@ -1425,7 +1480,14 @@ impl Compositor3d {
         self.contours.as_ref()
     }
 
-    pub(crate) fn upload_plan(&mut self, queue: &wgpu::Queue, plan: &Arc<DrawPlan>) {
+    /// Puts a new plan on the device: its instances, and the near pipes of the cells it draws
+    /// close up that are not there yet. The near pipes of a cell it no longer draws are let go.
+    pub(crate) fn upload_plan(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        plan: &Arc<DrawPlan>,
+    ) {
         let Some(b) = self.resources.as_mut().and_then(|r| r.scene.as_mut()) else {
             return;
         };
@@ -1434,7 +1496,24 @@ impl Compositor3d {
         }
         let n = plan.instances.len().min(b.instance_capacity as usize);
         queue.write_buffer(&b.instances, 0, &plan.instances[..n]);
+        let drawn = |cell: usize, mesh: &Arc<NearMesh>| {
+            let same = plan.near_draws.iter().find(|d| d.cell == cell);
+            same.is_some_and(|d| Arc::ptr_eq(&d.mesh, mesh))
+        };
+        b.near.retain(|cell, held| drawn(*cell, &held.mesh));
+        for d in &plan.near_draws {
+            b.near
+                .entry(d.cell)
+                .or_insert_with(|| NearBuffers::upload(device, queue, &d.mesh));
+        }
         b.plan = Some(Arc::clone(plan));
+    }
+
+    /// Cells whose near pipes are on the device now.
+    #[cfg(test)]
+    pub(crate) fn near_cells_uploaded(&self) -> usize {
+        let scene = self.resources.as_ref().and_then(|r| r.scene.as_ref());
+        scene.map_or(0, |b| b.near.len())
     }
 
     /// The device limit is only known here: a lower one rebuilds the scene with that budget.
@@ -1466,10 +1545,21 @@ impl Compositor<crate::State> for Compositor3d {
         // La geometría la mantiene el estado de la app; el compositor solo la consume: el `Arc`
         // de la escena viene solo si hay una generación nueva que subir (F14-03).
         let geom = f.rt.state.geom.clone();
-        let Ok(snap) = geom.lock().map(|g| g.take(self.uploaded_generation)) else {
+        // A capture is one frame: every near cell is built before it. The window builds a share
+        // per frame, and only after it has drawn the plan that left cells waiting.
+        let capture = self.streaming == Streaming::Immediate;
+        let waiting = self.waiting_for_near_cells;
+        let taken = geom.lock().map(|mut g| {
+            if capture || waiting {
+                g.build_waiting_near_cells(capture);
+            }
+            g.take(self.uploaded_generation)
+        });
+        let Ok(snap) = taken else {
             self.draw_ui(f, lit);
             return;
         };
+        self.waiting_for_near_cells = snap.plan.near_pending > 0;
         if snap.generation == 0 {
             self.draw_ui(f, lit);
             return;
@@ -1484,7 +1574,7 @@ impl Compositor<crate::State> for Compositor3d {
             self.upload_scene(device, queue, scene);
             self.uploaded_generation = snap.generation;
         }
-        self.upload_plan(queue, &snap.plan);
+        self.upload_plan(device, queue, &snap.plan);
         self.prepare_terrain(
             device,
             queue,
@@ -1585,6 +1675,7 @@ impl Compositor<crate::State> for Compositor3d {
         self.adapter_just_found
             || self.waiting_for_pyramid
             || self.waiting_for_surface
+            || self.waiting_for_near_cells
             || self.tiles.as_ref().is_some_and(TerrainTiles::busy)
             || self.surfaces.iter().any(|s| s.tiles().busy())
             || self.contours.as_ref().is_some_and(ContourTiles::busy)
@@ -1782,6 +1873,7 @@ impl Compositor3d {
             pass.set_vertex_buffer(0, b.vertices.slice(..));
             pass.set_index_buffer(b.indices.slice(..), wgpu::IndexFormat::Uint32);
             draw_plan(&mut pass, b, plan);
+            draw_near_cells(&mut pass, b, plan);
         }
         if let Some(contours) = &self.contours {
             pass.set_pipeline(&r.contour_pipeline);
@@ -2226,6 +2318,24 @@ fn draw_plan(pass: &mut wgpu::RenderPass<'_>, b: &SceneBuffers, plan: &DrawPlan)
     }
 }
 
+/// The near pipes of the cells the plan draws close up, each from its own buffers with the
+/// identity instance (the plan's first). A cell whose pipes are not on the device is skipped.
+fn draw_near_cells(pass: &mut wgpu::RenderPass<'_>, b: &SceneBuffers, plan: &DrawPlan) {
+    let identity = INSTANCE_BYTES as u64;
+    if plan.near_draws.is_empty() || identity > b.instance_capacity {
+        return;
+    }
+    pass.set_vertex_buffer(1, b.instances.slice(0..identity));
+    for d in &plan.near_draws {
+        let Some(near) = b.near.get(&d.cell) else {
+            continue;
+        };
+        pass.set_vertex_buffer(0, near.vertices.slice(..));
+        pass.set_index_buffer(near.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..near.mesh.index_count(), 0, 0..1);
+    }
+}
+
 pub(crate) fn bytemap(v: &[f32]) -> &[u8] {
     // Seguro: f32 tiene alineación 4 y el buffer es un uniforme de floats.
     unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }
@@ -2453,6 +2563,161 @@ mod tests {
 
         g.load(&p, Layers::default());
         assert!(g.take(uploaded).upload.is_some(), "a new scene is uploaded");
+    }
+
+    /// The comb network of the bench with `links` pipes, imported as a plan.
+    fn comb_network(links: usize) -> redes_core::api::Project {
+        use redes_core::api::{self, demos};
+        let mut p = api::Project::new("Peine", demos::SITE_CRS);
+        let plan = demos::bench_network_plan(links);
+        let sources = api::FuentesMemoria::new().con("peine.json", plan);
+        let import = api::Comando::ImportarPlan {
+            archivo: api::ImportedFile::at("peine.json"),
+            crs: Default::default(),
+            sin_terrazas: false,
+        };
+        api::aplicar_con(&mut p, import, &sources).unwrap();
+        p
+    }
+
+    /// VR-04, CA-04: a camera close to many cells does not get all their near pipes in one plan.
+    /// The window asks for a share more with each frame, and a capture, which is one frame, for
+    /// all of them before it; with none waiting nothing is planned again.
+    #[test]
+    fn ca04_near_pipes_come_a_share_per_frame_and_all_at_once_for_a_capture() {
+        let p = comb_network(2_000);
+        let centre = p.bbox().center();
+        let cam = redes_core::api::escena::Camera {
+            viewport: [900.0, 600.0],
+            target: [centre.x - p.origin.x, centre.y - p.origin.y, p.z_range().0],
+            distance: 8_000.0,
+            elevation: 89.0,
+            ..Default::default()
+        };
+        // Fine enough that every cell in view wants its near pipes, with room for them all.
+        let fine = crate::detail::TerrainDetail {
+            triangle_budget: usize::MAX,
+            tolerance_px: 0.00015,
+        };
+        let mut g = Geometry {
+            detail: fine,
+            ..Default::default()
+        };
+        g.load(&p, Layers::default());
+        g.set_camera(&cam);
+        let first = g.plan.clone();
+        assert!(first.near_pending > 0, "one plan built every near cell");
+        assert!(
+            !first.near_draws.is_empty(),
+            "and the first plan brings some"
+        );
+
+        g.build_waiting_near_cells(false);
+        let second = g.plan.clone();
+        assert!(second.near_draws.len() > first.near_draws.len());
+        assert!(second.near_pending > 0 && second.near_pending < first.near_pending);
+
+        g.build_waiting_near_cells(true);
+        let settled = g.plan.clone();
+        assert_eq!(settled.near_pending, 0);
+        assert_eq!(
+            settled.near_draws.len(),
+            first.near_draws.len() + first.near_pending
+        );
+        g.build_waiting_near_cells(true);
+        g.build_waiting_near_cells(false);
+        assert!(
+            std::sync::Arc::ptr_eq(&settled, &g.plan),
+            "with no cell waiting the plan stays"
+        );
+
+        g.load(&p, Layers::default());
+        assert!(g.plan.near_pending > 0, "a new scene builds its own");
+    }
+
+    /// The unbaked chain with the camera of `--scene validar --objeto VL-110 --distancia 2.5`.
+    fn chain_close_to_the_valve() -> Geometry {
+        let p = redes_core::api::demos::cadena().unwrap();
+        let valve = p.node_by_code("VL-110").unwrap();
+        let cam = redes_core::api::escena::Camera {
+            viewport: [SIDE as f32, SIDE as f32],
+            target: [
+                valve.pos.x - p.origin.x,
+                valve.pos.y - p.origin.y,
+                valve.z_invert,
+            ],
+            distance: 2.5,
+            ..Default::default()
+        };
+        let mut g = Geometry::default();
+        g.load(&p, Layers::default());
+        g.set_camera(&cam);
+        g
+    }
+
+    /// VR-04, CA-01: the near pipes a plan brings reach the device once, are drawn (the frame
+    /// differs from the one without them) and are let go with the plan that stops drawing them.
+    #[test]
+    fn ca01_the_near_pipes_of_a_plan_are_uploaded_drawn_and_let_go() {
+        let mut g = chain_close_to_the_valve();
+        let close = g.plan.clone();
+        assert!(!close.near_draws.is_empty(), "the close camera draws near");
+        assert_eq!(close.near_pending, 0);
+        let Some((device, queue)) = software_device() else {
+            return;
+        };
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let mut c = super::Compositor3d::with_streaming(crate::terrain_gpu::Streaming::Immediate);
+        c.ensure(&device, &queue, (SIDE, SIDE), format);
+        c.upload_scene(&device, &queue, &g.scene);
+        let view = g.view();
+        let frame = |c: &mut super::Compositor3d, plan: &std::sync::Arc<super::DrawPlan>| {
+            let texture = square_target(&device, format);
+            let target = texture.create_view(&Default::default());
+            c.upload_plan(&device, &queue, plan);
+            let mut encoder = device.create_command_encoder(&Default::default());
+            c.draw_scene(
+                &queue,
+                &mut encoder,
+                &target,
+                [0, 0, SIDE, SIDE],
+                &view,
+                plan,
+            );
+            read_back(&device, &queue, encoder, &texture).expect("the frame")
+        };
+        let with_near = frame(&mut c, &close);
+        assert_eq!(c.near_cells_uploaded(), close.near_draws.len());
+
+        let mut bare = (*close).clone();
+        bare.near_draws.clear();
+        let without_near = frame(&mut c, &std::sync::Arc::new(bare));
+        assert_eq!(
+            c.near_cells_uploaded(),
+            0,
+            "a plan without them lets them go"
+        );
+        let differing = with_near
+            .iter()
+            .zip(&without_near)
+            .filter(|(a, b)| a != b)
+            .count();
+        assert!(
+            differing > (SIDE * SIDE / 100) as usize,
+            "the near pipes change {differing} pixels"
+        );
+
+        frame(&mut c, &close);
+        assert_eq!(c.near_cells_uploaded(), close.near_draws.len());
+        let mut cam_far = redes_core::api::escena::Camera {
+            viewport: [SIDE as f32, SIDE as f32],
+            ..Default::default()
+        };
+        cam_far.fit(&redes_core::api::demos::cadena().unwrap());
+        g.set_camera(&cam_far);
+        assert!(g.plan.near_draws.is_empty(), "the whole chain draws none");
+        frame(&mut c, &g.plan.clone());
+        assert_eq!(c.near_cells_uploaded(), 0);
     }
 
     /// Vertical exaggeration lives in the matrix, not in the vertices: the same point with the

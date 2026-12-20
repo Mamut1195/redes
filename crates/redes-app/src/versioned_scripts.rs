@@ -23,6 +23,9 @@ enum Demo {
     /// The versioned chain demo with VL-111 pinned to the official flanged valve, as
     /// `demos/vista-de-cerca.app.json` prepares it.
     PinnedChain,
+    /// `redes proyecto cadena`: the chain without baking, drawn with its fallback pieces, without
+    /// its terrain as `demos/respaldo-visual.app.json` records it.
+    UnbakedChain,
 }
 
 /// A versioned walkthrough and how it is recorded: its project and its `--scene`.
@@ -65,6 +68,13 @@ const WALKTHROUGHS: &[Walkthrough] = &[
         file: "demos/vista-de-cerca.guion.json",
         demo: Demo::PinnedChain,
         scene: "iso",
+    },
+    // Recorded with `--scene validar` on VL-108's notice, which only the command line chooses: the
+    // findings list it opens is there after any validation, and each later step is a search.
+    Walkthrough {
+        file: "demos/respaldo-visual.guion.json",
+        demo: Demo::UnbakedChain,
+        scene: "validar",
     },
 ];
 
@@ -201,12 +211,23 @@ fn pinned_chain() -> State {
     st
 }
 
+/// `demos/respaldo-visual.app.json`'s project: the chain `redes proyecto cadena` writes, without
+/// baking, with the terrain as the demo's options leave it at launch.
+fn unbaked_chain() -> State {
+    let mut st = State::open(api::demos::cadena().unwrap(), None, None);
+    st.layers.terreno = !demo_options(BACKUP_DEMO)
+        .iter()
+        .any(|o| o == "--sin-terreno");
+    st
+}
+
 fn window_over(w: &Walkthrough) -> Runtime<State> {
     let mut st = match w.demo {
         Demo::Town => State::open(api::demos::project().unwrap(), None, None),
         Demo::City => State::open(api::demos::ciudad().unwrap(), None, None),
         Demo::Rescued => rescued_town(),
         Demo::PinnedChain => pinned_chain(),
+        Demo::UnbakedChain => unbaked_chain(),
     };
     let (_, setup) = snapshot_scenes::SCENES
         .iter()
@@ -366,9 +387,9 @@ fn every_versioned_walkthrough_finds_each_key_it_presses() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// The options `demos/vista-de-cerca.app.json` records with, as the app reads them.
-fn options_of_the_close_view_demo() -> Vec<String> {
-    let manifest: Value = serde_json::from_str(&read("demos/vista-de-cerca.app.json")).unwrap();
+/// The options a demo's manifest records with, as the app reads them.
+fn demo_options(manifest: &str) -> Vec<String> {
+    let manifest: Value = serde_json::from_str(&read(manifest)).unwrap();
     manifest["opciones"]
         .as_array()
         .unwrap()
@@ -377,13 +398,19 @@ fn options_of_the_close_view_demo() -> Vec<String> {
         .collect()
 }
 
+/// The options `demos/vista-de-cerca.app.json` records with, as the app reads them.
+fn options_of_the_close_view_demo() -> Vec<String> {
+    demo_options("demos/vista-de-cerca.app.json")
+}
+
 /// The pinned chain at the shot the demo opens on: `--scene validar` with its options.
 fn close_view_window() -> Runtime<State> {
-    let mut st = pinned_chain();
-    crate::validacion::escena(
-        &mut st,
-        &crate::validacion::Shot::from_args(&options_of_the_close_view_demo()),
-    );
+    window_at_the_shot(pinned_chain(), &options_of_the_close_view_demo())
+}
+
+/// `st` at the shot of `--scene validar` with `options`, in a window of the size the demos record.
+fn window_at_the_shot(mut st: State, options: &[String]) -> Runtime<State> {
+    crate::validacion::escena(&mut st, &crate::validacion::Shot::from_args(options));
     let mut rt = Runtime::new(
         st,
         view,
@@ -505,6 +532,164 @@ fn feature_vista_de_cerca_the_pinned_valve_sits_on_its_pipes_and_a_click_picks_w
     step(&mut rt, 14);
     assert_eq!(rt.state.sel.as_deref(), Some("CL-403"), "the link's run");
     assert_eq!(events.len(), 15);
+}
+
+/// The manifest of the fallback pieces' demo (`scripts/demo.ps1 respaldo-visual`).
+const BACKUP_DEMO: &str = "demos/respaldo-visual.app.json";
+
+/// The texts of the drawing notes the inspector shows.
+fn drawing_notes(rt: &Runtime<State>) -> Vec<String> {
+    rt.elements()
+        .into_iter()
+        .filter(|e| {
+            e.key
+                .as_deref()
+                .is_some_and(|k| k.starts_with("dibujo-nota-"))
+        })
+        .filter_map(|e| e.text)
+        .collect()
+}
+
+/// The `cambio_direccion` notice of VL-108 in a report: a valve in a turn without an elbow (D150).
+fn is_the_notice_of_vl108(h: &Value) -> bool {
+    h["regla"] == "cambio_direccion" && h["severidad"] == "aviso" && h["objetos"][0] == "VL-108"
+}
+
+/// The feature test of the fallback pieces (VR-04 to VR-07, D150, D151;
+/// `demos/respaldo-visual.app.json` and `demos/respaldo-visual-cli.tape`): the unbaked chain opens
+/// on Validar's `cambio_direccion` notice of VL-108, a valve in a turn without an elbow, which the
+/// findings list shows first (CA-10); its side pipe carries the amber mark and the drawing note says
+/// which pipe comes in from the side and why (CA-13), then in plan; the search goes to VL-110 up
+/// close (CA-03), to the tee AX-002, the bend AX-001 and TB-003 with its turn (CA-08), and to RJ-002
+/// in plan, whose note says that CL-307 comes in downstream of the screen (CA-17, CA-18). The CLI
+/// gives the notice with `redes validar --solo cambio_direccion`, its threshold, its source and
+/// `ok:true`, without saving (CA-10).
+#[test]
+fn feature_respaldo_visual_the_unbaked_chain_is_drawn_for_review() {
+    let json: Value = serde_json::from_str(&read("demos/respaldo-visual.guion.json")).unwrap();
+    let events = script_events(&json).unwrap();
+    let mut rt = window_at_the_shot(unbaked_chain(), &demo_options(BACKUP_DEMO));
+    assert!(!rt.state.layers.terreno, "--sin-terreno");
+    let chosen = rt.state.validacion.chosen.expect("it opens on a finding");
+    let finding = &rt.state.validacion.informe.as_ref().unwrap().hallazgos[chosen];
+    assert_eq!(
+        (finding.regla.as_str(), finding.severidad),
+        ("cambio_direccion", api::validar::Severidad::Aviso)
+    );
+    assert_eq!(finding.objetos.first().map(String::as_str), Some("VL-108"));
+    assert_eq!(rt.state.sel.as_deref(), Some("VL-108"));
+
+    let side_marks: Vec<String> = rt
+        .elements()
+        .into_iter()
+        .filter_map(|e| e.key)
+        .filter(|k| k.starts_with(crate::side_pipe_mark::KEY_PREFIX))
+        .collect();
+    let notes = drawing_notes(&rt);
+    let side_note = notes
+        .iter()
+        .find(|n| n.contains("entra de costado"))
+        .unwrap_or_else(|| panic!("VL-108's note: {notes:?}"));
+    assert!(
+        side_note.contains("la válvula es recta y el diseño no trae codo (D150)"),
+        "{side_note}"
+    );
+    assert!(
+        side_marks.iter().any(|k| {
+            let pipe = &k[crate::side_pipe_mark::KEY_PREFIX.len()..];
+            side_note.contains(&format!("el tramo {pipe} entra de costado"))
+        }),
+        "the amber mark is on the pipe the note names: {side_marks:?} / {side_note}"
+    );
+
+    let step = |rt: &mut Runtime<State>, i: usize| {
+        let failures = replay(rt, &events[i..=i]);
+        assert!(failures.is_empty(), "event {i}: {failures:?}");
+    };
+    step(&mut rt, 0);
+    step(&mut rt, 1);
+    let first_row = rt.elements().into_iter().filter_map(|e| e.key).find(|k| {
+        k.strip_prefix("hallazgo-")
+            .is_some_and(|i| i.parse::<usize>().is_ok())
+    });
+    assert_eq!(
+        first_row,
+        Some(format!("hallazgo-{chosen}")),
+        "the findings list shows VL-108's notice first"
+    );
+    step(&mut rt, 2);
+    assert!(rt.find(&format!("hallazgo-{chosen}")).is_none(), "folded");
+    step(&mut rt, 3);
+    step(&mut rt, 4);
+    assert!(rt.state.cam.elevation > 80.0, "VL-108 in plan");
+
+    let mut at = 5;
+    for code in ["VL-110", "AX-002", "AX-001", "TB-003", "RJ-002"] {
+        for i in at..at + 3 {
+            step(&mut rt, i);
+        }
+        at += 3;
+        assert_eq!(rt.state.sel.as_deref(), Some(code), "the search for {code}");
+    }
+    step(&mut rt, 20);
+    assert!(rt.state.cam.elevation > 80.0, "RJ-002 in plan");
+    let notes = drawing_notes(&rt);
+    assert!(
+        notes.iter().any(|n| n.contains(
+            "el colector CL-307 entra aguas abajo de la reja: el agua que trae no cruza las barras"
+        )),
+        "{notes:?}"
+    );
+    assert_eq!(events.len(), 21);
+
+    let project = crate::scratch::scratch_dir("demo_respaldo_visual").join("cadena.redes");
+    api::guardar(&api::demos::cadena().unwrap(), &project).unwrap();
+    let before = std::fs::read(&project).unwrap();
+    let out = std::process::Command::new(crate::cli_equals_app::redes_binary())
+        .arg("-p")
+        .arg(&project)
+        .args(["validar", "--solo", "cambio_direccion"])
+        .env_remove("REDES_PROJECT")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let envelope: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(envelope["ok"], true);
+    let findings = envelope["data"]["hallazgos"].as_array().unwrap();
+    let notice = findings
+        .iter()
+        .find(|h| is_the_notice_of_vl108(h))
+        .unwrap_or_else(|| panic!("VL-108's notice: {findings:?}"));
+    assert_eq!(notice["objetos"].as_array().unwrap().len(), 3, "{notice}");
+    assert!(
+        (notice["medido"].as_f64().unwrap() - 90.0).abs() <= 0.1,
+        "{notice}"
+    );
+    assert_eq!(
+        (notice["umbral"].as_f64(), notice["unidad"].as_str()),
+        (Some(0.5), Some("°"))
+    );
+    assert_eq!(
+        notice["fuente_umbral"],
+        "referencia de Redes, no norma: una válvula es una pieza recta (D150)"
+    );
+    assert!(
+        !findings.iter().any(|h| h["severidad"] == "no_evaluable"
+            && h["objetos"][0]
+                .as_str()
+                .is_some_and(|c| c.starts_with("VL-"))),
+        "no valve is left as not judged"
+    );
+    assert_eq!(
+        std::fs::read(&project).unwrap(),
+        before,
+        "validar does not save"
+    );
+    let _ = std::fs::remove_dir_all(project.parent().unwrap());
 }
 
 /// A script added to the repo is replayed too: it needs its row in [`WALKTHROUGHS`].

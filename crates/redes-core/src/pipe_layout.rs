@@ -436,7 +436,11 @@ pub fn wall_offset(p: &Project, link: &Link, node: ElementId, anchors: &NodeAnch
     named_after_link
         .or_else(|| by_name.and_then(|by_name| port_anchor_offset(p, link, node, by_name)))
         .or_else(|| by_name.and_then(|by_name| kind_anchor_offset(link, node, by_name)))
-        .unwrap_or_else(|| p.node(node).map(fallback_wall_offset).unwrap_or(0.4))
+        .unwrap_or_else(|| {
+            p.node(node)
+                .map(|n| fallback_wall_offset(p, n, link))
+                .unwrap_or(0.4)
+        })
 }
 
 /// A piece the user modelled names its pipe anchors by kind, not by pipe (F6-08). The kinds are
@@ -480,15 +484,55 @@ fn port_anchor_offset(
     by_name.get(&port.name).map(plan_distance)
 }
 
-/// Without a baked piece the pipe stops at the edge of a chamber's fallback piece. A fitting, a
-/// valve, a cock or a hydrant has no wall: the pipe runs to its centre and the piece covers the
-/// joint (RD-M10b: the cock too).
-fn fallback_wall_offset(n: &crate::model::Node) -> f64 {
+/// Without a baked piece the pipe stops at the edge of a chamber's fallback piece, and at the mouth
+/// of its leg of a fitting's when it runs along one (VR-05). A valve, a cock or a hydrant has no
+/// wall: the pipe runs to its centre and the piece covers the joint (RD-M10b: the cock too), as it
+/// does into a fitting drawn as the «sin dato» symbol or along none of its legs, or so steeply that
+/// its end would leave the leg (see [`rises_off_its_leg`]). A screen's pipe stops at the outer face
+/// of its channel (VR-07): half the channel's length along it, a wall from the side; without a
+/// channel (its recipe gives no length, B3 of r1), at its edge as before VR-07.
+fn fallback_wall_offset(p: &Project, n: &crate::model::Node, link: &Link) -> f64 {
     use crate::family_key::Family;
+    use crate::piece_inputs::{
+        connected_pipes, fallback_fitting_mouth_m, pipe_direction_at, screen_channel_mouth_m,
+    };
+    let chamber_edge = || n.drawing_diameter_m() * 0.5 + FALLBACK_WALL_GAP_M;
     match Family::of(&n.family) {
-        Some(Family::Fitting | Family::Valve | Family::Cock | Family::Hydrant) => 0.0,
-        _ => n.drawing_diameter_m() * 0.5 + FALLBACK_WALL_GAP_M,
+        Some(Family::Screen) => {
+            screen_channel_mouth_m(n, connected_pipes(p, n), pipe_direction_at(link, n.id))
+                .unwrap_or_else(chamber_edge)
+        }
+        Some(Family::Fitting) => {
+            let toward = pipe_direction_at(link, n.id);
+            fallback_fitting_mouth_m(n, connected_pipes(p, n), toward)
+                .filter(|&mouth| !rises_off_its_leg(link, n.id, mouth))
+                .unwrap_or(0.0)
+        }
+        Some(Family::Valve | Family::Cock | Family::Hydrant) => 0.0,
+        _ => chamber_edge(),
     }
+}
+
+/// Whether `link`, trimmed at the mouth `mouth_m` (plan) of its fitting's leg, would rise or fall
+/// there more than its outer diameter (VR-05, ADV2-01 and ADV2-02): its end would then be off the
+/// leg, which is level and at least as thick as the pipe (`parts::FITTING_BODY_OVER_PIPE`), by more
+/// than its radius. A riser that leans a little in plan (0.45 m up a DN 110 bend's riser) and a
+/// pipe at 100 % (0.24 m over a DN 110 union's mouth) run to the centre instead, as a riser
+/// straight up does; a DN 110 at 30 % (0.07 m) still stops at the mouth.
+fn rises_off_its_leg(link: &Link, node: ElementId, mouth_m: f64) -> bool {
+    let path = &link.path;
+    let (end, next) = if link.from == node {
+        (path.first(), path.get(1))
+    } else {
+        (
+            path.last(),
+            path.len().checked_sub(2).and_then(|i| path.get(i)),
+        )
+    };
+    let (Some(&end), Some(&next)) = (end, next) else {
+        return false;
+    };
+    (trimmed_end(end, next, mouth_m).z - end.z).abs() > link.diametro_exterior_m()
 }
 
 /// The axis of a link as drawn (UTM, real elevations): the declared path moved from its reference
@@ -517,6 +561,37 @@ pub fn drawn_axis_local(p: &Project, link: &Link, anchors: &NodeAnchors) -> Vec<
         .collect()
 }
 
+/// The inner vertices of a drawn axis (indices into `axis`) that a ball joint caps (VR-05): where
+/// the pipe turns, in space, more than 0.5° (`routing::STRAIGHT_DEG`, the same «runs straight» as
+/// `cambio_direccion`). Without it the two straight pipes leave a mitre open there. Drawing only:
+/// the callers leave out the links laid with a baked segment, whose pieces draw the bend.
+/// A repeated vertex counts once, as for the rule (ADV-04-02): its joint goes on the first copy.
+pub fn ball_joint_vertices(axis: &[P3]) -> impl Iterator<Item = usize> + use<> {
+    let leg = |from: P3, to: P3| [to.x - from.x, to.y - from.y, to.z - from.z];
+    let mut distinct: Vec<usize> = Vec::with_capacity(axis.len());
+    for (i, q) in axis.iter().enumerate() {
+        let repeated = distinct.last().is_some_and(|&last| {
+            let d = leg(axis[last], *q);
+            (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() <= SAME_POINT_M
+        });
+        if !repeated {
+            distinct.push(i);
+        }
+    }
+    let joints: Vec<usize> = distinct
+        .windows(3)
+        .filter_map(|w| {
+            let [a, b, c] = [w[0], w[1], w[2]].map(|i| axis[i]);
+            let turn_deg = crate::routing::angle_between(leg(a, b), leg(b, c));
+            (!crate::routing::runs_straight(turn_deg)).then_some(w[1])
+        })
+        .collect();
+    joints.into_iter()
+}
+
+/// Two vertices of an axis closer than this are one (the tolerance of the rule's repeated points).
+const SAME_POINT_M: f64 = 1e-6;
+
 /// Moves the first and last vertex of a polyline inwards by a plan distance, so the pipe is born
 /// and dies at the node wall instead of crossing the node.
 pub fn trim_ends(pts: &mut [P3], r0: f64, r1: f64) {
@@ -524,22 +599,97 @@ pub fn trim_ends(pts: &mut [P3], r0: f64, r1: f64) {
         return;
     }
     let n = pts.len();
-    let towards = |from: P3, to: P3, r: f64| {
-        let d = from.p2().dist(to.p2()).max(1e-6);
-        let t = (r / d).min(MAX_TRIM_SHARE);
-        P3::new(
-            from.x + (to.x - from.x) * t,
-            from.y + (to.y - from.y) * t,
-            from.z + (to.z - from.z) * t,
-        )
-    };
-    pts[0] = towards(pts[0], pts[1], r0);
-    pts[n - 1] = towards(pts[n - 1], pts[n - 2], r1);
+    pts[0] = trimmed_end(pts[0], pts[1], r0);
+    pts[n - 1] = trimmed_end(pts[n - 1], pts[n - 2], r1);
+}
+
+/// `end` moved toward `next` by a plan distance `r`, never past [`MAX_TRIM_SHARE`] of the run.
+fn trimmed_end(end: P3, next: P3, r: f64) -> P3 {
+    let d = end.p2().dist(next.p2()).max(1e-6);
+    let t = (r / d).min(MAX_TRIM_SHARE);
+    P3::new(
+        end.x + (next.x - end.x) * t,
+        end.y + (next.y - end.y) * t,
+        end.z + (next.z - end.z) * t,
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An axis in UTM coordinates that leaves each inner vertex turned by the next angle: in plan
+    /// (degrees to the left) or, for a `true`, up in a vertical plane.
+    fn axis_turning(turns: &[(f64, bool)]) -> Vec<P3> {
+        let mut at = P3::new(712_345.678, 9_876_543.21, 2_510.0);
+        let (mut heading, mut slope) = (0.0f64, 0.0f64);
+        let mut axis = vec![at];
+        let step = |at: &mut P3, heading: f64, slope: f64| {
+            let (h, s) = (heading.to_radians(), slope.to_radians());
+            *at = P3::new(
+                at.x + 8.0 * s.cos() * h.cos(),
+                at.y + 8.0 * s.cos() * h.sin(),
+                at.z + 8.0 * s.sin(),
+            );
+        };
+        step(&mut at, heading, slope);
+        axis.push(at);
+        for (deg, vertical) in turns {
+            if *vertical {
+                slope += deg;
+            } else {
+                heading += deg;
+            }
+            step(&mut at, heading, slope);
+            axis.push(at);
+        }
+        axis
+    }
+
+    /// CA-07: a ball joint goes on the inner vertices that turn more than 0.5° (the «runs straight»
+    /// of `cambio_direccion`), in plan or in a vertical plane, and on no other: not at 0.5°, not
+    /// on a straight one, never on the ends.
+    #[test]
+    fn a_ball_joint_caps_only_the_vertices_that_turn_more_than_straight_on() {
+        let axis = axis_turning(&[
+            (0.5, false),
+            (0.51, false),
+            (0.0, false),
+            (30.0, false),
+            (-0.5, true),
+            (2.0, true),
+            (0.49, true),
+        ]);
+        let joints: Vec<usize> = ball_joint_vertices(&axis).collect();
+        assert_eq!(joints, vec![2, 4, 6]);
+        assert_eq!(crate::routing::STRAIGHT_DEG, 0.5);
+        assert_eq!(ball_joint_vertices(&axis[..2]).count(), 0);
+        assert_eq!(ball_joint_vertices(&[]).count(), 0);
+    }
+
+    /// ADV-04-02: a repeated vertex is one vertex, as for `cambio_direccion`: `[a, b, b, c]` turning
+    /// 45° at `b` gets one ball joint, on the first `b`, and never two spheres on one point.
+    #[test]
+    fn a_repeated_vertex_gets_one_ball_joint() {
+        let axis = axis_turning(&[(45.0, false)]);
+        let (a, b, c) = (axis[0], axis[1], axis[2]);
+        assert_eq!(ball_joint_vertices(&[a, b, c]).collect::<Vec<_>>(), vec![1]);
+        assert_eq!(
+            ball_joint_vertices(&[a, b, b, c]).collect::<Vec<_>>(),
+            vec![1]
+        );
+        assert_eq!(
+            ball_joint_vertices(&[a, b, b, b, c]).collect::<Vec<_>>(),
+            vec![1]
+        );
+        let straight = axis_turning(&[(0.0, false)]);
+        let (d, e, f) = (straight[0], straight[1], straight[2]);
+        assert_eq!(ball_joint_vertices(&[d, e, e, f]).count(), 0);
+        assert_eq!(
+            ball_joint_vertices(&[a, a, b, c, c]).collect::<Vec<_>>(),
+            vec![2]
+        );
+    }
 
     /// F20-07e: a baked pipe keeps the smooth normals of its round barrel.
     #[test]

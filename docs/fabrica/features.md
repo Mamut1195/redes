@@ -47,6 +47,7 @@ Archivos: `cli/` = `crates/redes-cli/tests/`, `app/` = `crates/redes-app/src/`, 
 | `capturas` (`--snap`, `--seleccion`, `--script`) | §3 | app | `app/snapshot_scenes.rs::an_unknown_or_missing_code_is_a_clear_error`, `app/versioned_scripts.rs::every_versioned_walkthrough_finds_each_key_it_presses`, `app/versioned_scripts.rs::the_search_walkthrough_presses_its_keys` | parcial: ninguna prueba corre el binario `redes-app --snap` |
 | `inspector` | §4 | app | `app/cli_equals_app.rs::the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli`, `app/main.rs::the_inspector_says_the_measured_lengths_are_grid_lengths`, `app/sheet_link.rs::the_inspector_names_the_sheet_of_a_manhole_and_its_status` | activo |
 | `piezas-de-respaldo` («sin dato», dibujo dicho) | §5 | app | solo `core/piezas_de_respaldo.rs::a_manhole_is_its_declared_inner_diameter_inside_with_its_wall_outside` | **pendiente** |
+| `respaldo-visual` (tubo de cerca en la GPU, accesorio con bocas y codo curvo, rótula, válvula en un quiebre en ámbar, reja en su canal) | §5, §6 | app + CLI | `app/versioned_scripts.rs::feature_respaldo_visual_the_unbaked_chain_is_drawn_for_review` (guion de la app y `redes validar --solo cambio_direccion` con el binario real), `core/respaldo_visual.rs` (CA-01…CA-23), `cli/respaldo_visual.rs` (CA-10, CA-13), `app/paridad/tests.rs::ca14_the_side_pipe_mark_has_its_row_and_the_note_is_objeto_ver` | activo, sin golden de imagen; demo `demos/respaldo-visual.app.json` y `demos/respaldo-visual-cli.tape` (VR-04…VR-07) |
 | `validar` | §6 | CLI + app | `cli/validar.rs::validar_es_un_informe_con_resumen_y_hallazgos`, `cli/validar.rs::each_finding_names_the_source_of_its_threshold`, `app/validacion.rs::validar_y_navegar_a_un_hallazgo` | activo; demo `demos/validar.tape` |
 | `cantidades` (y CSV) | §7 | CLI + app | `cli/contrato.rs::cantidades_publica_filas_y_totales`, `app/cli_equals_app.rs::the_cli_and_the_app_write_the_same_files` | activo; CSV con golden (`core/golden_exportaciones.rs::csv_de_cantidades_de_la_esperanza`) |
 | `despiece-y-peso` | §7 | CLI | `cli/pieza_propia.rs::a_declared_density_weighs_its_line_of_the_bill`, `cli/hornear.rs::cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback` | activo |
@@ -81,7 +82,7 @@ Archivos: `cli/` = `crates/redes-cli/tests/`, `app/` = `crates/redes-app/src/`, 
 | `proyecto-nuevo-y-demos` | §12.2, §14 | CLI | `cli/contrato.rs::un_proyecto_nuevo_se_crea_y_se_puede_leer`, `cli/contrato.rs::los_proyectos_de_demo_abren` | parcial: `proyecto plantilla` no lo corre ninguna prueba |
 | `paquete` | §14 | CLI | `cli/hornear_paquete.rs::the_packaged_binary_finds_its_recipes_and_bakes_from_the_cache_without_blender` | parcial: `scripts/empaquetar.ps1` no se prueba |
 
-Cuenta: 53 features; 45 activas (3 de ellas sin golden de imagen), 5 parciales y 3
+Cuenta: 54 features; 46 activas (4 de ellas sin golden de imagen), 5 parciales y 3
 pendientes.
 
 ## Cuál escribir primero
@@ -121,6 +122,12 @@ proyecto dañado, contrato roto), no por el tamaño de la feature.
 - `demos/paridad-cli-app.tape`: sobre una copia de la cadena con VL-111 fijada, la CLI lee lo que
   muestra la ventana (válvulas de agua, fichas de TB-112 y VL-111, aspecto del terreno y curvas,
   historial, colector por PZ-304) y el rescate que deja una ventana cerrada sin guardar, sin tocarlo.
+- `demos/respaldo-visual.app.json` con `demos/respaldo-visual.guion.json`: la cadena sin hornear
+  (`"proyecto": "cadena"`) a 2,5 m de VL-110, y por la búsqueda AX-002, AX-001, TB-003, VL-108 en ámbar
+  (también en planta) y RJ-002 en planta en su canal, y la lista de hallazgos hasta el aviso de VL-108;
+  `demos/respaldo-visual-cli.tape` (`scripts/demo.ps1 respaldo-visual-cli`) da el mismo aviso con
+  `redes validar --solo cambio_direccion` y la nota con `objeto ver`. Las dos partes las comprueba
+  `feature_respaldo_visual_…` en `versioned_scripts.rs`.
 
 `versioned_scripts.rs` recorre también `demos/`: todo `--script` necesita su fila en `WALKTHROUGHS`
 y se reproduce en `check`, teclas (`key`, con `cmd`) y texto (`type`) incluidos. El de `buscar` tiene

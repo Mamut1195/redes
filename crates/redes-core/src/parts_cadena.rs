@@ -384,27 +384,70 @@ pub(crate) fn bombeo(n: &Node, lod: u8) -> Vec<Parte> {
     ]
 }
 
-/// Reja o criba: marco rectangular y barras.
+/// Reja o criba de respaldo (VR-07): su tramo de canal, losa y dos muros del largo de la receta,
+/// con el marco y las barras atravesados al flujo (+X) e inclinados sobre la horizontal hacia aguas
+/// abajo, como los inclina la receta. Lo que el diseño no declara se dibuja con la proporción de
+/// antes ([`crate::piece_inputs::screen_channel`]); la vista gira el canal hacia sus tramos.
 pub(crate) fn reja(n: &Node, lod: u8) -> Vec<Parte> {
-    let ancho = m(n, "ancho", 1.2);
-    let alto = m(n, "altura", 1.4);
-    let mut marco = marco_rectangular(ancho, alto, 0.08, HIERRO);
-    marco = marco.mover([0.0, 0.0, alto * 0.5]);
+    reja_de(&crate::piece_inputs::screen_channel(n), lod)
+}
+
+/// [`reja`] dibujada como `screen`: sin el largo del canal (la receta no lo da, B3 de r1), el marco
+/// y las barras sin canal, como antes de VR-07.
+pub(crate) fn reja_de(screen: &crate::piece_inputs::ScreenChannel, lod: u8) -> Vec<Parte> {
+    let ancho = screen.width_m.value as f32;
+    let alto = screen.height_m.value as f32;
+    let pared = screen.wall_m.value as f32;
+    let canal = screen.length_m.map(|largo| {
+        let largo = largo as f32;
+        let losa = caja(largo, ancho + 2.0 * pared, pared, HORMIGON).mover([0.0, 0.0, -pared]);
+        let mut muros = crate::parts::Mesh::default();
+        for lado in [-1.0f32, 1.0] {
+            muros.extend(caja(largo, pared, alto, HORMIGON).mover([
+                0.0,
+                lado * (ancho + pared) * 0.5,
+                0.0,
+            ]));
+        }
+        [parte("losa_fondo", losa), parte("muros", muros)]
+    });
+    let run = screen.bar_run_m() as f32;
+    let radio_marco = crate::piece_inputs::SCREEN_FRAME_M as f32 * 0.5;
+    let eje = |y: f32| screen_bar_axis(run, alto, radio_marco, y);
+    let costado = ancho * 0.5 - radio_marco;
+    let mut marco = crate::parts::Mesh::default();
+    for y in [-costado, costado] {
+        let (pie, cabeza) = eje(y);
+        marco.extend(barra(pie, cabeza, radio_marco, 4, HIERRO));
+    }
+    let ((pie_izq, cabeza_izq), (pie_der, cabeza_der)) = (eje(-costado), eje(costado));
+    marco.extend(barra(pie_izq, pie_der, radio_marco, 4, HIERRO));
+    marco.extend(barra(cabeza_izq, cabeza_der, radio_marco, 4, HIERRO));
     let mut barras = crate::parts::Mesh::default();
-    let nb = entero(n, "numero_barras", 8).max(2);
     if lod >= 1 {
+        let nb = screen.bars;
         for k in 0..nb {
-            let x = -ancho * 0.5 + (k as f32 + 0.5) * ancho / nb as f32;
-            barras.extend(barra(
-                [x, 0.0, 0.05],
-                [x, 0.0, alto - 0.05],
-                0.02,
-                5,
-                HIERRO,
-            ));
+            let y = -ancho * 0.5 + (k as f32 + 0.5) * ancho / nb as f32;
+            let (pie, cabeza) = eje(y);
+            barras.extend(barra(pie, cabeza, 0.02, 5, HIERRO));
         }
     }
-    vec![parte("marco", marco), parte("barras", barras)]
+    canal
+        .into_iter()
+        .flatten()
+        .chain([parte("marco", marco), parte("barras", barras)])
+        .collect()
+}
+
+/// The axis of a bar of the fallback screen at `y` across the channel, `inset` inside the frame's
+/// bottom and top: its foot upstream (-X) by the floor and its head downstream (+X) by the top,
+/// `run` apart along the channel, as the recipe leans its bars (`build_plant_screen.py`, `bars`).
+pub(crate) fn screen_bar_axis(run: f32, alto: f32, inset: f32, y: f32) -> ([f32; 3], [f32; 3]) {
+    let along = |z: f32| -run * 0.5 + run * z / alto;
+    (
+        [along(inset), y, inset],
+        [along(alto - inset), y, alto - inset],
+    )
 }
 
 /// Compuerta: marco, hoja, husillo y volante.
@@ -644,4 +687,128 @@ pub(crate) fn grit_chamber(n: &Node, lod: u8) -> Vec<Parte> {
 /// Settler of a wastewater plant: with plates only when it is a lamella settler.
 pub(crate) fn sewage_settler(n: &Node, lod: u8) -> Vec<Parte> {
     sedimentador(n, lod, n.ty == "lamela")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::piece_inputs::{SCREEN_FRAME_M, screen_channel, screen_channel_length_m};
+
+    /// The fallback screen of the chain's wastewater plant: `ancho` 1.6 m, `altura` 1.2 m,
+    /// `inclinacion` 75°, `espesor_pared` 0.20 m.
+    fn rj002() -> Node {
+        let p = crate::demo_cadena::cadena().expect("the chain builds");
+        p.node_by_code("RJ-002").expect("the screen").clone()
+    }
+
+    fn vertices(parts: &[Parte], name: &str) -> Vec<[f32; 3]> {
+        let part = parts
+            .iter()
+            .find(|part| part.nombre == name)
+            .unwrap_or_else(|| panic!("the part {name}"));
+        part.mesh.tris.iter().flat_map(|t| t.p).collect()
+    }
+
+    /// Distance of `q` to the plane the bars lean in: it holds the across (Y) and the line from
+    /// the foot upstream to the head downstream, `inclination_deg` over the horizontal.
+    fn off_the_bars_plane(q: [f32; 3], run: f32, inclination_deg: f32) -> f32 {
+        let (sin, cos) = inclination_deg.to_radians().sin_cos();
+        ((q[0] + run * 0.5) * sin - q[2] * cos).abs()
+    }
+
+    /// CA-15, in the screen's own frame (the view turns it along its pipes): a channel 1.6 m wide
+    /// inside and as long as the recipe's channel, with walls of 0.20 m; the frame inside it; the
+    /// bars across the flow, at 75° ± 0.5° over the horizontal, their head downstream (+X) as the
+    /// recipe leans them.
+    #[test]
+    fn ca15_the_fallback_screen_stands_across_its_channel_leaning_downstream() {
+        let n = rj002();
+        let parts = reja(&n, 2);
+        let half_length = screen_channel_length_m().expect("the recipe gives it") as f32 * 0.5;
+        assert!(half_length > 0.0, "the recipe gives the channel's length");
+        let walls = vertices(&parts, "muros");
+        let inner = walls
+            .iter()
+            .map(|q| q[1].abs())
+            .fold(f32::INFINITY, f32::min);
+        let outer = walls.iter().map(|q| q[1].abs()).fold(0.0f32, f32::max);
+        assert!((inner - 0.8).abs() < 1e-4, "clear width 1.6 m: {inner}");
+        assert!((outer - 1.0).abs() < 1e-4, "walls of 0.20 m: {outer}");
+        for name in ["muros", "losa_fondo"] {
+            let along = vertices(&parts, name)
+                .iter()
+                .map(|q| q[0].abs())
+                .fold(0.0f32, f32::max);
+            assert!((along - half_length).abs() < 1e-4, "{name}: {along}");
+        }
+        for q in vertices(&parts, "marco") {
+            assert!(q[0].abs() <= half_length + 1e-4, "frame inside: {q:?}");
+            assert!(q[1].abs() <= 0.8 + 1e-4, "frame between the walls: {q:?}");
+            assert!(
+                (-1e-4..=1.2 + 1e-4).contains(&q[2]),
+                "frame over the floor: {q:?}"
+            );
+        }
+
+        let screen = screen_channel(&n);
+        let run = screen.bar_run_m() as f32;
+        let (foot, head) = screen_bar_axis(run, 1.2, SCREEN_FRAME_M as f32 * 0.5, 0.3);
+        assert_eq!(
+            (foot[1], head[1]),
+            (0.3, 0.3),
+            "a bar runs across, not along"
+        );
+        let rise = (head[2] - foot[2]).atan2(head[0] - foot[0]).to_degrees();
+        assert!(
+            (rise - 75.0).abs() <= 0.5,
+            "75° over the horizontal: {rise}"
+        );
+        assert!(
+            head[0] > foot[0],
+            "the head leans downstream, as the recipe's"
+        );
+
+        let bars = vertices(&parts, "barras");
+        assert!(!bars.is_empty());
+        for q in &bars {
+            let off = off_the_bars_plane(*q, run, 75.0);
+            assert!(
+                off <= 0.02 + 1e-3,
+                "a bar off the leaning plane by {off}: {q:?}"
+            );
+        }
+        let across = bars
+            .iter()
+            .map(|q| q[1])
+            .fold(0.0f32, |a, y| a.max(y.abs()));
+        assert!(across > 0.6, "the bars spread across the channel: {across}");
+        for q in vertices(&parts, "marco") {
+            assert!(off_the_bars_plane(q, run, 75.0) <= 0.04 + 1e-3, "{q:?}");
+        }
+    }
+
+    /// The simple level draws the channel and the frame, without the bars, as before VR-07.
+    #[test]
+    fn the_simple_level_of_the_screen_keeps_its_channel_and_frame() {
+        let parts = reja(&rj002(), 0);
+        for name in ["losa_fondo", "muros", "marco"] {
+            assert!(!vertices(&parts, name).is_empty(), "{name}");
+        }
+        assert!(vertices(&parts, "barras").is_empty());
+    }
+
+    /// B3 of r1: a recipe without the channel's length draws no channel (no floor or walls of
+    /// 0 m), only the frame and the bars, as before VR-07, and nothing in them is not finite.
+    #[test]
+    fn a_screen_without_the_channel_length_draws_its_frame_and_bars_without_a_channel() {
+        let screen = crate::piece_inputs::screen_channel_with(&rj002(), None);
+        let parts = reja_de(&screen, 2);
+        let names: Vec<&str> = parts.iter().map(|part| part.nombre).collect();
+        assert_eq!(names, ["marco", "barras"]);
+        for name in ["marco", "barras"] {
+            let at = vertices(&parts, name);
+            assert!(!at.is_empty(), "{name}");
+            assert!(at.iter().flatten().all(|v| v.is_finite()), "{name}");
+        }
+    }
 }

@@ -155,6 +155,8 @@ pub mod escena {
     pub use crate::parts::{Material, Mesh, Parte};
     pub use crate::piece_inputs::fallback_drawing_notes;
     pub use crate::pipe_layout::{PieceKind, PipePieces, PipeSegment, drawn_axis_local};
+    /// The amber marks of the pipes that come into a valve from the side (VR-06, D154).
+    pub use crate::routing::SidePipeMarks;
     pub use crate::section_plane::SectionPlane;
     pub use crate::seleccion::RejillaSeleccion;
     pub use crate::validar::drawing_notes;
@@ -162,6 +164,7 @@ pub mod escena {
         Camera, Etiqueta, Layers, ModelPiece, ModelPieces, NetworkLayer, Opciones, Prim,
         ReviewFilter, Scene, SurfaceOverlay, build, build_opts, build_with_library,
         distant_link_lines, etiquetas, filtered_node_marks, pieza_con_detalle, selection_frame_box,
+        side_pipe_marks,
     };
     pub use crate::works_footprints::footprints;
     pub use crate::works_window::{
@@ -174,7 +177,7 @@ pub mod escena {
         pub use crate::scene_lod::{Focus, SceneDetail, reduced_model};
         pub use crate::scene3d::{
             DrawPlan, GPU_BUDGET, INSTANCE_BYTES, LOD_BOX, LOD_FULL, LOD_SIMPLE, LodMemory,
-            PlacedModel, PlanOptions, Scene, VERTEX_BYTES, plan_with, px_per_metre,
+            NearMesh, PlacedModel, PlanOptions, Scene, VERTEX_BYTES, plan_with, px_per_metre,
         };
     }
 }

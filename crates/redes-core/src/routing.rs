@@ -17,11 +17,19 @@ use crate::model::{COTA_SOLERA, COTA_VERTICES, Link, Node, Project};
 use crate::pieces::{Piece, piece};
 
 /// Below this the pipe runs straight: a drawing kink, not a change of direction. It is the
-/// tolerance the catalogue uses to match a drawn elbow angle (F20-00c).
-const STRAIGHT_DEG: f64 = 0.5;
+/// tolerance the catalogue uses to match a drawn elbow angle (F20-00c), and the drawing caps with a
+/// ball joint only the vertices that turn more ([`runs_straight`], VR-05).
+pub(crate) const STRAIGHT_DEG: f64 = 0.5;
 
 /// Rounding of an angle measured on UTM coordinates (~1e-9°): 47° drawn is 47° plus noise.
 const ROUNDING_DEG: f64 = 1e-6;
+
+/// Whether a pipe that deflects `angle_deg` runs straight on: [`STRAIGHT_DEG`] or less, with the
+/// rounding of a measure on UTM coordinates (0.5° drawn measures 0.5° plus noise). The rule and
+/// the ball joints of the drawing (VR-05) tell a turn with it.
+pub(crate) fn runs_straight(angle_deg: f64) -> bool {
+    angle_deg <= STRAIGHT_DEG + ROUNDING_DEG
+}
 
 /// A change of direction of the drawn pipes: inside a link's path, or at a piece joining two.
 #[derive(Clone, Debug)]
@@ -117,23 +125,255 @@ pub fn turns(p: &Project) -> Vec<Turn<'_>> {
         }
     }
     for node in p.nodes.iter().filter(|n| !n.deleted && is_judged_piece(n)) {
-        let links: Vec<&Link> = p.tramos_de(node.id).collect();
-        let [a, b] = links.as_slice() else { continue };
-        let (Some(leg_a), Some(leg_b)) = (leg_at(a, node), leg_at(b, node)) else {
-            continue;
-        };
-        let heights = heights_are_data(a) && heights_are_data(b);
-        if let Some(turn) = turn_at(leg_a, leg_b, heights, vec![*a, *b], Some(node)) {
-            out.push(turn);
-        }
+        out.extend(piece_turn(p, node));
     }
     out
+}
+
+/// The turn of the two pipes of a piece exactly two reach, if they do not run straight on there.
+fn piece_turn<'a>(p: &'a Project, node: &'a Node) -> Option<Turn<'a>> {
+    let links: Vec<&Link> = p.tramos_de(node.id).collect();
+    let [a, b] = links.as_slice() else {
+        return None;
+    };
+    let (leg_a, leg_b) = (leg_at(a, node)?, leg_at(b, node)?);
+    let heights = heights_are_data(a) && heights_are_data(b);
+    turn_at(leg_a, leg_b, heights, vec![*a, *b], Some(node))
 }
 
 /// A fitting, or a straight piece with ports (a valve): the pipes may only turn at it as the
 /// catalogue allows.
 fn is_judged_piece(n: &Node) -> bool {
     Family::Fitting.is(&n.family) || matches!(piece(n), Some(Piece::Ports { straight: true, .. }))
+}
+
+/// A valve whose recipe draws a straight body with two ports: it never turns the pipe (D150).
+fn is_straight_valve(n: &Node) -> bool {
+    Family::Valve.is(&n.family) && matches!(piece(n), Some(Piece::Ports { straight: true, .. }))
+}
+
+/// Two pipes turning at a straight valve where the catalogue cannot judge the turn (D150, D-1 (a)
+/// of «Respaldo visual»): the valve is a straight piece and the design brings no elbow there.
+/// `validar` reports it as a notice, the view marks the pipe that comes in from the side and the
+/// valve's drawing notes say so; all three read it from here, so they never disagree.
+#[derive(Clone, Debug)]
+pub struct StraightPieceKink<'a> {
+    pub turn: Turn<'a>,
+    pub valve: &'a Node,
+    /// The pipe that arrives and the one that leaves, as the design declares their ends.
+    pub links: [&'a Link; 2],
+    /// The pipes of the turn not along the drawn axis of the valve in plan: both when neither is,
+    /// none when both are (a break of slope only, [`StraightPieceKink::is_slope_break`]).
+    pub side_links: Vec<&'a Link>,
+    /// What the catalogue lacked to tell whether a joint takes the turn.
+    pub missing: String,
+}
+
+impl StraightPieceKink<'_> {
+    /// Codes of the valve, the pipe that arrives and the one that leaves.
+    pub fn codes(&self) -> Vec<String> {
+        std::iter::once(self.valve.code.clone())
+            .chain(self.links.iter().map(|l| l.code.clone()))
+            .collect()
+    }
+
+    /// The codes of the pipes that come in from the side, as «TB-1» or «TB-1 y TB-2».
+    pub fn side_text(&self) -> String {
+        let codes: Vec<&str> = self.side_links.iter().map(|l| l.code.as_str()).collect();
+        codes.join(" y ")
+    }
+
+    /// Both pipes run along the body of the valve in plan and only the slope breaks there: no
+    /// pipe comes in from the side and the view marks none, but the valve still has its notice
+    /// and its note (D150, ADV-T1-02 of «Respaldo visual»).
+    pub fn is_slope_break(&self) -> bool {
+        self.side_links.is_empty()
+    }
+
+    /// The codes of the two pipes, as «TB-1 y TB-2».
+    pub fn links_text(&self) -> String {
+        format!("{} y {}", self.links[0].code, self.links[1].code)
+    }
+}
+
+/// [`StraightPieceKink`] of a turn and what the catalogue said of it: only a turn at a straight
+/// valve that the catalogue could not judge. A turn the catalogue judges (covered or not) is not
+/// one, whatever it said (D-1 (a)).
+pub fn straight_piece_kink<'a>(
+    p: &Project,
+    turn: &Turn<'a>,
+    verdict: &Verdict,
+) -> Option<StraightPieceKink<'a>> {
+    let Verdict::NotEvaluable(missing) = verdict else {
+        return None;
+    };
+    // A turn measured with a height that is not a number is no turn of D150 (FIA-08 of r0).
+    if !turn.angle_deg.is_finite() {
+        return None;
+    }
+    let valve = turn.fitting.filter(|n| is_straight_valve(n))?;
+    let [a, b] = turn.links.as_slice() else {
+        return None;
+    };
+    let links = in_flow_order(valve, a, b);
+    Some(StraightPieceKink {
+        turn: turn.clone(),
+        valve,
+        links,
+        side_links: side_links(p, valve, links),
+        missing: missing.clone(),
+    })
+}
+
+/// Every [`StraightPieceKink`] of the project, in the order of its nodes. Reads only the valves,
+/// so the scene can ask for it when it is built.
+pub fn straight_piece_kinks(p: &Project) -> Vec<StraightPieceKink<'_>> {
+    p.nodes
+        .iter()
+        .filter_map(|n| straight_piece_kink_at(p, n))
+        .collect()
+}
+
+/// The amber the view tints a pipe that comes into a valve from the side with (VR-06): the app's
+/// warning colour, `pending` of its dark theme (oklch 0.82 0.135 82), in linear light as the 3D
+/// pass and Rune read colours.
+pub const SIDE_PIPE_AMBER: [f32; 3] = [0.867, 0.496, 0.084];
+
+/// A pipe that comes into a valve from the side ([`StraightPieceKink::side_links`]), with which of
+/// its ends is at that valve.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SidePipeEnd {
+    pub link: crate::model::ElementId,
+    /// The valve is at the pipe's end (`to`), not at its start (`from`).
+    pub at_its_end: bool,
+}
+
+/// Which straight stretches of a pipe's drawn axis carry the mark: the first, the last or both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MarkedStretches {
+    pub first: bool,
+    pub last: bool,
+}
+
+impl MarkedStretches {
+    /// The stretches of the drawn `axis` that carry the mark: the first and the last with a
+    /// length, so a vertex repeated at the valve never leaves the amber on a stretch of 0 m that
+    /// is not seen (ADV-T1-04). The GPU and the painter ask it alike.
+    pub fn on_axis(self, axis: &[P3]) -> MarkedRuns {
+        let has_length = |i: &usize| {
+            let (a, b) = (axis[*i], axis[*i + 1]);
+            (b.x - a.x).hypot(b.y - a.y).hypot(b.z - a.z) > MIN_MARKED_STRETCH_M
+        };
+        let runs = 0..axis.len().saturating_sub(1);
+        MarkedRuns {
+            first: self.first.then(|| runs.clone().find(has_length)).flatten(),
+            last: self.last.then(|| runs.rev().find(has_length)).flatten(),
+        }
+    }
+}
+
+/// Below this length (m) a stretch of a drawn axis is a repeated vertex, not a stretch that is
+/// seen: the tolerance [`distinct_points`] drops a repeated point with.
+const MIN_MARKED_STRETCH_M: f64 = 1e-6;
+
+/// Which stretches of one drawn axis carry the amber mark ([`MarkedStretches::on_axis`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MarkedRuns {
+    first: Option<usize>,
+    last: Option<usize>,
+}
+
+impl MarkedRuns {
+    /// Whether the stretch `run` of the axis carries the mark.
+    pub fn marks(self, run: usize) -> bool {
+        self.first == Some(run) || self.last == Some(run)
+    }
+}
+
+/// The marks of the view on the pipes that come into a valve from the side (VR-06, D150, D154):
+/// the straight stretch of each one next to its valve is tinted [`SIDE_PIPE_AMBER`]. They come
+/// from [`straight_piece_kinks`], the function of the `cambio_direccion` notice, so the view marks
+/// exactly the pipes of those notices without anyone pressing «Validar». Worked out once when a
+/// scene or a drawing is built, never per frame or per pipe.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SidePipeMarks {
+    ends: Vec<SidePipeEnd>,
+}
+
+impl SidePipeMarks {
+    /// The marks of the side pipes `shown` lets through: a pipe whose layer is off, that the
+    /// review filter takes out or that is drawn some other way carries none.
+    pub fn of(p: &Project, shown: impl Fn(&Link) -> bool) -> SidePipeMarks {
+        let mut ends = Vec::new();
+        for kink in straight_piece_kinks(p) {
+            for &l in &kink.side_links {
+                if shown(l) {
+                    ends.push(SidePipeEnd {
+                        link: l.id,
+                        at_its_end: l.to == kink.valve.id,
+                    });
+                }
+            }
+        }
+        SidePipeMarks { ends }
+    }
+
+    pub fn ends(&self) -> &[SidePipeEnd] {
+        &self.ends
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.ends.is_empty()
+    }
+
+    /// The stretches of `link` that carry the mark.
+    pub fn stretches_of(&self, link: crate::model::ElementId) -> MarkedStretches {
+        let mut marked = MarkedStretches::default();
+        for end in self.ends.iter().filter(|e| e.link == link) {
+            if end.at_its_end {
+                marked.last = true;
+            } else {
+                marked.first = true;
+            }
+        }
+        marked
+    }
+}
+
+/// The [`StraightPieceKink`] at the node `n`, if it is one: what its drawing notes say.
+pub fn straight_piece_kink_at<'a>(p: &'a Project, n: &'a Node) -> Option<StraightPieceKink<'a>> {
+    if n.deleted || !is_straight_valve(n) {
+        return None;
+    }
+    let turn = piece_turn(p, n)?;
+    straight_piece_kink(p, &turn, &judge(p, &turn))
+}
+
+/// The pipe whose declared end is the valve first; as they are when both or neither end there.
+fn in_flow_order<'a>(valve: &Node, a: &'a Link, b: &'a Link) -> [&'a Link; 2] {
+    if a.to != valve.id && b.to == valve.id {
+        [b, a]
+    } else {
+        [a, b]
+    }
+}
+
+/// The pipes that do not reach the valve along the axis its body is drawn on (D45: along its
+/// first pipe): both when neither lies along it, none when both do (ADV-T1-02). Each pipe is read
+/// by the leg the turn is measured with ([`leg_at`]), so a vertex repeated at the valve is dropped
+/// as the turn drops it (obs. 1 of r1).
+fn side_links<'a>(p: &Project, valve: &Node, links: [&'a Link; 2]) -> Vec<&'a Link> {
+    use crate::piece_inputs::{connected_pipes, valve_axis_in_plan};
+    let axis = valve_axis_in_plan(connected_pipes(p, valve));
+    let along_the_axis = |l: &Link| match (axis, leg_at(l, valve)) {
+        (Some(axis), Some(leg)) => {
+            let d = [leg.away.x - leg.vertex.x, leg.away.y - leg.vertex.y, 0.0];
+            let off = angle_between([axis[0], axis[1], 0.0], d);
+            runs_straight(off.min(180.0 - off))
+        }
+        _ => false,
+    };
+    links.into_iter().filter(|l| !along_the_axis(l)).collect()
 }
 
 /// Heights of the path are the delivery's, not interpolated for drawing (F12-03, F12-15).
@@ -195,7 +435,7 @@ fn turn_at<'a>(
     } else {
         (plan_deg, None, (a[0].hypot(a[1]), b[0].hypot(b[1])))
     };
-    if angle_deg <= STRAIGHT_DEG {
+    if runs_straight(angle_deg) {
         return None;
     }
     let shorter_leg = legs.0.min(legs.1);
@@ -215,7 +455,8 @@ fn norm(v: [f64; 3]) -> f64 {
     (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
 }
 
-fn angle_between(a: [f64; 3], b: [f64; 3]) -> f64 {
+/// The angle between two directions (degrees, 0 = the same way).
+pub(crate) fn angle_between(a: [f64; 3], b: [f64; 3]) -> f64 {
     let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let cross = [
         a[1] * b[2] - a[2] * b[1],

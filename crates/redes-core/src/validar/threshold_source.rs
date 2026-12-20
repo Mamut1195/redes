@@ -22,6 +22,10 @@ pub const JOINT_SOURCES: &str =
     "sin umbral: catálogo del fabricante, norma de bridas del usuario o plan (D112, D117)";
 /// The direction change rule reads its limits from the assigned catalogue (D22).
 pub const CATALOGUE_LIMIT: &str = "catálogo del fabricante asignado al tramo (D22)";
+/// A turn at a straight valve the catalogue cannot judge is weighed against «runs straight on»
+/// (0.5°, F20-00c): the valve is a straight piece (D150, D-1 (a) of «Respaldo visual»).
+pub const STRAIGHT_PIECE_TURN: &str =
+    "referencia de Redes, no norma: una válvula es una pieza recta (D150)";
 /// Position tolerance never has a reference value: without it the rule is not evaluable.
 pub const NO_POSITION_TOLERANCE: &str =
     "sin umbral: falta `tolerancia_posicion_m` en las reglas (no tiene valor de referencia)";

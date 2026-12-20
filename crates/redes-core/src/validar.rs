@@ -40,7 +40,8 @@ pub use ground::{GROUND_TOLERANCE, NO_REFERENCE_SURFACE};
 pub use integrity::FREE_END;
 pub use threshold_source::{
     CATALOGUE_LIMIT, GEOMETRIC_RULE, NO_BEND_ANGLE_TOLERANCE, NO_GROUND_TOLERANCE,
-    NO_POSITION_TOLERANCE, REDES_REFERENCE, UNDECLARED_PROJECT_THRESHOLD, rules_file_label,
+    NO_POSITION_TOLERANCE, REDES_REFERENCE, STRAIGHT_PIECE_TURN, UNDECLARED_PROJECT_THRESHOLD,
+    rules_file_label,
 };
 
 /// Reglas, en el orden en que se informan: `(clave, descripción)`.
@@ -93,7 +94,7 @@ pub const REGLAS: &[(&str, &str)] = &[
     ),
     (
         "cambio_direccion",
-        "cambio de dirección en planta o de pendiente que el catálogo del tramo no cubre: radio de curvatura (flexible), codo o deflexión de junta (rígido); en vértices, accesorios y válvulas",
+        "cambio de dirección en planta o de pendiente que el catálogo del tramo no cubre: radio de curvatura (flexible), codo o deflexión de junta (rígido); en vértices, accesorios y válvulas; una válvula en un quiebre sin codo es aviso (D150)",
     ),
     (
         "angulo_codo",
@@ -305,7 +306,11 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
     integrity_rules(p, reglas, &activa, &mut cx);
     element_rules(p, reglas, &activa, &mut cx);
     let sources = threshold_source::ThresholdSources::new(reglas);
-    for finding in &mut cx.hallazgos {
+    for finding in cx
+        .hallazgos
+        .iter_mut()
+        .filter(|h| h.threshold_source.is_empty())
+    {
         finding.threshold_source = sources.of_finding(p, finding);
     }
 
@@ -1528,14 +1533,20 @@ fn zone_edge(p: &Project, cx: &mut Cx) {
 // --- trazado flexible o rígido (F20-00d): informa, no corrige (D6) -------------------------------
 
 /// A change of direction the link's catalogue (tramo → zona → red) does not cover. Without the
-/// catalogue or the value the rule needs, the turn is not evaluable and says why. A curve drawn
-/// with many vertices is one finding per link, at its worst vertex.
+/// catalogue or the value the rule needs, the turn is not evaluable and says why, except at a
+/// straight valve, which never turns: there it is a notice (D150). A curve drawn with many
+/// vertices is one finding per link, at its worst vertex.
 fn change_of_direction(p: &Project, cx: &mut Cx) {
     const R: &str = "cambio_direccion";
     let mut uncovered: BTreeMap<Vec<String>, (usize, Hallazgo)> = BTreeMap::new();
     for turn in crate::routing::turns(p) {
         let objects = turn.codes();
-        match crate::routing::judge(p, &turn) {
+        let verdict = crate::routing::judge(p, &turn);
+        if let Some(kink) = crate::routing::straight_piece_kink(p, &turn, &verdict) {
+            cx.incumple(R, straight_piece_kink_finding(R, &kink));
+            continue;
+        }
+        match verdict {
             Verdict::Covered => cx.cumple(R),
             Verdict::NotEvaluable(why) => cx.no_evaluable(R, objects, &why, Some(turn.at)),
             Verdict::CoveredByElbowAndJoint {
@@ -1599,6 +1610,46 @@ fn change_of_direction(p: &Project, cx: &mut Cx) {
             ));
         }
         cx.incumple(R, finding);
+    }
+}
+
+/// The notice of two pipes turning at a straight valve the catalogue could not judge (D150, D-1
+/// (a) of «Respaldo visual»): the turn against «runs straight on», with its own source; the valve
+/// is not turned nor an elbow drawn, and what the catalogue lacked is still said.
+fn straight_piece_kink_finding(
+    rule: &str,
+    kink: &crate::routing::StraightPieceKink<'_>,
+) -> Hallazgo {
+    let objects = kink.codes();
+    let message = format!(
+        "{}: giro de {:.1}°{} en una válvula, que es una pieza recta: el diseño no trae codo y no se \
+         corrige; {}; no se sabe si una junta lo absorbe (falta {})",
+        objects.join(" / "),
+        kink.turn.angle_deg,
+        kink.turn.parts_text(),
+        straight_piece_kink_words(kink),
+        kink.missing
+    );
+    let mut finding = hallazgo(
+        rule,
+        Severidad::Aviso,
+        objects,
+        kink.turn.angle_deg,
+        crate::routing::STRAIGHT_DEG,
+        "°",
+        message,
+        Some(kink.turn.at),
+    );
+    finding.threshold_source = threshold_source::STRAIGHT_PIECE_TURN.to_string();
+    finding
+}
+
+/// Which pipe comes in from the side of the valve, or that only the slope breaks (ADV-T1-02).
+fn straight_piece_kink_words(kink: &crate::routing::StraightPieceKink<'_>) -> String {
+    if kink.is_slope_break() {
+        "es un quiebre de pendiente: los dos tramos van por el eje de la válvula".to_string()
+    } else {
+        format!("entra de costado {}", kink.side_text())
     }
 }
 

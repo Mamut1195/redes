@@ -5,9 +5,10 @@
 //! symbol (D4).
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use std::sync::LazyLock;
 
 use crate::family_key::Family;
-use crate::model::{FALLBACK_DRAWING_DIAMETER_M, Link, Node, Project};
+use crate::model::{ElementId, FALLBACK_DRAWING_DIAMETER_M, Link, Node, Project};
 
 /// Wall a manhole or a tank is drawn with when the design declares no `espesor_pared`: a drawing
 /// constant, never shown as data (RD-I3).
@@ -99,12 +100,25 @@ pub struct ConnectedPipes {
     /// How far (whole degrees) the flow turns in plan between the two pipes of a node exactly
     /// two reach: 0 for a straight run (D45).
     pub deflection_deg: Option<u16>,
-    /// How an in-line piece turns in plan toward its pipes.
+    /// How an in-line piece turns in plan toward its pipes; for a screen, how its channel turns
+    /// along the flow (VR-07).
     pub turn: Option<PlanTurn>,
     /// Height (mm) of the drawn axis where the pipes reach the node, when they agree.
     pub axis_mm: Option<i64>,
     /// Largest drawn outer diameter (mm) of the pipes that have a diameter.
     pub largest_outer_mm: Option<u32>,
+    /// Widest outer diameter (mm, rounded up) the pipes reaching the node are drawn with, as the
+    /// painter and the static geometry draw them (`Link::diametro_exterior_m`): the legs of a
+    /// fallback fitting cover it (VR-05).
+    pub widest_drawn_pipe_mm: Option<u32>,
+}
+
+impl ConnectedPipes {
+    /// [`ConnectedPipes::widest_drawn_pipe_mm`] in metres, as the fallback fitting is drawn around
+    /// it: the piece, the trim of its pipes and its notes read the same body.
+    pub fn widest_drawn_pipe_m(&self) -> Option<f32> {
+        self.widest_drawn_pipe_mm.map(|mm| mm as f32 / 1000.0)
+    }
 }
 
 /// A turn in plan: mirror across the piece's own X axis first, then rotate counter-clockwise.
@@ -193,8 +207,15 @@ fn declared_axis_m(n: &Node) -> Option<f64> {
         .filter(|z| z.is_finite())
 }
 
-/// The pipes reaching `n` and what they say. Empty for a node whose piece is not DN-sized.
+/// The pipes reaching `n` and what they say. A screen only takes from them how its channel turns
+/// (VR-07); empty for any other node whose piece is not DN-sized.
 pub fn connected_pipes(p: &Project, n: &Node) -> ConnectedPipes {
+    if Family::Screen.is(&n.family) {
+        return ConnectedPipes {
+            turn: screen_channel_turn(p, n),
+            ..ConnectedPipes::default()
+        };
+    }
     if !is_dn_sized(&n.family) {
         return ConnectedPipes::default();
     }
@@ -208,6 +229,11 @@ pub fn connected_pipes(p: &Project, n: &Node) -> ConnectedPipes {
             .iter()
             .filter_map(|l| l.outer_m)
             .map(|d| (d * 1000.0).round() as u32)
+            .max(),
+        widest_drawn_pipe_mm: legs
+            .iter()
+            .filter_map(|l| l.drawn_outer_m)
+            .map(|d| (d * 1000.0).ceil() as u32)
             .max(),
     }
 }
@@ -232,10 +258,11 @@ pub fn bend_angles(p: &Project, n: &Node) -> Option<BendAngles> {
     })
 }
 
+/// Read through the project's node → links index, so every pipe end that asks for its fitting's
+/// mouth costs the node's degree, not a walk of every link (VR-05).
 fn legs_of(p: &Project, n: &Node) -> Vec<Leg> {
-    p.links
-        .iter()
-        .filter(|l| !l.deleted && (l.from == n.id || l.to == n.id) && l.from != l.to)
+    p.tramos_de(n.id)
+        .filter(|l| l.from != l.to)
         .map(|l| Leg::of(p, n, l))
         .collect()
 }
@@ -248,18 +275,20 @@ struct Leg {
     /// Height of the drawn axis at the node, if the pipe has heights.
     axis_z: Option<f64>,
     outer_m: Option<f64>,
+    drawn_outer_m: Option<f64>,
 }
 
 impl Leg {
     fn of(p: &Project, n: &Node, l: &Link) -> Leg {
         let at_start = l.from == n.id;
         let has_bore = l.dn().is_some() || positive(l.num("diametro_interior")).is_some();
-        let bore = crate::pipe_layout::drawing_bore_m(p, l);
+        let bore = crate::port_frame::drawing_bore_m(p, l);
         Leg {
             direction: leg_direction(l, at_start),
             dn: l.dn(),
             axis_z: drawn_axis_at_end(l, at_start, bore),
             outer_m: has_bore.then(|| bore + 2.0 * l.espesor_pared_m()),
+            drawn_outer_m: Some(l.diametro_exterior_m()).filter(|d| d.is_finite() && *d > 0.0),
         }
     }
 }
@@ -345,11 +374,42 @@ fn plan_turn(n: &Node, legs: &[Leg]) -> Option<PlanTurn> {
         _ if fitting => (angle(first) + PI, false),
         _ => (angle(first) - FRAC_PI_2, false),
     };
+    Some(heading_turn(heading, mirrored))
+}
+
+/// A heading in plan (radians, counter-clockwise from +X) as the tenths of a degree a piece turns.
+fn heading_turn(heading: f64, mirrored: bool) -> PlanTurn {
     let decideg = (heading.rem_euclid(TAU).to_degrees() * 10.0).round() as u32 % 3600;
-    Some(PlanTurn {
+    PlanTurn {
         heading_decideg: decideg as u16,
         mirrored,
-    })
+    }
+}
+
+/// How the channel of a fallback screen turns in plan (VR-07): its +X, where the recipe leans its
+/// bars (downstream), runs along the flow of the first pipe by code that leaves the screen, toward
+/// the next unit of the plant; without one, along the flow of the first that reaches it. A pipe
+/// that comes from the side enters through a wall, as in the baked piece. `None` without a pipe
+/// with a direction in plan at the screen.
+fn screen_channel_turn(p: &Project, n: &Node) -> Option<PlanTurn> {
+    let mut links: Vec<&Link> = p.tramos_de(n.id).filter(|l| l.from != l.to).collect();
+    links.sort_by(|a, b| a.code.cmp(&b.code));
+    let flow_out = |l: &&Link| {
+        (l.from == n.id)
+            .then(|| pipe_direction_at(l, n.id))
+            .flatten()
+    };
+    let flow_in = |l: &&Link| {
+        (l.to == n.id)
+            .then(|| pipe_direction_at(l, n.id))
+            .flatten()
+            .map(|d| [-d[0], -d[1]])
+    };
+    let downstream = links
+        .iter()
+        .find_map(flow_out)
+        .or_else(|| links.iter().find_map(flow_in))?;
+    Some(heading_turn(downstream[1].atan2(downstream[0]), false))
 }
 
 /// The leg the piece runs along and the one it turns toward: with three pipes, the run is the
@@ -381,6 +441,13 @@ fn smaller_leg(dirs: &[([f64; 2], Option<u32>)]) -> Option<[f64; 2]> {
     }
 }
 
+/// The plan direction a valve's fallback body is drawn along: [`plan_turn`] turns the piece's own
+/// Y axis onto its first pipe (D45). `None` when no pipe gives it a direction.
+pub fn valve_axis_in_plan(pipes: ConnectedPipes) -> Option<[f64; 2]> {
+    let (s, c) = (pipes.turn?.heading_rad() + FRAC_PI_2).sin_cos();
+    Some([c, s])
+}
+
 /// The DN the piece is drawn with and where it comes from; `None` draws the «sin dato» symbol.
 /// A valve on a main (air, purge) takes its outlet's DN, so the main's is not its own.
 pub fn drawing_dn(n: &Node, pipes: ConnectedPipes) -> Option<(u32, DnOrigin)> {
@@ -401,6 +468,84 @@ pub fn bend_deflection_deg(n: &Node, pipes: ConnectedPipes) -> Option<f64> {
 /// The angle between a bend's two legs, which is what the piece draws: 135° for a 45° bend.
 pub fn bend_branches_angle_deg(n: &Node, pipes: ConnectedPipes) -> Option<f64> {
     bend_deflection_deg(n, pipes).map(|d| 180.0 - d)
+}
+
+/// How far in plan a pipe may run off a leg of a fallback fitting and still be drawn from its mouth
+/// (VR-05). Trimmed at the mouth, its axis ends `leg × sin(off)` from the leg's axis; the thinnest
+/// leg for its length (DN 20 and below: radius 0.011 m across 0.12 m) keeps that end inside even
+/// across the flats of its eight sides up to asin(0.0847) = 4.86°. A pipe farther off runs to the
+/// centre, inside the body, as it did before the mouths: trimmed in its own direction it would
+/// stop short of the body (0.099 m from a 45° bend whose pipes turn 90°).
+pub const MOUTH_ALIGNMENT_DEG: f64 = 4.0;
+
+/// From the node to the mouth of the leg of its fallback piece a pipe reaching it in plan along
+/// `toward` is drawn from (VR-05): `None` where its piece has no mouths (a cap, a flanged
+/// fitting), it is drawn as the «sin dato» symbol (the same cases [`crate::view`] draws so), the
+/// pipe has no direction in plan where it reaches the node (its first run is vertical), or no leg
+/// points along the pipe within [`MOUTH_ALIGNMENT_DEG`] (a bend whose declared angle differs from
+/// its pipes', D45).
+pub fn fallback_fitting_mouth_m(
+    n: &Node,
+    pipes: ConnectedPipes,
+    toward: Option<[f64; 2]>,
+) -> Option<f64> {
+    if !Family::Fitting.is(&n.family) || is_flanged_fitting(n) || missing_bend_angle(n, pipes) {
+        return None;
+    }
+    axis_lift_mm(n, pipes)?;
+    let (dn, _) = drawing_dn(n, pipes)?;
+    let toward = toward?;
+    let branches = bend_branches_angle_deg(n, pipes).unwrap_or_default();
+    let along_a_leg = crate::parts::fitting_leg_directions(&n.ty, branches)
+        .into_iter()
+        .map(|leg| turned_in_plan(leg, pipes.turn))
+        .any(|leg| dot(leg, toward) >= MOUTH_ALIGNMENT_DEG.to_radians().cos());
+    along_a_leg
+        .then(|| {
+            crate::parts::fitting_leg_m(
+                &n.ty,
+                dn,
+                branches as f32,
+                declared_bend_radius_m(n),
+                pipes.widest_drawn_pipe_m(),
+            )
+            .map(f64::from)
+        })
+        .flatten()
+}
+
+/// A bend's declared `radio_curvatura` (m), as declared: [`crate::parts::bend_layout`] says
+/// whether it can be drawn.
+pub fn declared_bend_radius_m(n: &Node) -> Option<f64> {
+    is_bend(n).then(|| n.num("radio_curvatura")).flatten()
+}
+
+/// A direction in the piece's frame turned as [`crate::view`] turns the piece: mirrored across its
+/// X axis first, then rotated counter-clockwise.
+fn turned_in_plan(d: [f64; 2], turn: Option<PlanTurn>) -> [f64; 2] {
+    let Some(turn) = turn else {
+        return d;
+    };
+    let [x, y] = if turn.mirrored { [d[0], -d[1]] } else { d };
+    let (s, c) = turn.heading_rad().sin_cos();
+    [x * c - y * s, x * s + y * c]
+}
+
+/// A direction in plan taken back into the frame of a piece turned by `turn`: the inverse of
+/// [`turned_in_plan`].
+fn into_piece_frame(d: [f64; 2], turn: Option<PlanTurn>) -> [f64; 2] {
+    let Some(turn) = turn else {
+        return d;
+    };
+    let (s, c) = turn.heading_rad().sin_cos();
+    let [x, y] = [d[0] * c + d[1] * s, d[1] * c - d[0] * s];
+    if turn.mirrored { [x, -y] } else { [x, y] }
+}
+
+/// Plan direction from `node` along the link where it reaches it; `None` when its first run there
+/// has no length in plan.
+pub fn pipe_direction_at(l: &Link, node: ElementId) -> Option<[f64; 2]> {
+    leg_direction(l, l.from == node)
 }
 
 /// A bend needs its angle; any other piece draws without one.
@@ -791,6 +936,298 @@ fn push_culvert_notes(n: &Node, notes: &mut Vec<String>) {
     }
 }
 
+/// The recipe that bakes `comun.reja`, compiled into the core: the channel of the fallback screen is
+/// as long as the recipe's shape [`SCREEN_CHANNEL_SHAPE`] (VR-07, D-2 (a)), one figure written in
+/// one place, and no drawing opens a file for it (io-por-puertos). The fallback and the baked piece
+/// end the collectors at the same faces.
+const SCREEN_RECIPE: &str = include_str!("../../../tools/blender/build_plant_screen.receta.json");
+
+/// The parameter of the screen's recipe the channel's length is.
+pub const SCREEN_CHANNEL_SHAPE: &str = "channel_length_m";
+
+/// The embedded recipe is checked by `the_screen_channel_is_as_long_as_both_copies_of_its_recipe`;
+/// a recipe that does not give the length leaves it `None`, never a length by default (B3 of r1).
+static SCREEN_CHANNEL_LENGTH_M: LazyLock<Option<f64>> =
+    LazyLock::new(|| recipe_unsourced_shape_m(SCREEN_RECIPE, SCREEN_CHANNEL_SHAPE));
+
+/// Length (m) of the channel a fallback screen is drawn in: the recipe's shape, «forma de la
+/// receta, sin fuente» (D-2 (a)); the design does not declare it. `None` if the recipe does not
+/// give it: the screen is then drawn without a channel, as before VR-07.
+pub fn screen_channel_length_m() -> Option<f64> {
+    *SCREEN_CHANNEL_LENGTH_M
+}
+
+/// A shape of a recipe in metres that no source gives (`desde: forma`, `sin_fuente`), read from the
+/// recipe's text; `None` if `key` is not one.
+pub fn recipe_unsourced_shape_m(recipe: &str, key: &str) -> Option<f64> {
+    let recipe: serde_json::Value = serde_json::from_str(recipe).ok()?;
+    let shape = recipe.get("parametros")?.get(key)?;
+    let unsourced_metres = shape.get("desde")?.as_str()? == "forma"
+        && shape.get("unidad")?.as_str()? == "m"
+        && shape.get("sin_fuente")?.as_bool()?;
+    shape
+        .get("valor")?
+        .as_f64()
+        .filter(|v| unsourced_metres && v.is_finite() && *v > 0.0)
+}
+
+/// Clear width of a fallback screen without a drawable `ancho`: the proportion it had before VR-07.
+pub const PRESENTATION_SCREEN_WIDTH_M: f64 = 1.2;
+
+/// Height of a fallback screen without a drawable `altura`, as before VR-07.
+pub const PRESENTATION_SCREEN_HEIGHT_M: f64 = 1.4;
+
+/// Inclination of the bars of a fallback screen without a drawable `inclinacion`: upright, as
+/// they were drawn before VR-07.
+pub const PRESENTATION_SCREEN_INCLINATION_DEG: f64 = 90.0;
+
+/// Bars of a fallback screen without a drawable `numero_barras`, as before VR-07.
+pub const PRESENTATION_SCREEN_BARS: usize = 8;
+
+/// Depth of the frame of a fallback screen across its bars: a drawing proportion, as before VR-07.
+pub const SCREEN_FRAME_M: f64 = 0.08;
+
+/// The largest measure the fallback pieces of the chain draw (m), as `parts_cadena` keeps them.
+const MAX_DRAWN_M: f64 = 400.0;
+
+/// The most bars a fallback screen draws, as before VR-07.
+const MAX_SCREEN_BARS: f64 = 40.0;
+
+/// A measure a fallback piece is drawn with, and whether it is the design's: one the design does
+/// not give, or gives so it cannot be drawn (not finite, out of range), is a drawing proportion,
+/// said in the notes (D20, D22); no attribute is filled in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawnMeasure {
+    pub value: f64,
+    pub declared: bool,
+}
+
+/// What the fallback screen is drawn with (VR-07): a stretch of channel, floor slab and two walls,
+/// with its frame and bars across the flow, leaning `inclinacion` over the horizontal downstream,
+/// as the recipe leans them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScreenChannel {
+    /// Clear width between the walls, `ancho` (m).
+    pub width_m: DrawnMeasure,
+    /// Height of the frame and of the walls over the floor, `altura` (m).
+    pub height_m: DrawnMeasure,
+    /// The walls and the floor slab, `espesor_pared` (m).
+    pub wall_m: DrawnMeasure,
+    /// The bars over the horizontal, `inclinacion` (°): one whose bars would not fit in the
+    /// channel's length is drawn upright.
+    pub inclination_deg: DrawnMeasure,
+    /// `numero_barras`.
+    pub bars: usize,
+    pub bars_declared: bool,
+    /// [`screen_channel_length_m`]: `None` draws no channel.
+    pub length_m: Option<f64>,
+}
+
+impl ScreenChannel {
+    /// How far (m) the bars reach along the channel from their foot to their head.
+    pub fn bar_run_m(&self) -> f64 {
+        let leaning = self.inclination_deg.value.to_radians();
+        self.height_m.value * leaning.cos() / leaning.sin()
+    }
+
+    /// From the screen to where a pipe reaching it in plan along `toward` is drawn from (VR-07):
+    /// the outer face of its channel the pipe crosses, as the recipe places its anchors
+    /// (`rect_exit`). Half the channel's length for a pipe along the channel, the outer face of a
+    /// wall for one that comes from the side; 0 for a pipe with no direction in plan there.
+    /// `None` without a channel (B3 of r1): the pipe is trimmed as before VR-07.
+    pub fn mouth_m(&self, pipes: ConnectedPipes, toward: Option<[f64; 2]>) -> Option<f64> {
+        let length_m = self.length_m?;
+        let Some(toward) = toward else {
+            return Some(0.0);
+        };
+        let [along, across] = into_piece_frame(toward, pipes.turn);
+        let reach = |half: f64, component: f64| {
+            if component.abs() > 1e-9 {
+                half / component.abs()
+            } else {
+                f64::INFINITY
+            }
+        };
+        Some(
+            reach(length_m * 0.5, along)
+                .min(reach(self.width_m.value * 0.5 + self.wall_m.value, across)),
+        )
+    }
+}
+
+/// [`ScreenChannel`] of a screen: what it declares where it can be drawn, else the proportion.
+pub fn screen_channel(n: &Node) -> ScreenChannel {
+    screen_channel_with(n, screen_channel_length_m())
+}
+
+/// [`screen_channel`] with the channel's length `length_m` as a recipe gives it.
+pub fn screen_channel_with(n: &Node, length_m: Option<f64>) -> ScreenChannel {
+    let measure = |key: &str, presentation: f64| match n
+        .num(key)
+        .filter(|v| v.is_finite() && *v > 0.0 && *v <= MAX_DRAWN_M)
+    {
+        Some(value) => DrawnMeasure {
+            value,
+            declared: true,
+        },
+        None => DrawnMeasure {
+            value: presentation,
+            declared: false,
+        },
+    };
+    let height_m = measure("altura", PRESENTATION_SCREEN_HEIGHT_M);
+    // Without a channel, nothing bounds the bars along the flow.
+    let fits = |deg: f64| {
+        let leaning = deg.to_radians();
+        length_m.is_none_or(|l| height_m.value * leaning.cos() / leaning.sin() + SCREEN_FRAME_M < l)
+    };
+    let inclination_deg = match n
+        .num("inclinacion")
+        .filter(|d| d.is_finite() && *d > 0.0 && *d <= 90.0 && fits(*d))
+    {
+        Some(value) => DrawnMeasure {
+            value,
+            declared: true,
+        },
+        None => DrawnMeasure {
+            value: PRESENTATION_SCREEN_INCLINATION_DEG,
+            declared: false,
+        },
+    };
+    let declared_bars = n
+        .num("numero_barras")
+        .filter(|b| b.is_finite() && *b >= 2.0 && *b <= MAX_SCREEN_BARS);
+    ScreenChannel {
+        width_m: measure("ancho", PRESENTATION_SCREEN_WIDTH_M),
+        height_m,
+        wall_m: measure("espesor_pared", PRESENTATION_WALL_M),
+        inclination_deg,
+        bars: declared_bars.map_or(PRESENTATION_SCREEN_BARS, |b| b as usize),
+        bars_declared: declared_bars.is_some(),
+        length_m,
+    }
+}
+
+/// [`ScreenChannel::mouth_m`] of the fallback screen `n`.
+pub fn screen_channel_mouth_m(
+    n: &Node,
+    pipes: ConnectedPipes,
+    toward: Option<[f64; 2]>,
+) -> Option<f64> {
+    screen_channel(n).mouth_m(pipes, toward)
+}
+
+/// The fallback screen in its channel (VR-07, D-2 (a)): the channel's length and where it comes
+/// from, each measure drawn with a proportion because the design does not give it or gives it so
+/// it cannot be drawn (D20, D22), and each inlet whose water does not cross the bars.
+fn push_screen_notes(p: &Project, n: &Node, notes: &mut Vec<String>) {
+    notes.extend(screen_drawing_notes(p, n, &screen_channel(n)));
+}
+
+/// The drawing notes of the fallback screen `n` drawn as `screen` ([`push_screen_notes`]).
+pub fn screen_drawing_notes(p: &Project, n: &Node, screen: &ScreenChannel) -> Vec<String> {
+    let mut notes = Vec::new();
+    notes.push(match screen.length_m {
+        Some(length_m) => format!(
+            "canal de {} de largo: {}",
+            metres(length_m),
+            crate::recipe_params::ORIGIN_RECIPE_UNSOURCED
+        ),
+        None => "canal de — de largo: la receta de la reja no lo da; la reja se dibuja sin \
+                 canal, como antes"
+            .to_string(),
+    });
+    let why = |key: &str, missing: &str| {
+        if n.num(key).is_some() {
+            "el valor declarado no se puede dibujar".to_string()
+        } else {
+            missing.to_string()
+        }
+    };
+    if !screen.width_m.declared {
+        notes.push(format!(
+            "ancho de {}, proporción de dibujo: {}",
+            metres(screen.width_m.value),
+            why("ancho", "sin ancho declarado")
+        ));
+    }
+    if !screen.height_m.declared {
+        notes.push(format!(
+            "altura de {}, proporción de dibujo: {}",
+            metres(screen.height_m.value),
+            why("altura", "sin altura declarada")
+        ));
+    }
+    if !screen.wall_m.declared {
+        notes.push(format!(
+            "muros y losa de {}, proporción de dibujo: {}",
+            metres(screen.wall_m.value),
+            why("espesor_pared", "sin espesor de pared declarado")
+        ));
+    }
+    if !screen.inclination_deg.declared {
+        let too_long = screen.length_m.filter(|_| {
+            n.num("inclinacion")
+                .is_some_and(|d| d.is_finite() && d > 0.0 && d <= 90.0)
+        });
+        let reason = if let Some(length_m) = too_long {
+            format!(
+                "con la inclinación declarada las barras no caben en el canal de {}",
+                metres(length_m)
+            )
+        } else {
+            why("inclinacion", "sin inclinación declarada")
+        };
+        notes.push(format!(
+            "barras a {:.0}°, proporción de dibujo: {reason}",
+            screen.inclination_deg.value
+        ));
+    }
+    if !screen.bars_declared {
+        notes.push(format!(
+            "{} barras, proporción de dibujo: {}",
+            screen.bars,
+            why("numero_barras", "sin número de barras declarado")
+        ));
+    }
+    for code in inlets_downstream_of_the_bars(p, n, screen) {
+        notes.push(format!(
+            "el colector {code} entra aguas abajo de la reja: el agua que trae no cruza las \
+             barras; el dibujo sigue al diseño y no se corrige"
+        ));
+    }
+    notes
+}
+
+/// The collectors that flow into a fallback screen and reach its channel downstream of the frame
+/// and bars, by the axis where they cross the channel's outer face (ADV-T1-06, decision of
+/// Jonnathan of 19/12): what enters there leaves without crossing the screen. It is said in the
+/// notes, never corrected: the channel still runs along the outlet and each collector still ends
+/// on the face it crosses (CA-15, CA-16). By code; none without a channel.
+fn inlets_downstream_of_the_bars<'p>(
+    p: &'p Project,
+    n: &Node,
+    screen: &ScreenChannel,
+) -> Vec<&'p str> {
+    let pipes = connected_pipes(p, n);
+    let bars_downstream_edge_m = screen.bar_run_m() * 0.5 + SCREEN_FRAME_M * 0.5;
+    let mut codes: Vec<&str> = p
+        .tramos_de(n.id)
+        .filter(|l| l.to == n.id && l.from != n.id)
+        .filter(|l| {
+            pipe_direction_at(l, n.id).is_some_and(|toward| {
+                let [along, _] = into_piece_frame(toward, pipes.turn);
+                screen
+                    .mouth_m(pipes, Some(toward))
+                    .is_some_and(|mouth| along * mouth > bars_downstream_edge_m)
+            })
+        })
+        .map(|l| l.code.as_str())
+        .collect();
+    codes.sort_unstable();
+    codes
+}
+
 fn metres(v: f64) -> String {
     format!("{v:.2} m")
 }
@@ -831,6 +1268,7 @@ pub fn fallback_drawing_notes(p: &Project, n: &Node) -> Vec<String> {
             Some(_) => {}
         },
         Some(Family::WaterTank) => push_water_tank_notes(n, &mut notes),
+        Some(Family::Screen) => push_screen_notes(p, n, &mut notes),
         _ if is_plan_sized(n) => match declared_plan(n) {
             None => notes.push(format!(
                 "sin largo y ancho ni diámetro interior declarados: {SYMBOL}"
@@ -1006,7 +1444,64 @@ fn in_line_notes(n: &Node, pipes: ConnectedPipes) -> Vec<String> {
     if is_flanged_fitting(n) {
         push_flange_notes(n, &mut notes);
     }
+    push_bend_radius_note(n, pipes, &mut notes);
     notes
+}
+
+/// A bend drawn curved (VR-05, CA-21) with a radius that is not its declared `radio_curvatura`.
+fn push_bend_radius_note(n: &Node, pipes: ConnectedPipes, notes: &mut Vec<String>) {
+    use crate::parts::{
+        BEND_MAX_ARM_DN, BEND_RADIUS_DN, BendRadius, bend_layout, fitting_body_radius_m,
+    };
+    if !is_bend(n) || missing_bend_angle(n, pipes) || is_flanged_fitting(n) {
+        return;
+    }
+    let Some((dn, _)) = drawing_dn(n, pipes) else {
+        return;
+    };
+    let branches = bend_branches_angle_deg(n, pipes).unwrap_or_default() as f32;
+    let declared = declared_bend_radius_m(n);
+    let body = fitting_body_radius_m(dn, pipes.widest_drawn_pipe_m());
+    let layout = bend_layout(dn, branches, declared, body);
+    let drawn = metres(f64::from(layout.radius_m));
+    // Near a U-turn the proportion itself is tightened, as the elbow recipe does.
+    let proportion_dn = f64::from(dn).max(20.0) / 1000.0 * f64::from(BEND_RADIUS_DN);
+    let proportion = if (f64::from(layout.radius_m) - proportion_dn).abs() < 1e-6 {
+        format!("{BEND_RADIUS_DN} DN")
+    } else {
+        format!("{BEND_RADIUS_DN} DN, apretado a brazos de {BEND_MAX_ARM_DN} DN")
+    };
+    match (layout.radius, declared) {
+        (BendRadius::Declared, _) => {}
+        (BendRadius::Proportion, None) => notes.push(format!(
+            "radio de curvatura de dibujo {drawn} ({proportion}): {}, sin radio de curvatura \
+             declarado",
+            crate::catalogue::NO_MANUFACTURER_SPEC
+        )),
+        (BendRadius::Proportion, Some(_)) => notes.push(format!(
+            "radio de curvatura de dibujo {drawn} ({proportion}): el declarado no es un número \
+             positivo"
+        )),
+        (BendRadius::Impossible, declared) => {
+            let declared = declared.unwrap_or_default();
+            // The body is a drawing proportion: never shown as a figure (D22); the declared is data.
+            let why = if declared < f64::from(body) {
+                format!(
+                    "el declarado ({}) es menor que el cuerpo dibujado del codo",
+                    metres(declared)
+                )
+            } else if f64::from(branches).to_radians().cos() >= 1.0 {
+                "un codo que vuelve sobre sí mismo (180°) no tiene arco tangente a sus dos patas"
+                    .to_string()
+            } else {
+                format!("el declarado ({}) no cabe en el dibujo", metres(declared))
+            };
+            notes.push(format!(
+                "radio de curvatura de dibujo {drawn} ({proportion}): radio declarado imposible, \
+                 {why}"
+            ));
+        }
+    }
 }
 
 fn push_dn_notes(n: &Node, pipes: ConnectedPipes, notes: &mut Vec<String>) {

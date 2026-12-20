@@ -659,7 +659,9 @@ fn fallback_link(
     let mut vertices = Vec::new();
     for w in axis.windows(2) {
         let [a, b] = [w[0], w[1]].map(|q| P3::new(q[0], q[1], q[2]));
-        let mesh = crate::parts::tuberia_de_material(a, b, d_ext, PIPE_LOD, colour, &material);
+        // The Blender scene keeps the pipe it had before VR-05: no ball joints, no rings.
+        let mesh =
+            crate::parts::tuberia_con_juntas_de_caja(a, b, d_ext, PIPE_LOD, colour, &material);
         for t in &mesh.tris {
             for v in t.p {
                 let q = local_to([v[0] as f64, v[1] as f64, v[2] as f64], first);

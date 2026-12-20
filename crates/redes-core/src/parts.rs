@@ -53,7 +53,20 @@ pub const LATON: Material = Material::metal(0.68, 0.58, 0.34);
 #[derive(Clone, Copy, Debug)]
 pub struct Tri {
     pub p: [[f32; 3]; 3],
+    /// The light of its face: what the painter fills it with and the `.glb` writes.
     pub color: [f32; 4],
+    /// On the wall of a solid of revolution, how each corner is lit (VR-04); `None` on a flat
+    /// face (caps, discs, slabs, boxes), whose edges stay sharp.
+    pub round: Option<RoundCorners>,
+}
+
+/// The corners of a triangle on a round wall: the normal of each, square to the wall at that
+/// corner (radial on a cylinder), and the colour that normal lights it with. The GPU interpolates
+/// them across the face, so the wall shows no facets.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RoundCorners {
+    pub normals: [[f32; 3]; 3],
+    pub colors: [[f32; 3]; 3],
 }
 
 /// Conjunto de triángulos de una pieza, en coordenadas locales.
@@ -76,18 +89,29 @@ impl Mesh {
 
     /// Appends a triangle shaded with the light of every piece.
     pub fn tri(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], m: Material) {
-        let n = normal(a, b, c);
-        let lambert = (n[0] * LUZ[0] + n[1] * LUZ[1] + n[2] * LUZ[2]).max(0.0);
-        let ambiente = 0.50;
-        let mut k = ambiente + 0.62 * lambert;
-        if m.metal {
-            // Brillo especular barato: la cara que mira a la luz se aclara más.
-            k += 0.22 * lambert.powi(8);
-        }
-        let k = k.min(1.35);
         self.tris.push(Tri {
             p: [a, b, c],
-            color: [m.color[0] * k, m.color[1] * k, m.color[2] * k, 1.0],
+            color: lit(normal(a, b, c), m),
+            round: None,
+        });
+    }
+
+    /// Appends a triangle of a round wall with the normal of the wall at each corner, turned to
+    /// the side its face looks to; the face keeps its own light for the painter.
+    fn round_tri(&mut self, p: [[f32; 3]; 3], wall_normals: [[f32; 3]; 3], m: Material) {
+        let face = normal(p[0], p[1], p[2]);
+        let normals = wall_normals.map(|n| {
+            let towards_face = n[0] * face[0] + n[1] * face[1] + n[2] * face[2];
+            if towards_face < 0.0 { n.map(|v| -v) } else { n }
+        });
+        let colors = normals.map(|n| {
+            let [r, g, b, _] = lit(n, m);
+            [r, g, b]
+        });
+        self.tris.push(Tri {
+            p,
+            color: lit(face, m),
+            round: Some(RoundCorners { normals, colors }),
         });
     }
 
@@ -99,6 +123,20 @@ impl Mesh {
         self.part_breaks
             .extend(other.part_breaks.iter().map(|b| b + start));
         self.tris.extend(other.tris);
+    }
+
+    /// [`Mesh::extend`] with `other` moved by `d`, without copying it first.
+    fn extend_moved(&mut self, other: &Mesh, d: [f32; 3]) {
+        let start = self.tris.len() as u32;
+        if start > 0 && !other.is_empty() {
+            self.part_breaks.push(start);
+        }
+        self.part_breaks
+            .extend(other.part_breaks.iter().map(|b| b + start));
+        self.tris.extend(other.tris.iter().map(|t| Tri {
+            p: t.p.map(|q| [q[0] + d[0], q[1] + d[1], q[2] + d[2]]),
+            ..*t
+        }));
     }
 
     /// Traslada la pieza.
@@ -116,11 +154,15 @@ impl Mesh {
     /// Gira la pieza alrededor de Z (planta), en radianes.
     pub fn girar(mut self, ang: f32) -> Mesh {
         let (s, c) = ang.sin_cos();
+        let turn = |p: &mut [f32; 3]| {
+            let (x, y) = (p[0], p[1]);
+            p[0] = x * c - y * s;
+            p[1] = x * s + y * c;
+        };
         for t in &mut self.tris {
-            for p in &mut t.p {
-                let (x, y) = (p[0], p[1]);
-                p[0] = x * c - y * s;
-                p[1] = x * s + y * c;
+            t.p.iter_mut().for_each(turn);
+            if let Some(round) = &mut t.round {
+                round.normals.iter_mut().for_each(turn);
             }
         }
         self
@@ -133,6 +175,13 @@ impl Mesh {
                 p[1] = -p[1];
             }
             t.p.swap(1, 2);
+            if let Some(round) = &mut t.round {
+                for n in &mut round.normals {
+                    n[1] = -n[1];
+                }
+                round.normals.swap(1, 2);
+                round.colors.swap(1, 2);
+            }
         }
         self
     }
@@ -151,6 +200,32 @@ impl Mesh {
         }
         (lo, hi)
     }
+}
+
+/// The colour `m` takes under the light of every piece on a surface facing `n`.
+fn lit(n: [f32; 3], m: Material) -> [f32; 4] {
+    let lambert = (n[0] * LUZ[0] + n[1] * LUZ[1] + n[2] * LUZ[2]).max(0.0);
+    let ambiente = 0.50;
+    let mut k = ambiente + 0.62 * lambert;
+    if m.metal {
+        // Brillo especular barato: la cara que mira a la luz se aclara más.
+        k += 0.22 * lambert.powi(8);
+    }
+    let k = k.min(1.35);
+    [m.color[0] * k, m.color[1] * k, m.color[2] * k, 1.0]
+}
+
+/// The normal of a swept wall where the circle it runs along (`tangent`) meets the line it is
+/// swept along (`generatrix`); its sense comes from the triangle it lights.
+fn wall_normal(tangent: [f32; 3], generatrix: [f32; 3]) -> [f32; 3] {
+    let [u, v] = [tangent, generatrix];
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
+    [n[0] / l, n[1] / l, n[2] / l]
 }
 
 fn normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
@@ -234,8 +309,10 @@ pub fn tronco(r1: f32, r2: f32, alto: f32, caras: usize, m: Material) -> Mesh {
         let b1 = [r1 * c1, r1 * s1, 0.0];
         let t0 = [r2 * c0, r2 * s0, alto];
         let t1 = [r2 * c1, r2 * s1, alto];
-        mesh.tri(b0, b1, t1, m);
-        mesh.tri(b0, t1, t0, m);
+        let side = |c: f32, s: f32| wall_normal([s, -c, 0.0], [(r2 - r1) * c, (r2 - r1) * s, alto]);
+        let (n0, n1) = (side(c0, s0), side(c1, s1));
+        mesh.round_tri([b0, b1, t1], [n0, n1, n1], m);
+        mesh.round_tri([b0, t1, t0], [n0, n1, n0], m);
         // Tapa superior (si no es un cono cerrado en punta).
         if r2 > 1e-4 {
             mesh.tri([0.0, 0.0, alto], t0, t1, m);
@@ -297,12 +374,13 @@ pub fn tubo(r_ext: f32, r_int: f32, alto: f32, caras: usize, m: Material) -> Mes
         let ib1 = [r_int * c1, r_int * s1, 0.0];
         let it0 = [r_int * c0, r_int * s0, alto];
         let it1 = [r_int * c1, r_int * s1, alto];
+        let (n0, n1) = ([c0, s0, 0.0], [c1, s1, 0.0]);
         // Exterior.
-        mesh.tri(eb0, eb1, et1, m);
-        mesh.tri(eb0, et1, et0, m);
+        mesh.round_tri([eb0, eb1, et1], [n0, n1, n1], m);
+        mesh.round_tri([eb0, et1, et0], [n0, n1, n0], m);
         // Interior (normal hacia dentro: se invierte el orden).
-        mesh.tri(ib0, it1, ib1, m);
-        mesh.tri(ib0, it0, it1, m);
+        mesh.round_tri([ib0, it1, ib1], [n0, n1, n1], m);
+        mesh.round_tri([ib0, it0, it1], [n0, n0, n1], m);
         // Boca superior.
         mesh.tri(et0, et1, it1, m);
         mesh.tri(et0, it1, it0, m);
@@ -337,13 +415,20 @@ pub fn tronco_excentrico(
         let boca = |r: f32, c: f32, s: f32| [dx + r * c, r * s, alto];
         let (eb0, eb1) = (base(r_base, c0, s0), base(r_base, c1, s1));
         let (et0, et1) = (boca(r_boca, c0, s0), boca(r_boca, c1, s1));
-        mesh.tri(eb0, eb1, et1, m);
-        mesh.tri(eb0, et1, et0, m);
+        // The cone is swept along the line from the base to the mouth at each angle.
+        let side = |rb: f32, rt: f32, c: f32, s: f32| {
+            wall_normal([s, -c, 0.0], [dx + (rt - rb) * c, (rt - rb) * s, alto])
+        };
+        let (n0, n1) = (side(r_base, r_boca, c0, s0), side(r_base, r_boca, c1, s1));
+        mesh.round_tri([eb0, eb1, et1], [n0, n1, n1], m);
+        mesh.round_tri([eb0, et1, et0], [n0, n1, n0], m);
         if espesor.is_some() {
             let (ib0, ib1) = (base(r_base - e, c0, s0), base(r_base - e, c1, s1));
             let (it0, it1) = (boca(r_boca - e, c0, s0), boca(r_boca - e, c1, s1));
-            mesh.tri(ib0, it1, ib1, m);
-            mesh.tri(ib0, it0, it1, m);
+            let (rb, rt) = (r_base - e, r_boca - e);
+            let (i0, i1) = (side(rb, rt, c0, s0), side(rb, rt, c1, s1));
+            mesh.round_tri([ib0, it1, ib1], [i0, i1, i1], m);
+            mesh.round_tri([ib0, it0, it1], [i0, i0, i1], m);
             mesh.tri(et0, et1, it1, m);
             mesh.tri(et0, it1, it0, m);
         } else {
@@ -355,11 +440,20 @@ pub fn tronco_excentrico(
 
 /// Barra cilíndrica entre dos puntos (escalera, vástago, pasamanos).
 pub fn barra(a: [f32; 3], b: [f32; 3], radio: f32, caras: usize, m: Material) -> Mesh {
-    bar_sides(a, b, radio, caras.max(4), m)
+    bar_sides(a, b, radio, caras.max(4), m, Sides::Round)
+}
+
+/// How the sides of a bar are lit.
+#[derive(Clone, Copy, PartialEq)]
+enum Sides {
+    /// Smooth around the axis: a round bar.
+    Round,
+    /// Each side with the light of its face: the far pipes, a prism of three or six sides.
+    Faceted,
 }
 
 /// The sides of a bar with `n` faces (three at least): a far pipe can be a triangular prism.
-fn bar_sides(a: [f32; 3], b: [f32; 3], radio: f32, n: usize, m: Material) -> Mesh {
+fn bar_sides(a: [f32; 3], b: [f32; 3], radio: f32, n: usize, m: Material, sides: Sides) -> Mesh {
     let n = n.max(3);
     let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-5);
@@ -398,8 +492,18 @@ fn bar_sides(a: [f32; 3], b: [f32; 3], radio: f32, n: usize, m: Material) -> Mes
         ];
         let q0 = [p0[0] + d[0], p0[1] + d[1], p0[2] + d[2]];
         let q1 = [p1[0] + d[0], p1[1] + d[1], p1[2] + d[2]];
-        mesh.tri(p0, p1, q1, m);
-        mesh.tri(p0, q1, q0, m);
+        match sides {
+            Sides::Round => {
+                let radial = |a: f32| [0, 1, 2].map(|k| v[k] * a.cos() + w[k] * a.sin());
+                let (n0, n1) = (radial(a0), radial(a1));
+                mesh.round_tri([p0, p1, q1], [n0, n1, n1], m);
+                mesh.round_tri([p0, q1, q0], [n0, n1, n0], m);
+            }
+            Sides::Faceted => {
+                mesh.tri(p0, p1, q1, m);
+                mesh.tri(p0, q1, q0, m);
+            }
+        }
     }
     mesh
 }
@@ -955,48 +1059,333 @@ pub fn valvula_partes(dn_mm: u32, tipo: &str, lod: u8) -> Vec<Parte> {
     partes
 }
 
+/// How much thicker a leg of a fallback fitting is than the pipe drawn into its mouth: a drawing
+/// proportion, never data (VR-05, GLOSSARY «Pieza de respaldo»). Even across the flats of its
+/// eight sides it covers the pipe.
+pub const FITTING_BODY_OVER_PIPE: f32 = 1.15;
+
+/// The fittings whose fallback piece has a mouth per leg, where their pipes are drawn from.
+const FITTINGS_WITH_MOUTHS: &[&str] = &["codo", "tee", "cruz", "reduccion", "union"];
+
+fn leg_of_dn(dn_mm: u32) -> f32 {
+    ((dn_mm as f32 / 1000.0).max(0.02) * 2.2).max(0.12)
+}
+
+/// From the centre of a fallback fitting to the mouth of each of its legs, where the pipe is
+/// drawn from (VR-05): a drawing proportion of its DN. The piece ([`accesorio`]) and the trim of
+/// its pipes (`pipe_layout`) both read it, so the mouth and the pipe end never part. `None` for a
+/// piece without legs (a cap).
+pub fn fitting_leg_m(
+    tipo: &str,
+    dn_mm: u32,
+    branches_angle_deg: f32,
+    declared_bend_radius_m: Option<f64>,
+    pipe_outer_m: Option<f32>,
+) -> Option<f32> {
+    match tipo {
+        "codo" => Some(
+            bend_layout(
+                dn_mm,
+                branches_angle_deg,
+                declared_bend_radius_m,
+                fitting_body_radius_m(dn_mm, pipe_outer_m),
+            )
+            .mouth_m,
+        ),
+        _ => FITTINGS_WITH_MOUTHS
+            .contains(&tipo)
+            .then(|| leg_of_dn(dn_mm)),
+    }
+}
+
+/// The drawn outer radius of each leg of a fallback fitting of `dn_mm` whose widest pipe is drawn
+/// `pipe_outer_m` across: [`FITTING_BODY_OVER_PIPE`] times the pipe's, never thinner than its
+/// proportion of the DN.
+pub fn fitting_body_radius_m(dn_mm: u32, pipe_outer_m: Option<f32>) -> f32 {
+    let by_dn = (dn_mm as f32 / 1000.0).max(0.02) * 0.55;
+    let over_pipe = pipe_outer_m.map_or(0.0, |d| d * 0.5 * FITTING_BODY_OVER_PIPE);
+    by_dn.max(over_pipe)
+}
+
+/// Where the radius a fallback bend is drawn with comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BendRadius {
+    /// Its declared `radio_curvatura`, as declared (decisión de Jonnathan del 18/12, D22).
+    Declared,
+    /// [`BEND_RADIUS_DN`] times its DN: it declares none, or one that is not a positive number.
+    Proportion,
+    /// [`BEND_RADIUS_DN`] times its DN: its declared one draws no piece, being smaller than the
+    /// drawn outer radius of the bend, its legs folding back on each other (a 180° turn, with no
+    /// arc tangent to both from its vertex) or its arc not fitting a drawing (`f32`). The declared
+    /// value is not touched.
+    Impossible,
+}
+
+/// How a fallback bend is laid out (VR-05, CA-21).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BendLayout {
+    /// Radius of the arc of its axis (m).
+    pub radius_m: f32,
+    pub radius: BendRadius,
+    /// From the corner where its legs meet to where the arc leaves each leg (m).
+    pub tangent_m: f32,
+    /// From that corner to each mouth (m): the tangent and a straight socket.
+    pub mouth_m: f32,
+}
+
+/// Radius of the axis of a fallback bend that declares none, in DN: the elbow recipe's shape
+/// (`build_elbow.receta.json`, `bend_radius_dn`, «forma, sin fuente»), a drawing proportion.
+pub const BEND_RADIUS_DN: f32 = 1.0;
+/// Straight socket from the arc to each mouth, in DN (`socket_length_dn` of the same recipe).
+pub const BEND_SOCKET_DN: f32 = 0.6;
+/// Longest tangent of an arm of the proportion, in DN (`max_arm_dn` of the same recipe,
+/// docs/familias/F17-05): the recipe's rule for its own shape radius, never for a declared one.
+pub const BEND_MAX_ARM_DN: f32 = 3.0;
+
+/// The layout of a fallback bend of `dn_mm` whose legs meet at `branches_angle_deg` and whose
+/// body is `body_radius_m` thick ([`fitting_body_radius_m`]). A declared radius is drawn as
+/// declared, however long its arms (decisión de Jonnathan del 18/12, ADV-09-04).
+pub fn bend_layout(
+    dn_mm: u32,
+    branches_angle_deg: f32,
+    declared_radius_m: Option<f64>,
+    body_radius_m: f32,
+) -> BendLayout {
+    let d = f64::from(dn_mm).max(20.0) / 1000.0;
+    let half = bend_deflection_rad(branches_angle_deg) * 0.5;
+    let laid = |radius_m: f64, tangent_m: f64, radius: BendRadius| BendLayout {
+        radius_m: radius_m as f32,
+        radius,
+        tangent_m: tangent_m as f32,
+        mouth_m: (tangent_m + f64::from(BEND_SOCKET_DN) * d) as f32,
+    };
+    let drawable = |r: f64| {
+        r >= f64::from(body_radius_m)
+            && half < std::f64::consts::FRAC_PI_2
+            && [r, r * half.tan(), r / half.cos()]
+                .iter()
+                .all(|v| (*v as f32).is_finite())
+    };
+    match declared_radius_m.filter(|r| r.is_finite() && *r > 0.0) {
+        Some(r) if drawable(r) => laid(r, r * half.tan(), BendRadius::Declared),
+        declared => {
+            let radius = if declared.is_some() {
+                BendRadius::Impossible
+            } else {
+                BendRadius::Proportion
+            };
+            // Near a U-turn the tangent of the proportion runs away: it stops at
+            // `BEND_MAX_ARM_DN`, as the elbow recipe draws its own shape.
+            let max_arm = f64::from(BEND_MAX_ARM_DN) * d;
+            let radius_m = f64::from(BEND_RADIUS_DN) * d;
+            let tangent_m = radius_m * half.tan();
+            if tangent_m <= max_arm {
+                laid(radius_m, tangent_m, radius)
+            } else {
+                laid(max_arm / half.tan(), max_arm, radius)
+            }
+        }
+    }
+}
+
+/// How far a bend whose legs meet at `branches_angle_deg` turns the flow, in [0, π].
+fn bend_deflection_rad(branches_angle_deg: f32) -> f64 {
+    let between = f64::from(branches_angle_deg)
+        .to_radians()
+        .cos()
+        .clamp(-1.0, 1.0)
+        .acos();
+    std::f64::consts::PI - between
+}
+
+/// The body of a fallback bend (VR-05, CA-21): a tube of radius `rho` swept from the mouth of its
+/// first leg (+X) to the corner's tangent point, round the arc of its axis to the tangent point of
+/// its second leg (at `branches_angle_deg`) and out to its mouth; the wall lit radially from the
+/// axis, each mouth closed by a flat face.
+fn bend_body(
+    layout: BendLayout,
+    branches_angle_deg: f32,
+    rho: f32,
+    sides: usize,
+    lod: u8,
+    m: Material,
+) -> Mesh {
+    let a = f64::from(branches_angle_deg).to_radians();
+    let u2 = [a.cos(), a.sin()];
+    let deflection = bend_deflection_rad(branches_angle_deg);
+    // The arc's centre lies on the side of the first leg the second one leaves towards.
+    let side = if u2[1] >= 0.0 { 1.0 } else { -1.0 };
+    let (radius, tangent, mouth) = (
+        f64::from(layout.radius_m),
+        f64::from(layout.tangent_m),
+        f64::from(layout.mouth_m),
+    );
+    let centre = [tangent, side * radius];
+    // From the arc's centre to its axis: −Y (+Y mirrored) at the first leg, turning clockwise
+    // (counter-clockwise mirrored) as the arc runs on.
+    let radial = |turn: f64| {
+        let (s, c) = turn.sin_cos();
+        [-s, -side * c]
+    };
+    let step = if lod >= 2 { 15f64 } else { 30.0 }.to_radians();
+    let arcs = if deflection < 1e-6 {
+        0
+    } else {
+        (deflection / step).ceil() as usize
+    };
+    // Each ring: its centre on the axis and the horizontal radial its circle turns about.
+    let mut rings: Vec<([f64; 3], [f64; 2])> = vec![([mouth, 0.0, 0.0], radial(0.0))];
+    for k in 0..=arcs {
+        let turn = if arcs == 0 {
+            0.0
+        } else {
+            deflection * k as f64 / arcs as f64
+        };
+        let e = radial(turn);
+        rings.push((
+            [centre[0] + radius * e[0], centre[1] + radius * e[1], 0.0],
+            e,
+        ));
+    }
+    rings.push(([mouth * u2[0], mouth * u2[1], 0.0], radial(deflection)));
+
+    let sides = sides.max(4);
+    let around = |(at, e): &([f64; 3], [f64; 2]), k: usize| {
+        let theta = std::f64::consts::TAU * (k % sides) as f64 / sides as f64;
+        let n = [theta.cos() * e[0], theta.cos() * e[1], theta.sin()];
+        let p = [0, 1, 2].map(|i| (at[i] + f64::from(rho) * n[i]) as f32);
+        (p, n.map(|v| v as f32))
+    };
+    let wall = |mesh: &mut Mesh, rings: &[([f64; 3], [f64; 2])]| {
+        for pair in rings.windows(2) {
+            for k in 0..sides {
+                let (p0, n0) = around(&pair[0], k);
+                let (p1, n1) = around(&pair[0], k + 1);
+                let (q0, m0) = around(&pair[1], k);
+                let (q1, m1) = around(&pair[1], k + 1);
+                for (p, n) in [([p0, p1, q1], [n0, n1, m1]), ([p0, q1, q0], [n0, m1, m0])] {
+                    push_outward_wall(mesh, p, n, m);
+                }
+            }
+        }
+    };
+    // The mouth's flat face, looking out along its leg.
+    let mouth_face = |mesh: &mut Mesh, ring: &([f64; 3], [f64; 2]), out: [f64; 2]| {
+        let at = ring.0.map(|v| v as f32);
+        for k in 0..sides {
+            let (p0, _) = around(ring, k);
+            let (p1, _) = around(ring, k + 1);
+            let face = normal(at, p0, p1);
+            if f64::from(face[0]) * out[0] + f64::from(face[1]) * out[1] >= 0.0 {
+                mesh.tri(at, p0, p1, m);
+            } else {
+                mesh.tri(at, p1, p0, m);
+            }
+        }
+    };
+    // Three parts, as the elbow recipe's: a socket, the curved body and the other socket.
+    let last = rings.len() - 1;
+    let mut first_socket = Mesh::default();
+    wall(&mut first_socket, &rings[..2]);
+    mouth_face(&mut first_socket, &rings[0], [1.0, 0.0]);
+    let mut body = Mesh::default();
+    wall(&mut body, &rings[1..last]);
+    let mut second_socket = Mesh::default();
+    wall(&mut second_socket, &rings[last - 1..]);
+    mouth_face(&mut second_socket, &rings[last], u2);
+    let mut mesh = Mesh::default();
+    for part in [first_socket, body, second_socket] {
+        mesh.extend(part);
+    }
+    mesh
+}
+
+/// A triangle of a swept wall, wound so its face looks the way its corners' normals do, and lit
+/// with them; one with no area is left out.
+fn push_outward_wall(mesh: &mut Mesh, p: [[f32; 3]; 3], n: [[f32; 3]; 3], m: Material) {
+    let u = [0, 1, 2].map(|k| p[1][k] - p[0][k]);
+    let v = [0, 1, 2].map(|k| p[2][k] - p[0][k]);
+    let cross = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    if cross.iter().map(|c| c * c).sum::<f32>() < 1e-14 {
+        return;
+    }
+    let outward: f32 = (0..3)
+        .map(|k| cross[k] * (n[0][k] + n[1][k] + n[2][k]))
+        .sum();
+    let (p, n) = if outward >= 0.0 {
+        (p, n)
+    } else {
+        ([p[0], p[2], p[1]], [n[0], n[2], n[1]])
+    };
+    mesh.round_tri(p, n, m);
+}
+
+/// Where each leg of a fallback fitting points in plan, in the piece's own frame, as [`accesorio`]
+/// draws it: a bend along +X and at `branches_angle_deg` from it, a tee along ±X and +Y, a cross
+/// along ±X and ±Y, a reducer and a union along ±X. Empty for a piece without legs (a cap).
+pub fn fitting_leg_directions(tipo: &str, branches_angle_deg: f64) -> Vec<[f64; 2]> {
+    let ang = branches_angle_deg.to_radians();
+    match tipo {
+        "codo" => vec![[1.0, 0.0], [ang.cos(), ang.sin()]],
+        "tee" => vec![[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0]],
+        "cruz" => vec![[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]],
+        "reduccion" | "union" => vec![[1.0, 0.0], [-1.0, 0.0]],
+        _ => Vec::new(),
+    }
+}
+
 /// Accesorio de tubería (codo, tee, reducción, unión, tapón). Origen en el centro.
 ///
 /// A bend's first leg runs along +X and its second leaves at `branches_angle_deg` from it,
 /// counter-clockwise: 135° for a bend that deflects the flow 45° (D45). A tee runs along X with
-/// its branch on +Y; a reducer has its large end on −X; a cap closes toward +X.
-pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Mesh {
+/// its branch on +Y; a reducer has its large end on −X; a cap closes toward +X. Each leg is
+/// [`FITTING_BODY_OVER_PIPE`] times as thick as the widest pipe drawn into it (`pipe_outer_m`,
+/// its outer diameter), and never thinner than its proportion of the DN.
+pub fn accesorio(
+    tipo: &str,
+    dn_mm: u32,
+    branches_angle_deg: f32,
+    declared_bend_radius_m: Option<f64>,
+    pipe_outer_m: Option<f32>,
+    lod: u8,
+) -> Mesh {
     let d = (dn_mm as f32 / 1000.0).max(0.02);
     let r = d * 0.55;
-    let largo = (d * 2.2).max(0.12);
+    let largo = fitting_leg_m(
+        tipo,
+        dn_mm,
+        branches_angle_deg,
+        declared_bend_radius_m,
+        pipe_outer_m,
+    )
+    .unwrap_or_else(|| leg_of_dn(dn_mm));
+    // Every leg covers the pipe drawn into its mouth, so no pipe shows through the body (VR-05).
+    let over_pipe = pipe_outer_m.map_or(0.0, |d| d * 0.5 * FITTING_BODY_OVER_PIPE);
+    let leg = fitting_body_radius_m(dn_mm, pipe_outer_m);
     let caras = if lod >= 2 { 12 } else { 8 };
     let mut mesh = Mesh::default();
-    let ang = branches_angle_deg.to_radians();
 
     match tipo {
         "codo" => {
-            mesh.extend(barra_tapada(
-                [0.0, 0.0, 0.0],
-                [largo, 0.0, 0.0],
-                r,
-                caras,
-                PVC,
-            ));
-            mesh.extend(barra_tapada(
-                [0.0, 0.0, 0.0],
-                [largo * ang.cos(), largo * ang.sin(), 0.0],
-                r,
-                caras,
-                PVC,
-            ));
+            let layout = bend_layout(dn_mm, branches_angle_deg, declared_bend_radius_m, leg);
+            mesh.extend(bend_body(layout, branches_angle_deg, leg, caras, lod, PVC));
         }
         "tee" => {
             mesh.extend(barra_tapada(
                 [-largo, 0.0, 0.0],
                 [largo, 0.0, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
             mesh.extend(barra_tapada(
                 [0.0, 0.0, 0.0],
                 [0.0, largo, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
@@ -1005,14 +1394,14 @@ pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Me
             mesh.extend(barra_tapada(
                 [-largo, 0.0, 0.0],
                 [largo, 0.0, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
             mesh.extend(barra_tapada(
                 [0.0, -largo, 0.0],
                 [0.0, largo, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
@@ -1021,14 +1410,14 @@ pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Me
             mesh.extend(barra_tapada(
                 [-largo, 0.0, 0.0],
                 [0.0, 0.0, 0.0],
-                r * 1.35,
+                (r * 1.35).max(over_pipe),
                 caras,
                 PVC,
             ));
             mesh.extend(barra_tapada(
                 [0.0, 0.0, 0.0],
                 [largo, 0.0, 0.0],
-                r * 0.8,
+                (r * 0.8).max(over_pipe),
                 caras,
                 PVC,
             ));
@@ -1037,14 +1426,14 @@ pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Me
             mesh.extend(barra_tapada(
                 [-largo, 0.0, 0.0],
                 [largo, 0.0, 0.0],
-                r,
+                leg,
                 caras,
                 PVC,
             ));
             mesh.extend(barra_tapada(
                 [-0.03, 0.0, 0.0],
                 [0.03, 0.0, 0.0],
-                r * 1.3,
+                leg * 1.3,
                 caras,
                 HIERRO,
             ));
@@ -1417,9 +1806,49 @@ pub fn tuberia(a: P3, b: P3, d_ext: f32, lod: u8, m: Material) -> Mesh {
 /// thick on screen (F21-12).
 pub const FAR_PIPE_SIDES: usize = 3;
 
+/// How much wider than the pipe a joint of the fallback pipe is drawn, and how long along it: a
+/// drawing proportion of its outer diameter, never data (VR-05, GLOSSARY «Pieza de respaldo»).
+pub const JOINT_OVER_PIPE: f32 = 1.12;
+const JOINT_LENGTH_OVER_PIPE: f32 = 0.6;
+
+/// The shape of the joints of a fallback pipe up close.
+#[derive(Clone, Copy, PartialEq)]
+enum JointShape {
+    /// A short ring coaxial with the pipe, its wall smooth and its two faces flat (VR-05, CA-22).
+    Ring,
+    /// A box square to the world, as `redes exportar blender` still draws it (VR-05: out of scope).
+    WorldBox,
+}
+
 /// Tubería entre dos puntos con juntas cada [`separacion_juntas`]`(material)` metros. Se genera
-/// en coordenadas de mundo. Lados por nivel: 0 → [`FAR_PIPE_SIDES`], 1 → 6, 2 → 12 con juntas.
+/// en coordenadas de mundo. Lados por nivel: 0 → [`FAR_PIPE_SIDES`], 1 → 6, 2 → 12 con juntas y la
+/// pared lisa (VR-04); cada junta, un anillo corto coaxial con el tubo (VR-05).
 pub fn tuberia_de_material(a: P3, b: P3, d_ext: f32, lod: u8, m: Material, material: &str) -> Mesh {
+    pipe_with_joints(a, b, d_ext, lod, m, material, JointShape::Ring)
+}
+
+/// [`tuberia_de_material`] with the joints of before VR-05, boxes square to the world: the pipe
+/// `redes exportar blender` draws, which that change leaves as it was.
+pub fn tuberia_con_juntas_de_caja(
+    a: P3,
+    b: P3,
+    d_ext: f32,
+    lod: u8,
+    m: Material,
+    material: &str,
+) -> Mesh {
+    pipe_with_joints(a, b, d_ext, lod, m, material, JointShape::WorldBox)
+}
+
+fn pipe_with_joints(
+    a: P3,
+    b: P3,
+    d_ext: f32,
+    lod: u8,
+    m: Material,
+    material: &str,
+    joint: JointShape,
+) -> Mesh {
     let paso = separacion_juntas(material);
     let caras = match lod {
         0 => FAR_PIPE_SIDES,
@@ -1436,9 +1865,26 @@ pub fn tuberia_de_material(a: P3, b: P3, d_ext: f32, lod: u8, m: Material, mater
     let p0 = [a.x as f32, a.y as f32, a.z as f32];
     let p1 = [b.x as f32, b.y as f32, b.z as f32];
     let mut mesh = Mesh::default();
-    mesh.extend(bar_sides(p0, p1, d_ext * 0.5, caras, m));
+    let sides = if lod >= 2 {
+        Sides::Round
+    } else {
+        Sides::Faceted
+    };
+    mesh.extend(bar_sides(p0, p1, d_ext * 0.5, caras, m, sides));
     if lod >= 2 {
-        // Campanas cada `paso` m: anillos cortos y algo más gruesos.
+        // Campanas cada `paso` m: anillos cortos y algo más gruesos. One ring, centred on the
+        // origin and along the pipe, moved to each joint: the scene builds every near pipe at load.
+        let ring = (joint == JointShape::Ring).then(|| {
+            let half = [0, 1, 2]
+                .map(|k| direccion[k] as f32 / largo as f32 * d_ext * JOINT_LENGTH_OVER_PIPE * 0.5);
+            barra_tapada(
+                half.map(|v| -v),
+                half,
+                d_ext * JOINT_OVER_PIPE * 0.5,
+                caras,
+                m,
+            )
+        });
         let n = (largo as f32 / paso).floor() as usize;
         for k in 1..=n {
             let t = k as f32 * paso / largo as f32;
@@ -1450,12 +1896,67 @@ pub fn tuberia_de_material(a: P3, b: P3, d_ext: f32, lod: u8, m: Material, mater
                 p0[1] + (p1[1] - p0[1]) * t,
                 p0[2] + (p1[2] - p0[2]) * t,
             ];
-            let caja_j = caja(d_ext * 1.12, d_ext * 1.12, d_ext * 1.25, m).mover([
-                centro[0] - d_ext * 0.56,
-                centro[1] - d_ext * 0.56,
-                centro[2] - d_ext * 0.62,
-            ]);
-            mesh.extend(caja_j);
+            match &ring {
+                Some(ring) => mesh.extend_moved(ring, centro),
+                None => mesh.extend(caja(d_ext * 1.12, d_ext * 1.12, d_ext * 1.25, m).mover([
+                    centro[0] - d_ext * 0.56,
+                    centro[1] - d_ext * 0.56,
+                    centro[2] - d_ext * 0.62,
+                ])),
+            }
+        }
+    }
+    mesh
+}
+
+/// The ball joint that caps the mitre where a pipe turns (VR-05): a sphere of the pipe's outer
+/// diameter centred on the vertex, a drawing convention of the fallback pipe, never data. None at
+/// level 0, where the pipe is a thin prism from afar; at 1 faceted with the six-sided pipe, at 2
+/// smooth with the twelve-sided one, every face looking outward.
+pub fn ball_joint(centre: P3, outer_diameter_m: f32, lod: u8, m: Material) -> Mesh {
+    let mut mesh = Mesh::default();
+    let (around, bands) = match lod {
+        0 => return mesh,
+        1 => (6, 3),
+        _ => (12, 6),
+    };
+    let radius = outer_diameter_m * 0.5;
+    let c = [centre.x as f32, centre.y as f32, centre.z as f32];
+    // Band 0 is the top pole; the angle around grows to the left seen from above.
+    let direction = |band: usize, k: usize| {
+        let down = std::f32::consts::PI * band as f32 / bands as f32;
+        let round = std::f32::consts::TAU * (k % around) as f32 / around as f32;
+        [
+            down.sin() * round.cos(),
+            down.sin() * round.sin(),
+            down.cos(),
+        ]
+    };
+    let point = |n: [f32; 3]| [0, 1, 2].map(|i| c[i] + radius * n[i]);
+    for band in 0..bands {
+        for k in 0..around {
+            let n = [
+                direction(band, k),
+                direction(band, k + 1),
+                direction(band + 1, k),
+                direction(band + 1, k + 1),
+            ];
+            let mut face = |corners: [usize; 3]| {
+                let wall = corners.map(|i| n[i]);
+                let p = wall.map(point);
+                if lod >= 2 {
+                    mesh.round_tri(p, wall, m);
+                } else {
+                    mesh.tri(p[0], p[1], p[2], m);
+                }
+            };
+            // Below the top pole and above the bottom one: the triangle there would have no area.
+            if band + 1 < bands {
+                face([0, 2, 3]);
+            }
+            if band > 0 {
+                face([0, 3, 1]);
+            }
         }
     }
     mesh
@@ -1464,6 +1965,531 @@ pub fn tuberia_de_material(a: P3, b: P3, d_ext: f32, lod: u8, m: Material, mater
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// CA-07: the ball joint is a closed sphere of the outer diameter around its vertex, faces
+    /// outward, smooth at level 2 and faceted at 1, and absent from afar (level 0).
+    #[test]
+    fn a_ball_joint_is_a_sphere_of_the_outer_diameter_looking_outward() {
+        let centre = P3::new(123.4, -56.7, 2510.25);
+        let (d, m) = (0.268f32, Material::new(0.5, 0.5, 0.5));
+        assert!(ball_joint(centre, d, 0, m).is_empty(), "no joint from afar");
+        let c = [centre.x as f32, centre.y as f32, centre.z as f32];
+        let from_centre = |v: [f32; 3]| [0, 1, 2].map(|k| f64::from(v[k] - c[k]));
+        for lod in [1, 2] {
+            let joint = ball_joint(centre, d, lod, m);
+            assert!(joint.len() >= 24, "lod {lod}: {} triangles", joint.len());
+            for t in &joint.tris {
+                for v in t.p {
+                    let r = from_centre(v).iter().map(|x| x * x).sum::<f64>().sqrt();
+                    assert!(
+                        (r - f64::from(d) / 2.0).abs() < 1e-4,
+                        "lod {lod}: radius {r}"
+                    );
+                }
+                let face = normal(t.p[0], t.p[1], t.p[2]);
+                let mid = from_centre([0, 1, 2].map(|k| (t.p[0][k] + t.p[1][k] + t.p[2][k]) / 3.0));
+                let outward: f64 = (0..3).map(|k| f64::from(face[k]) * mid[k]).sum();
+                assert!(outward > 0.0, "lod {lod}: a face looks inward");
+                assert_eq!(
+                    t.round.is_some(),
+                    lod == 2,
+                    "lod {lod}: smooth only up close"
+                );
+            }
+            let (lo, hi) = joint.bbox();
+            for k in 0..3 {
+                assert!(hi[k] - lo[k] > d * 0.7, "lod {lod}: flat along {k}");
+            }
+        }
+        assert!(ball_joint(centre, d, 2, m).len() > ball_joint(centre, d, 1, m).len());
+    }
+
+    fn sub64(a: [f32; 3], b: [f64; 3]) -> [f64; 3] {
+        [0, 1, 2].map(|k| f64::from(a[k]) - b[k])
+    }
+
+    fn dot64(a: [f64; 3], b: [f64; 3]) -> f64 {
+        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    }
+
+    fn unit64(a: [f64; 3]) -> [f64; 3] {
+        let l = dot64(a, a).sqrt().max(1e-12);
+        a.map(|v| v / l)
+    }
+
+    fn face64(t: &Tri) -> [f64; 3] {
+        let [a, b, c] = t.p.map(|v| v.map(f64::from));
+        let (u, v) = (
+            [0, 1, 2].map(|k| b[k] - a[k]),
+            [0, 1, 2].map(|k| c[k] - a[k]),
+        );
+        unit64([
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ])
+    }
+
+    fn angle64_deg(a: [f64; 3], b: [f64; 3]) -> f64 {
+        dot64(unit64(a), unit64(b))
+            .clamp(-1.0, 1.0)
+            .acos()
+            .to_degrees()
+    }
+
+    /// CA-22: up close every joint of a pipe is a short ring coaxial with it: its wall at one
+    /// radius from the pipe's axis, thicker than the pipe, lit radially (± 1°), and its two faces
+    /// flat and square to the axis (± 1°), whatever the slope of the pipe; no joint has a face
+    /// square to a world axis unless the pipe runs along it. The joints keep their spacing.
+    #[test]
+    fn ca22_a_joint_is_a_ring_coaxial_with_its_pipe() {
+        let m = Material::new(0.5, 0.5, 0.5);
+        let cases = [
+            (
+                "level",
+                P3::new(0.0, 0.0, 0.0),
+                P3::new(30.0, 0.0, 0.0),
+                0.3f32,
+            ),
+            (
+                "sloped and skewed",
+                P3::new(10.0, 20.0, 250.0),
+                P3::new(31.0, 35.0, 247.0),
+                0.168,
+            ),
+            (
+                "vertical",
+                P3::new(5.0, 5.0, 0.0),
+                P3::new(5.0, 5.0, 20.0),
+                0.3,
+            ),
+            (
+                "small DN",
+                P3::new(0.0, 0.0, 0.0),
+                P3::new(13.0, 7.0, 1.0),
+                0.025,
+            ),
+        ];
+        for (case, a, b, d) in cases {
+            let at = [a.x, a.y, a.z];
+            let dir = unit64([b.x - a.x, b.y - a.y, b.z - a.z]);
+            let length = ((b.x - a.x).powi(2) + (b.y - a.y).powi(2) + (b.z - a.z).powi(2)).sqrt();
+            let radial = |v: [f32; 3]| {
+                let r = sub64(v, at);
+                let s = dot64(r, dir);
+                [0, 1, 2].map(|k| r[k] - dir[k] * s)
+            };
+            let radius = |v: [f32; 3]| dot64(radial(v), radial(v)).sqrt();
+            let pipe_r = f64::from(d) * 0.5;
+            let pipe = tuberia_de_material(a, b, d, 2, m, "PVC");
+            let joint: Vec<&Tri> = pipe
+                .tris
+                .iter()
+                .filter(|t| t.p.iter().any(|v| radius(*v) > pipe_r + 1e-3))
+                .collect();
+            assert!(!joint.is_empty(), "{case}: no joint");
+            let ring_r = joint
+                .iter()
+                .flat_map(|t| t.p)
+                .map(radius)
+                .fold(0.0, f64::max);
+            assert!(
+                ring_r > pipe_r * 1.05,
+                "{case}: ring {ring_r} m, pipe {pipe_r} m"
+            );
+            let (mut walls, mut faces) = (0usize, 0usize);
+            for t in &joint {
+                let face = face64(t);
+                let off_axis = angle64_deg(face, dir).min(angle64_deg(face, dir.map(|v| -v)));
+                if off_axis <= 1.0 {
+                    faces += 1;
+                    assert!(t.round.is_none(), "{case}: a face of a joint lit round");
+                    for v in t.p {
+                        let r = radius(v);
+                        assert!(
+                            r < 2e-3 || (r - ring_r).abs() < 2e-3,
+                            "{case}: a face corner {r:.4} m off the axis, ring {ring_r:.4} m"
+                        );
+                    }
+                } else {
+                    walls += 1;
+                    assert!(
+                        (off_axis - 90.0).abs() <= 1.0,
+                        "{case}: a joint triangle {off_axis:.2}° off the pipe's axis"
+                    );
+                    let round = t.round.expect("the wall of a ring is lit round");
+                    for (k, v) in t.p.iter().enumerate() {
+                        assert!(
+                            (radius(*v) - ring_r).abs() < 2e-3,
+                            "{case}: a wall corner {:.4} m off the axis, ring {ring_r:.4} m",
+                            radius(*v)
+                        );
+                        let n = round.normals[k].map(f64::from);
+                        let off = angle64_deg(n, radial(*v));
+                        assert!(
+                            off <= 1.0,
+                            "{case}: a wall corner lit {off:.2}° off its radius"
+                        );
+                    }
+                }
+                let square_to_the_world = (0..3).any(|k| face[k].abs() > 1.0f64.to_radians().cos());
+                let pipe_along_the_world = (0..3).any(|k| dir[k].abs() > 1.0 - 1e-9);
+                assert!(
+                    !square_to_the_world || pipe_along_the_world,
+                    "{case}: a joint face square to the world on a pipe that is not"
+                );
+            }
+            assert!(
+                walls > 0 && faces > 0,
+                "{case}: {walls} wall and {faces} face triangles"
+            );
+            // Spacing: one ring every 6 m of PVC, centred on its mark; short along the pipe.
+            let mut along: Vec<f64> = joint
+                .iter()
+                .flat_map(|t| t.p)
+                .map(|v| dot64(sub64(v, at), dir))
+                .collect();
+            along.sort_by(f64::total_cmp);
+            let marks: Vec<f64> = (1..)
+                .map(|k| f64::from(k as u8) * 6.0)
+                .take_while(|s| *s < length)
+                .collect();
+            for s in &marks {
+                let near: Vec<f64> = along
+                    .iter()
+                    .copied()
+                    .filter(|x| (x - s).abs() < 1.0)
+                    .collect();
+                let (lo, hi) = (near[0], near[near.len() - 1]);
+                assert!(
+                    ((lo + hi) * 0.5 - s).abs() < 1e-3 && hi - lo < f64::from(d),
+                    "{case}: the joint at {s} m runs {lo:.3}–{hi:.3} m"
+                );
+            }
+        }
+    }
+
+    /// The triangles of a fallback bend that lie on the torus of its axis arc (every corner at
+    /// `rho`, the body's radius, from the arc's circle, within the sector), the worst angle between
+    /// a corner's normal and the line from the circle to it, and the angle the sector sweeps.
+    fn on_the_torus(
+        mesh: &Mesh,
+        deflection_deg: f64,
+        radius_m: f64,
+        rho: f64,
+    ) -> (usize, f64, f64) {
+        let half = (deflection_deg / 2.0).to_radians();
+        let branches = (180.0 - deflection_deg).to_radians();
+        let bisector = unit64([1.0 + branches.cos(), branches.sin(), 0.0]);
+        let centre = bisector.map(|v| v * radius_m / half.cos());
+        let tangent = radius_m * half.tan();
+        let from_centre = |p: [f64; 2]| unit64([p[0] - centre[0], p[1] - centre[1], 0.0]);
+        let e1 = from_centre([tangent, 0.0]);
+        let e2 = from_centre([tangent * branches.cos(), tangent * branches.sin()]);
+        let tube = |v: [f32; 3]| {
+            let w = sub64(v, centre);
+            let plan = w[0].hypot(w[1]);
+            let radial = [
+                w[0] - w[0] / plan * radius_m,
+                w[1] - w[1] / plan * radius_m,
+                w[2],
+            ];
+            let e = unit64([w[0], w[1], 0.0]);
+            (dot64(radial, radial).sqrt(), radial, e)
+        };
+        let within = |e: [f64; 3]| angle64_deg(e, e1) + angle64_deg(e, e2) <= deflection_deg + 0.05;
+        let (mut count, mut worst, mut span) = (0usize, 0.0f64, (f64::MAX, f64::MIN));
+        for t in &mesh.tris {
+            let corners = t.p.map(tube);
+            if corners
+                .iter()
+                .all(|(r, _, e)| (r - rho).abs() < 1e-4 && within(*e))
+            {
+                count += 1;
+                for (k, (_, radial, e)) in corners.iter().enumerate() {
+                    let off = t.round.map_or(90.0, |round| {
+                        angle64_deg(round.normals[k].map(f64::from), *radial)
+                    });
+                    worst = worst.max(off);
+                    let at = angle64_deg(*e, e1);
+                    span = (span.0.min(at), span.1.max(at));
+                }
+            }
+        }
+        (count, worst, span.1 - span.0)
+    }
+    /// The farthest a mesh reaches from its centre along a plan direction.
+    fn reach_along(mesh: &Mesh, dir: [f64; 2]) -> f64 {
+        mesh.tris
+            .iter()
+            .flat_map(|t| t.p)
+            .map(|v| f64::from(v[0]) * dir[0] + f64::from(v[1]) * dir[1])
+            .fold(f64::MIN, f64::max)
+    }
+
+    /// CA-21: a fallback bend is a sector of a torus of its declared deflection (D45) around the
+    /// arc of radius `radio_curvatura` (the proportion of one DN without it) tangent to both legs,
+    /// its wall lit radially from the arc (± 1°); each leg ends in a straight socket whose mouth
+    /// is where the shared function puts it (the one the pipe's trim reads) and keeps a flat face.
+    #[test]
+    fn ca21_a_bend_is_a_torus_sector_between_its_mouths() {
+        for (deflection, declared, radius) in [
+            (90.0, Some(0.16), 0.16),
+            (90.0, None, 0.16),
+            (45.0, Some(0.4), 0.4),
+            (135.0, None, 0.16),
+            (22.5, Some(0.3), 0.3),
+        ] {
+            let branches = 180.0 - deflection;
+            let case = format!("{deflection}° radius {declared:?}");
+            let mesh = accesorio("codo", 160, branches as f32, declared, Some(0.16), 2);
+            // The body covers the pipe drawn into it: 1.15 times its outer radius (0.092 m).
+            let rho = 0.16 * 0.5 * f64::from(FITTING_BODY_OVER_PIPE);
+            let (count, worst, span) = on_the_torus(&mesh, deflection, radius, rho);
+            // Twelve sides close up, a band at least every 15° of the arc.
+            let bands = (deflection / 15.0f64).ceil() as usize;
+            assert!(
+                count >= 24 * bands,
+                "{case}: {count} triangles on the torus"
+            );
+            assert!(
+                worst <= 1.0,
+                "{case}: a torus corner lit {worst:.2}° off its radius"
+            );
+            assert!(
+                (span - deflection).abs() < 0.5,
+                "{case}: the arc sweeps {span:.2}°, the bend turns {deflection}°"
+            );
+            let mouth = f64::from(
+                fitting_leg_m("codo", 160, branches as f32, declared, Some(0.16)).unwrap(),
+            );
+            let tangent = radius * (deflection / 2.0f64).to_radians().tan();
+            assert!(
+                (mouth - tangent - 0.6 * 0.16).abs() < 1e-5,
+                "{case}: the mouth is {mouth:.4} m from the corner, tangent {tangent:.4} m"
+            );
+            let b = branches.to_radians();
+            for leg in [[1.0, 0.0], [b.cos(), b.sin()]] {
+                let reach = reach_along(&mesh, leg);
+                assert!(
+                    (reach - mouth).abs() < 1e-4,
+                    "{case}: a leg reaches {reach:.4} m, its mouth is at {mouth:.4} m"
+                );
+                let faces = mesh
+                    .tris
+                    .iter()
+                    .filter(|t| {
+                        let f = face64(t);
+                        angle64_deg(f, [leg[0], leg[1], 0.0]) < 1.0
+                            && t.p.iter().all(|v| {
+                                (f64::from(v[0]) * leg[0] + f64::from(v[1]) * leg[1] - mouth).abs()
+                                    < 1e-4
+                            })
+                    })
+                    .collect::<Vec<_>>();
+                assert!(
+                    faces.len() >= 12,
+                    "{case}: the mouth has {} face triangles",
+                    faces.len()
+                );
+                assert!(
+                    faces.iter().all(|t| t.round.is_none()),
+                    "{case}: a mouth face lit round"
+                );
+            }
+        }
+    }
+
+    /// CA-21 (FIA): a `radio_curvatura` that is not a positive number draws the proportion, as no
+    /// radius does; a declared one is drawn as declared however long its arms (ADV-09-04), unless
+    /// it draws no piece (a U-turn, or an arc that does not fit a drawing): then one DN, as the
+    /// proportion, whose arms near a U-turn stop at three DN (the recipe's rule for its own shape).
+    /// No angle of the legs, a U-turn or a straight run among them, gives a vertex that is not
+    /// finite, and the mouth stays where the mesh ends.
+    #[test]
+    fn a_bend_radius_that_cannot_be_drawn_never_breaks_the_bend() {
+        let corners = |m: &Mesh| m.tris.iter().map(|t| t.p).collect::<Vec<_>>();
+        let body = fitting_body_radius_m(160, None);
+        for branches in [90.0f32, 45.0, 135.0] {
+            let proportion = accesorio("codo", 160, branches, None, None, 2);
+            for bad in [0.0, -0.2, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                let mesh = accesorio("codo", 160, branches, Some(bad), None, 2);
+                assert_eq!(
+                    corners(&mesh),
+                    corners(&proportion),
+                    "{branches}°, radius {bad}"
+                );
+                assert_eq!(
+                    bend_layout(160, branches, Some(bad), body).radius,
+                    BendRadius::Proportion
+                );
+                assert_eq!(
+                    fitting_leg_m("codo", 160, branches, Some(bad), None),
+                    fitting_leg_m("codo", 160, branches, None, None)
+                );
+            }
+        }
+        let body = fitting_body_radius_m(160, Some(0.17));
+        for (branches, declared, drawn) in [
+            (90.0f32, Some(1e6), BendRadius::Declared),
+            (90.0, Some(1e30), BendRadius::Declared),
+            (90.0, Some(1e39), BendRadius::Impossible),
+            (0.0, None, BendRadius::Proportion),
+            (0.0, Some(0.16), BendRadius::Impossible),
+            (0.5, Some(0.16), BendRadius::Declared),
+            (180.0, Some(0.16), BendRadius::Declared),
+            (179.9, None, BendRadius::Proportion),
+            (-30.0, None, BendRadius::Proportion),
+            (200.0, Some(0.2), BendRadius::Declared),
+        ] {
+            let case = format!("{branches}° {declared:?}");
+            let layout = bend_layout(160, branches, declared, body);
+            assert_eq!(layout.radius, drawn, "{case}");
+            if drawn == BendRadius::Declared {
+                let r = declared.unwrap();
+                let half = bend_deflection_rad(branches) * 0.5;
+                assert!(
+                    (f64::from(layout.radius_m) / r - 1.0).abs() < 1e-6
+                        && (f64::from(layout.tangent_m) - r * half.tan()).abs()
+                            <= 1e-6 * r * half.tan() + 1e-9,
+                    "{case}: drawn with {} m, tangent {} m",
+                    layout.radius_m,
+                    layout.tangent_m
+                );
+            } else {
+                assert!(
+                    layout.tangent_m <= BEND_MAX_ARM_DN * 0.16 + 1e-6,
+                    "{case}: tangent {}",
+                    layout.tangent_m
+                );
+            }
+            for lod in [0, 1, 2] {
+                let mesh = accesorio("codo", 160, branches, declared, Some(0.17), lod);
+                assert!(!mesh.is_empty(), "{case}: nothing drawn");
+                for t in &mesh.tris {
+                    assert!(
+                        t.p.iter().flatten().all(|v| v.is_finite()),
+                        "{case} lod {lod}: a vertex is not finite"
+                    );
+                }
+                let mouth =
+                    f64::from(fitting_leg_m("codo", 160, branches, declared, Some(0.17)).unwrap());
+                let reach = reach_along(&mesh, [1.0, 0.0]);
+                // Legs almost together drawn with one DN: the arc tightened to three DN arms is a
+                // knot of the body's radius at the end of its arm, which may pass the mouth by
+                // less than that radius. A declared arc far away reaches its mouth within the
+                // precision of an `f32`.
+                let knot =
+                    drawn != BendRadius::Declared && f64::from(branches).to_radians().cos() > 0.9;
+                let precision = 1e-3 + mouth * 1e-6;
+                let tolerance = if knot { 0.17 * 0.575 } else { precision };
+                assert!(
+                    reach >= mouth - precision && reach - mouth < tolerance,
+                    "{case} lod {lod}: reaches {reach:.4} m, mouth {mouth:.4} m"
+                );
+            }
+        }
+    }
+
+    /// The wall triangles of a fallback bend's curved part (within the sector of its arc of
+    /// `radius_m`) whose face looks toward the arc and not away from it: the inside of the wall
+    /// turned out, as a radius smaller than the body draws it.
+    fn walls_facing_their_arc(mesh: &Mesh, deflection_deg: f64, radius_m: f64) -> usize {
+        let half = (deflection_deg / 2.0).to_radians();
+        let branches = (180.0 - deflection_deg).to_radians();
+        let bisector = unit64([1.0 + branches.cos(), branches.sin(), 0.0]);
+        let centre = bisector.map(|v| v * radius_m / half.cos());
+        let tangent = radius_m * half.tan();
+        let from_centre = |p: [f64; 2]| unit64([p[0] - centre[0], p[1] - centre[1], 0.0]);
+        let e1 = from_centre([tangent, 0.0]);
+        let e2 = from_centre([tangent * branches.cos(), tangent * branches.sin()]);
+        mesh.tris
+            .iter()
+            .filter(|t| t.round.is_some())
+            .filter(|t| {
+                let c = [0, 1, 2]
+                    .map(|k| t.p.iter().map(|v| f64::from(v[k])).sum::<f64>() / 3.0 - centre[k]);
+                let e = unit64([c[0], c[1], 0.0]);
+                if angle64_deg(e, e1) + angle64_deg(e, e2) > deflection_deg + 0.05 {
+                    return false;
+                }
+                let off_the_arc = [c[0] - e[0] * radius_m, c[1] - e[1] * radius_m, c[2]];
+                dot64(face64(t), off_the_arc) < 0.0
+            })
+            .count()
+    }
+
+    /// CA-21 (ADV-09-04, decisión de Jonnathan del 18/12): a declared `radio_curvatura` is drawn
+    /// as declared, however long it makes the arms; the shape of the bend is the manufacturer's.
+    #[test]
+    fn a_declared_bend_radius_is_drawn_as_declared_however_long_its_arms() {
+        for (deflection, declared) in [(90.0, 0.5), (22.5, 2.0), (90.0, 5.0)] {
+            let branches = 180.0 - deflection;
+            let case = format!("{deflection}° radius {declared} m");
+            let body = fitting_body_radius_m(110, Some(0.11));
+            let layout = bend_layout(110, branches as f32, Some(declared), body);
+            assert_eq!(layout.radius, BendRadius::Declared, "{case}");
+            assert!(
+                (f64::from(layout.radius_m) - declared).abs() < 1e-6,
+                "{case}: drawn with {} m",
+                layout.radius_m
+            );
+            let mesh = accesorio("codo", 110, branches as f32, Some(declared), Some(0.11), 2);
+            let rho = 0.11 * 0.5 * f64::from(FITTING_BODY_OVER_PIPE);
+            let (count, worst, span) = on_the_torus(&mesh, deflection, declared, rho);
+            let bands = (deflection / 15.0f64).ceil() as usize;
+            assert!(
+                count >= 24 * bands,
+                "{case}: {count} triangles on the torus"
+            );
+            assert!(worst <= 1.0, "{case}: a torus corner lit {worst:.2}° off");
+            assert!(
+                (span - deflection).abs() < 0.5,
+                "{case}: the arc sweeps {span:.2}°"
+            );
+            let mouth = f64::from(
+                fitting_leg_m("codo", 110, branches as f32, Some(declared), Some(0.11)).unwrap(),
+            );
+            let tangent = declared * (deflection / 2.0f64).to_radians().tan();
+            assert!(
+                (mouth - tangent - 0.6 * 0.11).abs() < 1e-5,
+                "{case}: the mouth is {mouth:.4} m from the corner, tangent {tangent:.4} m"
+            );
+        }
+    }
+
+    /// CA-21 (ADV-09-05, decisión de Jonnathan del 18/12): a `radio_curvatura` smaller than the
+    /// drawn outer radius of the bend is a piece no one makes: the bend is drawn with one DN, as
+    /// without one (its notes say why), never turned inside out nor past its mouths.
+    #[test]
+    fn a_bend_radius_smaller_than_its_body_is_drawn_with_one_dn() {
+        let corners = |m: &Mesh| m.tris.iter().map(|t| t.p).collect::<Vec<_>>();
+        for deflection in [45.0f64, 90.0, 135.0] {
+            let branches = (180.0 - deflection) as f32;
+            for lod in [0, 1, 2] {
+                let case = format!("{deflection}° lod {lod}");
+                let mesh = accesorio("codo", 160, branches, Some(0.03), Some(0.16), lod);
+                let proportion = accesorio("codo", 160, branches, None, Some(0.16), lod);
+                assert_eq!(
+                    walls_facing_their_arc(&mesh, deflection, 0.16),
+                    0,
+                    "{case}: walls turned toward the arc"
+                );
+                let mouth = f64::from(
+                    fitting_leg_m("codo", 160, branches, Some(0.03), Some(0.16)).unwrap(),
+                );
+                let b = f64::from(branches).to_radians();
+                for leg in [[1.0, 0.0], [b.cos(), b.sin()]] {
+                    let reach = reach_along(&mesh, leg);
+                    assert!(
+                        (reach - mouth).abs() < 1e-4,
+                        "{case}: a leg reaches {reach:.4} m, its mouth is at {mouth:.4} m"
+                    );
+                }
+                assert_eq!(corners(&mesh), corners(&proportion), "{case}");
+            }
+        }
+    }
 
     #[test]
     fn las_juntas_dependen_del_material() {

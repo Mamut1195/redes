@@ -698,3 +698,68 @@ fn find<'a>(node: &'a Json, key: &str) -> Option<&'a Json> {
         .iter()
         .find_map(|c| find(c, key))
 }
+
+/// The unbaked chain, as `redes proyecto cadena` writes it, saved to a scratch folder (VR-06).
+fn unbaked_chain_file(name: &str) -> PathBuf {
+    let project = crate::scratch::scratch_dir(name).join("cadena.redes");
+    api::guardar(&api::demos::cadena().unwrap(), &project).unwrap();
+    project
+}
+
+/// CA-13, CA-14 (VR-06): with VL-108 selected on the unbaked chain, the window names the amber
+/// mark of its side pipe in its tree under a «presentación» row with its reason; the pipe the mark
+/// names is the one the inspector's drawing note names; and every text of the inspector, the note
+/// among them, is character for character what `redes objeto ver --codigo VL-108` gives.
+#[test]
+fn ca14_the_side_pipe_mark_has_its_row_and_the_note_is_objeto_ver() {
+    let project = unbaked_chain_file("paridad-quiebre");
+    let r = reference("VL-108 en un quiebre", &project, Some("VL-108"));
+    let (mut found, mut unkeyed) = (Vec::new(), Vec::new());
+    for tree in &r.trees {
+        keyed(tree, &mut found, &mut unkeyed);
+    }
+    let keys: Vec<&str> = found.iter().map(|(k, _)| k.as_str()).collect();
+    let marked: Vec<&str> = keys
+        .iter()
+        .filter_map(|k| k.strip_prefix(crate::side_pipe_mark::KEY_PREFIX))
+        .collect();
+    assert!(!marked.is_empty(), "the marks are in the tree: {keys:?}");
+    for code in &marked {
+        let key = format!("{}{code}", crate::side_pipe_mark::KEY_PREFIX);
+        let row = row_of(&key, &r.codes).expect("the mark's row");
+        match row.route {
+            Route::Presentation(why) => assert!(
+                why.contains("marca del aviso `cambio_direccion` de `validar`"),
+                "{why}"
+            ),
+            other => panic!("{key}: {other:?}"),
+        }
+    }
+    let missing = unrowed(keys.iter().copied(), &r.codes);
+    assert!(missing.is_empty(), "keys without a row: {missing:?}");
+
+    let notes: Vec<String> = found
+        .iter()
+        .filter(|(k, _)| k.starts_with("dibujo-nota-"))
+        .map(|(_, node)| written(node))
+        .collect();
+    let side_note = notes
+        .iter()
+        .find(|n| n.contains("entra de costado"))
+        .unwrap_or_else(|| panic!("the note of the side pipe: {notes:?}"));
+    assert!(
+        side_note.contains("la válvula es recta y el diseño no trae codo"),
+        "{side_note}"
+    );
+    assert!(
+        marked
+            .iter()
+            .any(|code| side_note.contains(&format!("el tramo {code} entra de costado"))),
+        "the note names a marked pipe: {side_note} / {marked:?}"
+    );
+
+    let mut envelope = |command: &str| run_for(&r, command);
+    let (wrong, compared) = text_differences(&found, &r.codes, &mut envelope, esquema());
+    assert!(compared > 0);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

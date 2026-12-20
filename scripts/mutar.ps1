@@ -14,7 +14,10 @@
 # Windows PowerShell 5.1 que en PowerShell 7: Get-Content/Set-Content sin -Encoding usan la página
 # ANSI en 5.1 y un patrón con tildes o «³» no casaba. Este archivo lleva BOM por lo mismo: sin él,
 # 5.1 lee sus propios patrones en ANSI.
-# Salida: 1 si alguna mutación **sobrevive** o su patrón ya no aplica; 2 por argumentos;
+# El patrón se busca sensible a mayúsculas y debe aparecer una sola vez; `Todas = $true` declara
+# una mutación que cambia todas sus apariciones. Un mutante que no compila no cuenta como detectado.
+# Salida: 1 si alguna mutación **sobrevive**, no compila o su patrón ya no aplica (o aparece más
+# de una vez sin `Todas`); 2 por argumentos;
 # 3 si un archivo no queda idéntico (hash) al de antes de mutarlo.
 
 param(
@@ -210,6 +213,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/view.rs"
         Patron = 'let \(trozos, arista\) = cut_or_whole\(cx\.section\.as_ref\(\), verts\);'
         Reemplazo = 'let (trozos, arista) = cut_or_whole(None, verts);'
+        Todas = $true
         Prueba = "el_corte_secciona_las_tuberias"
         Que = "dejar de seccionar las tuberias en el corte"
     },
@@ -324,8 +328,8 @@ $mutaciones = @(
     @{
         Nombre = "filtro-familias"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = '(?s)if !def\.can\(caps::HYDRAULIC_NODE\).*?continue;\s*\}'
-        Reemplazo = 'if !def.can(caps::HYDRAULIC_NODE) && !def.can(caps::ATTACHABLE) { continue; }'
+        Patron = '(?s)if !def\.can\(caps::HYDRAULIC_NODE\)\s*&& !def\.can\(caps::ATTACHABLE\)\s*&& !def\.can\(caps::REPORTABLE\)\s*&& !def\.can\(caps::STRUCTURAL\)\s*\{\s*return false;\s*\}'
+        Reemplazo = 'if !def.can(caps::HYDRAULIC_NODE) && !def.can(caps::ATTACHABLE) { return false; }'
         Prueba = "el_render_dibuja_familias_no_hidraulicas"
         Que = "volver al filtro que ocultaba las familias no hidraulicas"
     },
@@ -906,8 +910,8 @@ $mutaciones = @(
     @{
         Nombre = "tubo-sin-inclinar"
         Archivo = "crates/redes-core/src/scene3d.rs"
-        Patron = 'let \(x, z\) = \(x \* cp - z \* sp, x \* sp \+ z \* cp\);'
-        Reemplazo = 'let (x, z) = (x, z); let _ = (cp, sp);'
+        Patron = 'let \(x, z\) = \(x \* cp - z \* sp, x \* sp \+ z \* cp\);(\r?\n\s+let \[c, s\] = self\.rotation;\r?\n\s+\[)'
+        Reemplazo = 'let (x, z) = (x, z); let _ = (cp, sp);$1'
         Prueba = "baked_pipe_segments_are_instanced_on_their_sloped_axis"
         Que = "colocar los tramos de tubo horneados horizontales en un tramo con pendiente (F17-04)"
     },
@@ -946,10 +950,303 @@ $mutaciones = @(
     @{
         Nombre = "tubo-corto-en-accesorio"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = 'Some\(Family::Fitting \| Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0,'
+        Patron = 'Some\(Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0,'
         Reemplazo = ''
         Prueba = "pipes_run_into_unbaked_fittings_but_stop_at_chamber_walls"
-        Que = "cortar el tubo a 0,75 m del accesorio: hueco entre el tubo y la pieza horneada (F17-05)"
+        Que = "cortar el tubo a 0,75 m de la valvula: hueco entre el tubo y la pieza (F17-05; reapuntada en VR-05)"
+    },
+    @{
+        Nombre = "accesorio-respaldo-recorta-en-el-centro"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = 'fallback_fitting_mouth_m\(n, connected_pipes\(p, n\), toward\)\r?\n\s*\.filter\(\|&mouth\| !rises_off_its_leg\(link, n\.id, mouth\)\)\r?\n\s*\.unwrap_or\(0\.0\)'
+        Reemplazo = '0.0'
+        Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
+        Destino = "respaldo_visual"
+        Que = "el tubo de respaldo vuelve a correr hasta el centro del accesorio y lo atraviesa (VR-05, CA-06)"
+    },
+    @{
+        Nombre = "accesorio-respaldo-cuerpo-del-dn"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'by_dn\.max\(over_pipe\)'
+        Reemplazo = 'by_dn'
+        Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
+        Destino = "respaldo_visual"
+        Que = "el cuerpo del accesorio sale del DN sin mirar el diametro exterior del tubo, que asoma (VR-05, CA-06)"
+    },
+    @{
+        Nombre = "accesorio-respaldo-cuerpo-justo"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'pub const FITTING_BODY_OVER_PIPE: f32 = 1\.15;'
+        Reemplazo = 'pub const FITTING_BODY_OVER_PIPE: f32 = 1.0;'
+        Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
+        Destino = "respaldo_visual"
+        Que = "la pata del accesorio igual de gruesa que el tubo: entre sus caras planas asoma (VR-05, CA-06)"
+    },
+    @{
+        Nombre = "valvula-recorta-en-una-boca"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = 'Some\(Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0,'
+        Reemplazo = 'Some(Family::Valve | Family::Cock | Family::Hydrant) => crate::parts::fitting_leg_m("union", 160, 180.0, None, None).map_or(0.0, f64::from),'
+        Prueba = "ca09_valves_cocks_and_hydrants_keep_the_pipe_at_their_centre"
+        Destino = "respaldo_visual"
+        Que = "las valvulas, llaves e hidrantes de respaldo tambien recortan el tubo en una boca (VR-05, CA-09)"
+    },
+    @{
+        Nombre = "accesorio-sin-dato-recorta"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = ' \|\| missing_bend_angle\(n, pipes\) \{'
+        Reemplazo = ' {'
+        Prueba = "a_fitting_drawn_as_the_sin_dato_symbol_keeps_its_pipes_at_its_centre"
+        Destino = "piezas_de_respaldo"
+        Que = "un codo sin angulo, dibujado como simbolo sin dato, recorta su tubo en una boca que no dibuja (VR-05, FIA)"
+    },
+    @{
+        Nombre = "tapon-con-boca"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = '\.contains\(&tipo\)'
+        Reemplazo = '.contains(&"codo")'
+        Prueba = "a_fitting_drawn_as_the_sin_dato_symbol_keeps_its_pipes_at_its_centre"
+        Destino = "piezas_de_respaldo"
+        Que = "el tapon, sin patas, recorta su tubo en una boca (VR-05)"
+    },
+    @{
+        Nombre = "accesorio-recorta-sin-mirar-la-pata"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '\.any\(\|leg\| dot\(leg, toward\) >= MOUTH_ALIGNMENT_DEG\.to_radians\(\)\.cos\(\)\);'
+        Reemplazo = '.any(|_| true);'
+        Prueba = "a_pipe_along_no_leg_of_its_fitting_runs_into_its_body"
+        Destino = "piezas_de_respaldo"
+        Que = "un tubo que no va por ninguna pata del accesorio se recorta en una boca a la que no apunta y queda un hueco (VR-05, H1)"
+    },
+    @{
+        Nombre = "accesorio-tolerancia-ancha"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'pub const MOUTH_ALIGNMENT_DEG: f64 = 4\.0;'
+        Reemplazo = 'pub const MOUTH_ALIGNMENT_DEG: f64 = 6.0;'
+        Prueba = "a_pipe_a_few_degrees_off_a_leg_stops_at_its_mouth"
+        Destino = "piezas_de_respaldo"
+        Que = "un tubo 5 grados fuera de la pata se sigue recortando en su boca (VR-05, H1)"
+    },
+    @{
+        Nombre = "accesorio-tolerancia-estrecha"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'pub const MOUTH_ALIGNMENT_DEG: f64 = 4\.0;'
+        Reemplazo = 'pub const MOUTH_ALIGNMENT_DEG: f64 = 2.0;'
+        Prueba = "a_pipe_a_few_degrees_off_a_leg_stops_at_its_mouth"
+        Destino = "piezas_de_respaldo"
+        Que = "un tubo 3 grados fuera de la pata ya no se recorta en su boca (VR-05, H1)"
+    },
+    @{
+        Nombre = "accesorio-patas-sin-girar"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '\.map\(\|leg\| turned_in_plan\(leg, pipes\.turn\)\)'
+        Reemplazo = '.map(|leg| leg)'
+        Prueba = "a_pipe_along_no_leg_of_its_fitting_runs_into_its_body"
+        Destino = "piezas_de_respaldo"
+        Que = "las patas se comparan con el tubo sin girarlas con la pieza (VR-05, H1)"
+    },
+    @{
+        Nombre = "accesorio-patas-sin-espejo"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'let \[x, y\] = if turn\.mirrored \{ \[d\[0\], -d\[1\]\] \} else \{ d \};'
+        Reemplazo = 'let [x, y] = d;'
+        Prueba = "a_pipe_along_no_leg_of_its_fitting_runs_into_its_body"
+        Destino = "piezas_de_respaldo"
+        Que = "las patas se comparan con el tubo sin el espejo de la pieza (VR-05, H1)"
+    },
+    @{
+        Nombre = "tubo-vertical-recorta-en-planta"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'let toward = toward\?;'
+        Reemplazo = 'let toward = toward.unwrap_or_else(|| turned_in_plan([1.0, 0.0], pipes.turn));'
+        Prueba = "a_pipe_rising_straight_from_a_bend_starts_at_its_centre"
+        Destino = "piezas_de_respaldo"
+        Que = "un tubo cuyo primer tramo sube en vertical desde el codo se recorta midiendo en planta y queda lejos del cuerpo (VR-05, H2)"
+    },
+    @{
+        Nombre = "tubo-empinado-recorta-en-la-boca"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = '\r?\n\s*\.filter\(\|&mouth\| !rises_off_its_leg\(link, n\.id, mouth\)\)'
+        Reemplazo = ''
+        Prueba = "a_pipe_rising_almost_straight_from_a_bend_starts_at_its_centre"
+        Destino = "piezas_de_respaldo"
+        Que = "un tubo casi vertical o empinado por una pata se recorta en la boca y su extremo queda lejos del cuerpo (VR-05, ADV2-01)"
+    },
+    @{
+        Nombre = "rotula-en-vertices-rectos"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = '\(!crate::routing::runs_straight\(turn_deg\)\)\.then_some\(w\[1\]\)'
+        Reemplazo = 'turn_deg.is_finite().then_some(w[1])'
+        Prueba = "a_ball_joint_caps_only_the_vertices_that_turn_more_than_straight_on"
+        Que = "la rotula va tambien en los vertices que no giran: sin umbral de 0,5 grados (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "junta-de-respaldo-vuelve-a-caja"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'pipe_with_joints\(a, b, d_ext, lod, m, material, JointShape::Ring\)'
+        Reemplazo = 'pipe_with_joints(a, b, d_ext, lod, m, material, JointShape::WorldBox)'
+        Prueba = "ca22_a_joint_is_a_ring_coaxial_with_its_pipe"
+        Que = "la junta del tubo de respaldo vuelve a ser una caja alineada con el mundo (VR-05, CA-22)"
+    },
+    @{
+        Nombre = "anillo-de-junta-no-orientado"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'direccion\[k\] as f32 / largo as f32 \* d_ext'
+        Reemplazo = '[0.0f32, 0.0, 1.0][k] * d_ext'
+        Prueba = "ca22_a_joint_is_a_ring_coaxial_with_its_pipe"
+        Que = "el anillo de la junta queda vertical en vez de seguir el eje del tubo (VR-05, CA-22)"
+    },
+    @{
+        Nombre = "codo-ignora-radio-curvatura"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'match declared_radius_m\.filter\(\|r\| r\.is_finite\(\) && \*r > 0\.0\)'
+        Reemplazo = 'match None::<f64>'
+        Prueba = "ca21_a_bend_is_a_torus_sector_between_its_mouths"
+        Que = "el codo de respaldo dibuja siempre la proporción de 1 DN y no su radio_curvatura (VR-05, CA-21)"
+    },
+    @{
+        Nombre = "boca-del-codo-fuera-de-la-funcion-compartida"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'f64::from\(layout\.tangent_m\),\r?\n(\s*)f64::from\(layout\.mouth_m\),'
+        Reemplazo = 'f64::from(layout.tangent_m),$1f64::from(layout.tangent_m) + 0.05,'
+        Prueba = "ca06_pipes_end_at_the_mouth_of_their_leg_of_the_tee_and_the_bend"
+        Destino = "respaldo_visual"
+        Que = "el codo pone su boca por su cuenta y no donde la función compartida recorta el tubo (VR-05, CA-21)"
+    },
+    @{
+        Nombre = "pared-del-codo-facetada"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'mesh\.round_tri\(p, n, m\);'
+        Reemplazo = 'mesh.tri(p[0], p[1], p[2], m);'
+        Prueba = "ca21_a_bend_is_a_torus_sector_between_its_mouths"
+        Que = "la pared del codo curvo vuelve a la normal de su cara, en sus dos órdenes de vértices (VR-05, CA-21)"
+    },
+    @{
+        Nombre = "codo-con-tope-de-3-dn"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'Some\(r\) if drawable\(r\) => laid\(r, r \* half\.tan\(\), BendRadius::Declared\),'
+        Reemplazo = 'Some(r) if drawable(r) => { let arm = (r * half.tan()).min(f64::from(BEND_MAX_ARM_DN) * d); laid(arm / half.tan(), arm, BendRadius::Declared) }'
+        Prueba = "a_declared_bend_radius_is_drawn_as_declared_however_long_its_arms"
+        Que = "el radio_curvatura declarado vuelve a apretarse a brazos de 3 DN (VR-05, CA-21, ADV-09-04)"
+    },
+    @{
+        Nombre = "codo-con-radio-imposible"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'r >= f64::from\(body_radius_m\)'
+        Reemplazo = 'r > 0.0'
+        Prueba = "a_bend_radius_smaller_than_its_body_is_drawn_with_one_dn"
+        Que = "un radio_curvatura menor que el radio exterior del codo se dibuja tal cual, del revés (VR-05, CA-21, ADV-09-05)"
+    },
+    @{
+        Nombre = "rotula-en-el-nivel-lejano"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'if lod >= NEAR_PIPE_LOD'
+        Reemplazo = 'if lod != 1'
+        Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
+        Destino = "respaldo_visual"
+        Que = "la rotula se dibuja tambien en el nivel lejano de las celdas (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "rotula-de-la-pieza-en-el-nivel-lejano"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = '0 => return mesh,'
+        Reemplazo = '0 => (3, 2),'
+        Prueba = "a_ball_joint_is_a_sphere_of_the_outer_diameter_looking_outward"
+        Que = "la esfera de la rotula tiene caras en el nivel lejano (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "rotula-en-el-nivel-simple"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'if lod >= NEAR_PIPE_LOD'
+        Reemplazo = 'if lod >= 1'
+        Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
+        Destino = "respaldo_visual"
+        Que = "la rotula va tambien en el nivel simple que se sube a la GPU: una red con quiebres no cabe (VR-05, CA-07, ADV-04-01)"
+    },
+    @{
+        Nombre = "rotula-doble-en-vertice-repetido"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = '<= SAME_POINT_M'
+        Reemplazo = '< 0.0'
+        Prueba = "a_repeated_vertex_gets_one_ball_joint"
+        Que = "un vertice repetido da dos rotulas o ninguna: la rotula y cambio_direccion no cuentan los mismos vertices (VR-05, ADV-04-02)"
+    },
+    @{
+        Nombre = "rotula-contada-de-menos"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'count\(cell, &\[lo, hi\], n\);'
+        Reemplazo = 'count(cell, &[lo, hi], n.saturating_sub(1));'
+        Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
+        Destino = "respaldo_visual"
+        Que = "la celda cuenta al cargar otros triangulos de rotula que los que arma de cerca (VR-05, ADV-04-01)"
+    },
+    @{
+        Nombre = "rotula-en-dos-celdas-contada-en-una"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '\(low == high\)\.then_some\(low\)'
+        Reemplazo = 'Some(low)'
+        Prueba = "a_ball_joint_across_two_cells_is_counted_where_it_is_built"
+        Que = "una rotula partida entre dos celdas se cuenta entera en una: la otra no sabe que la dibuja (VR-05, ADV-04-01)"
+    },
+    @{
+        Nombre = "pintor-sin-rotula-tras-una-linea"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if joint_at_start && t0 <= 0\.0 \{'
+        Reemplazo = 'if joint_at_start && t0 < 0.0 {'
+        Prueba = "the_painter_caps_a_turn_reached_by_a_stretch_drawn_as_a_line"
+        Que = "el pintor no dibuja la rotula si el tramo que llega al quiebre sale como linea (VR-05, ADV-04-04)"
+    },
+    @{
+        Nombre = "rotula-del-dn-en-el-pintor"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'crate::parts::ball_joint\(wb, d_ext as f32, lod, mat\)'
+        Reemplazo = 'crate::parts::ball_joint(wb, l.d_mm as f32 / 1000.0, lod, mat)'
+        Prueba = "the_painter_caps_the_turn_of_a_pipe_with_its_ball_joint"
+        Que = "el pintor dibuja la rotula del DN y no del diametro exterior (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "rotula-de-otro-diametro-en-la-escena"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'parts::ball_joint\(self\.to, self\.outer_diameter_m, NEAR_PIPE_LOD'
+        Reemplazo = 'parts::ball_joint(self.to, self.outer_diameter_m * 0.95, NEAR_PIPE_LOD'
+        Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
+        Destino = "respaldo_visual"
+        Que = "la escena GPU dibuja la rotula de otro diametro que el exterior del tubo (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "pintor-sin-rotula"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let mut joints = crate::pipe_layout::ball_joint_vertices\(traza\)\.peekable\(\);'
+        Reemplazo = 'let mut joints = std::iter::empty::<usize>().peekable(); let _ = &traza;'
+        Prueba = "the_painter_caps_the_turn_of_a_pipe_with_its_ball_joint"
+        Que = "el pintor no dibuja la rotula en el quiebre (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "escena-sin-rotula"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'ball_joint_at_end: joints\.next_if_eq\(&\(i \+ 1\)\)\.is_some\(\),'
+        Reemplazo = 'ball_joint_at_end: joints.next_if_eq(&(i + 1)).is_none(),'
+        Prueba = "ca07_a_ball_joint_of_the_outer_diameter_caps_each_turn_of_tb003_on_the_gpu"
+        Destino = "respaldo_visual"
+        Que = "la escena GPU pone la rotula en el tramo equivocado o no la pone (VR-05, CA-07)"
+    },
+    @{
+        Nombre = "accesorio-sin-eje-recorta"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '    axis_lift_mm\(n, pipes\)\?;\r?\n'
+        Reemplazo = ''
+        Prueba = "a_fitting_without_an_axis_keeps_its_pipes_at_its_centre"
+        Destino = "piezas_de_respaldo"
+        Que = "un accesorio sin eje, dibujado como simbolo sin dato, recorta su tubo en una boca que no dibuja (VR-05)"
+    },
+    @{
+        Nombre = "tramos-del-accesorio-sin-indice"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'p\.tramos_de\(n\.id\)\r?\n        \.filter\(\|l\| l\.from != l\.to\)'
+        Reemplazo = 'p.links.iter().filter(|l| !l.deleted && (l.from == n.id || l.to == n.id) && l.from != l.to)'
+        Prueba = "banco_8k_accesorios_sin_recorridos_cuadraticos"
+        Destino = "banco"
+        Que = "los tramos de un accesorio se leen recorriendo todos los del proyecto: la escena y la seleccion crecen al cuadrado (VR-05, H3)"
     },
     @{
         Nombre = "origen-sin-centrar"
@@ -1338,6 +1635,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/bake.rs"
         Patron = 'Err\(FALLBACK_NOT_A_DATUM\.to_string\(\)\)'
         Reemplazo = 'Ok(Json::Null)'
+        Todas = $true
         Prueba = "a_catalogue_fallback_that_is_not_a_datum_is_reported_not_a_panic"
         Paquete = "redes-core"
         Que = "dibujar sin valor un respaldo de catalogo que no es dato del objeto en un accesorio, sin decirlo (F15-10b)"
@@ -1454,7 +1752,7 @@ $mutaciones = @(
         Nombre = "inspector-peso-despiece-oculto"
         Archivo = "crates/redes-app/src/main.rs"
         Patron = 'if let Some\(weight\) = api::inspector::breakdown_weight_line\(&row\) \{'
-        Reemplazo = 'if let Some(weight) = None::<api::inspector::WeightLine> {'
+        Reemplazo = 'if let Some(weight) = api::inspector::breakdown_weight_line(&row).filter(|_| false) {'
         Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
         Paquete = "redes-app"
         Que = "no mostrar en el inspector el peso de los componentes del despiece (F15-11d)"
@@ -1644,6 +1942,7 @@ $mutaciones = @(
         Archivo = "tools/blender/build_pipe.receta.json"
         Patron = '"sin_fuente_en": \["pead", '
         Reemplazo = '"sin_fuente_en": ['
+        Todas = $true
         Prueba = "only_the_unsourced_lengths_of_the_shape_table_are_amber"
         Paquete = "redes-core"
         Que = "dar por con fuente la longitud de tubo PEAD de la receta (consejo 30/11, F20-03)"
@@ -1809,6 +2108,7 @@ $mutaciones = @(
         Archivo = "tools/blender/build_plant_drying_bed.receta.json"
         Patron = ', y RNE OS\.090 \(Per[^)]*\)'
         Reemplazo = ''
+        Todas = $true
         Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
         Paquete = "redes-core"
         Que = "citar las capas del lecho de secado sin la OS.090 (consejo 01/12, F20-06)"
@@ -1873,6 +2173,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/data/familias.json"
         Patron = '\{"clave": "diametro_interior", "etiqueta"'
         Reemplazo = '{ "clave": "diametro_interior",  "etiqueta"'
+        Todas = $true
         Prueba = "the_registry_file_is_in_its_canonical_form"
         Paquete = "redes-core"
         Que = "dejar data/familias.json fuera de su forma canonica, con otro espaciado en un atributo (F15-03b)"
@@ -2352,6 +2653,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/user_piece.rs"
         Patron = '\.max\(VOLUME_TOLERANCE_M3\)'
         Reemplazo = '.max(0.0)'
+        Todas = $true
         Prueba = "a_small_part_declared_wrong_is_caught_by_the_floor"
         Que = "quitar el piso de 1 cm3 y exigir solo el 0,5 % (consejo de F20-15, Q1)"
     },
@@ -2425,6 +2727,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/breakdown.rs"
         Patron = '\.sin_despiece\s*\.clone\(\)'
         Reemplazo = '.sin_despiece.clone().filter(|_| false)'
+        Todas = $true
         Prueba = "a_piece_without_breakdown_is_drawn_but_not_counted"
         Paquete = "redes-cli"
         Destino = "pieza_propia"
@@ -2860,6 +3163,7 @@ $mutaciones = @(
         Archivo = "crates/redes-app/src/gpu3d.rs"
         Patron = 'let b = select\(u\.t_weights\.z, lit, u\.t_light\.w > 0\.5\);'
         Reemplazo = 'let b = u.t_weights.z;'
+        Todas = $true
         Prueba = "the_gpu_pass_shades_the_terrain_by_the_light"
         Paquete = "redes-app"
         Que = "no sombrear el terreno en el pase GPU (F21-01)"
@@ -3134,10 +3438,197 @@ $mutaciones = @(
     @{
         Nombre = "escena-tubos-sin-version-gruesa"
         Archivo = "crates/redes-core/src/scene3d.rs"
-        Patron = 'let mesh = if level == LOD_BOX \{'
-        Reemplazo = 'let mesh = if false {'
-        Prueba = "far_pipe_cells_draw_coarse_and_near_ones_fine"
-        Que = "dibujar siempre los tubos finos en las celdas lejanas (F21-12)"
+        Patron = 'LOD_BOX => self\.coarse,'
+        Reemplazo = 'LOD_BOX => self.mesh,'
+        Prueba = "ca01_the_cells_of_vl110_draw_the_painters_full_pipe_close_up"
+        Destino = "respaldo_visual"
+        Que = "dibujar siempre los tubos finos en las celdas lejanas (F21-12; reapuntada en VR-04)"
+    }
+    @{
+        Nombre = "celda-cercana-de-seis-caras"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'if level == LOD_FULL && batch\.near_triangles > 0 \{'
+        Reemplazo = 'if level > LOD_FULL && batch.near_triangles > 0 {'
+        Prueba = "ca01_the_cells_of_vl110_draw_the_painters_full_pipe_close_up"
+        Destino = "respaldo_visual"
+        Que = "el nivel cercano de la celda vuelve a dar la malla de seis caras (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "celda-cercana-sin-juntas"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'pub const NEAR_PIPE_LOD: u8 = 2;'
+        Reemplazo = 'pub const NEAR_PIPE_LOD: u8 = 1;'
+        Prueba = "ca01_the_cells_of_vl110_draw_the_painters_full_pipe_close_up"
+        Destino = "respaldo_visual"
+        Que = "armar los tubos cercanos de la escena a nivel 1, sin juntas ni doce caras (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "celda-cercana-fuera-del-presupuesto"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '\.map\(\|level\| batch\.triangles_at\(level\)\),'
+        Reemplazo = '.map(|level| batch.triangles_at(level.min(LOD_SIMPLE))),'
+        Prueba = "ca01_under_a_lowered_budget_the_near_level_gives_way_far_from_the_pivot"
+        Destino = "respaldo_visual"
+        Que = "la celda no cuenta los triangulos de su malla cercana en el presupuesto (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "celdas-cercanas-sin-contar"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'plan\.near_batches \+= 1;'
+        Reemplazo = 'plan.near_batches += 0;'
+        Prueba = "ca01_under_a_lowered_budget_the_near_level_gives_way_far_from_the_pivot"
+        Destino = "respaldo_visual"
+        Que = "el plan no cuenta las celdas dibujadas en el nivel cercano (VR-04)"
+    }
+    @{
+        Nombre = "celda-cercana-armada-al-cargar"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'if draws \{\r?\n(\s+)self\.near_runs\.push\(run\);'
+        Reemplazo = 'if draws {
+$1self.add_indexed(pipe.tris.iter().map(|t| (t.p, normal_of(t.p), [t.color[0], t.color[1], t.color[2]])));
+$1self.near_runs.push(run);'
+        Prueba = "ca04_a_new_scene_holds_no_near_mesh"
+        Destino = "respaldo_visual"
+        Que = "la malla cercana de toda la red se arma y se guarda en la escena al cargar (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "celda-cercana-de-otra-celda"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '\.filter\(\|t\| self\.batch_grid\.cell_of\(&t\.p\) == usize::from\(batch\.grid_cell\)\);'
+        Reemplazo = '.filter(|t| self.batch_grid.cell_of(&t.p) < GRID_SIDE * GRID_SIDE);'
+        Prueba = "ca01_the_near_pipes_built_on_demand_are_the_ones_built_at_load"
+        Destino = "respaldo_visual"
+        Que = "la malla cercana de una celda trae los triangulos de sus tramos que caen en otras celdas (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "celda-cercana-sin-tope-por-plan"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'else if built == 0 \|\| built \+ triangles <= limits\.build_per_plan \{'
+        Reemplazo = 'else if built == 0 || built + triangles <= limits.build_per_plan.max(u64::MAX) {'
+        Prueba = "ca04_a_plan_builds_a_bounded_share_of_the_near_pipes"
+        Destino = "respaldo_visual"
+        Que = "un plan arma de golpe todas las mallas cercanas que pide, sin tope por cuadro (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "celda-cercana-sin-soltar"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '\*kept = None;'
+        Reemplazo = 'let _ = kept;'
+        Prueba = "ca04_near_pipes_are_built_when_a_plan_draws_them_and_let_go_after"
+        Destino = "respaldo_visual"
+        Que = "la malla cercana de una celda no se suelta cuando el plan deja de dibujarla (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "celda-cercana-rearmada-en-cada-plan"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'memory\.near\[cell\] = Some\(Arc::clone\(&mesh\)\);'
+        Reemplazo = 'memory.near[cell] = None;'
+        Prueba = "ca04_near_pipes_are_built_when_a_plan_draws_them_and_let_go_after"
+        Destino = "respaldo_visual"
+        Que = "la malla cercana no se guarda entre planes y se vuelve a armar en cada cuadro (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "celda-cercana-sin-tope-de-memoria"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '&& resident \+ triangles > limits\.resident \{'
+        Reemplazo = '&& resident + triangles > limits.resident.max(u64::MAX) {'
+        Prueba = "scene3d::tests::ca04_the_near_pipes_kept_at_once_are_bounded"
+        Que = "las mallas cercanas guardadas a la vez no tienen tope de memoria (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "celda-cercana-sin-peso-del-pivote"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'f64::from\(size\) \* options\.focus\.map_or\(1\.0, at_pivot\)'
+        Reemplazo = 'f64::from(size) * options.focus.map_or(1.0, at_pivot).min(1.0)'
+        Prueba = "scene3d::tests::ca04_the_near_pipes_kept_at_once_are_bounded"
+        Que = "las mallas cercanas se reparten sin el peso del pivote (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "celda-cercana-de-otra-escena"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = ' \|\| self\.near_scene != scene_id \{'
+        Reemplazo = ' {'
+        Prueba = "scene3d::tests::the_near_pipes_of_a_scene_let_go_are_not_drawn_in_the_next"
+        Que = "una memoria dibuja en una escena las mallas cercanas de otra de la misma forma (VR-04)"
+    }
+    @{
+        Nombre = "celda-cercana-de-escena-sin-identidad"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'generation: SCENES_BUILT\.fetch_add\(1, Ordering::Relaxed\) \+ 1,'
+        Reemplazo = 'generation: SCENES_BUILT.load(Ordering::Relaxed) + 1,'
+        Prueba = "scene3d::tests::the_near_pipes_of_a_scene_let_go_are_not_drawn_in_the_next"
+        Que = "todas las escenas llevan la misma identidad y la memoria no distingue la nueva de la soltada (VR-04)"
+    }
+    @{
+        Nombre = "celda-cercana-primera-bajo-el-tope"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'if resident > 0 && resident \+ triangles > limits\.resident \{'
+        Reemplazo = 'if resident + triangles > limits.resident {'
+        Prueba = "scene3d::tests::ca04_the_near_cell_that_matters_most_is_drawn_even_over_the_bound"
+        Que = "la celda de mayor prioridad se queda en seis caras si ella sola pasa el tope de memoria (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "cerca-sin-dibujar-en-la-gpu"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = '(\s+)draw_near_cells\(&mut pass, b, plan\);'
+        Reemplazo = '$1let _ = draw_near_cells;'
+        Prueba = "ca01_the_near_pipes_of_a_plan_are_uploaded_drawn_and_let_go"
+        Paquete = "redes-app"
+        Que = "el pase GPU no dibuja las mallas cercanas que trae el plan (VR-04, CA-01)"
+    }
+    @{
+        Nombre = "cerca-sin-soltar-en-la-gpu"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'b\.near\.retain\(\|cell, held\| drawn\(\*cell, &held\.mesh\)\);'
+        Reemplazo = 'b.near.retain(|cell, held| drawn(*cell, &held.mesh) || true);'
+        Prueba = "ca01_the_near_pipes_of_a_plan_are_uploaded_drawn_and_let_go"
+        Paquete = "redes-app"
+        Que = "el pase GPU no suelta los buferes de una celda que el plan ya no dibuja de cerca (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "cerca-captura-sin-esperar"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'let mut plans_left = if all \{ self\.scene\.batches\.len\(\) \} else \{ 1 \};'
+        Reemplazo = 'let mut plans_left = if all { 1 } else { 1 };'
+        Prueba = "ca04_near_pipes_come_a_share_per_frame_and_all_at_once_for_a_capture"
+        Paquete = "redes-app"
+        Que = "una captura no espera a todas las mallas cercanas antes de su cuadro (VR-04, CA-04)"
+    }
+    @{
+        Nombre = "pared-de-tubo-cercano-facetada"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'let sides = if lod >= 2 \{'
+        Reemplazo = 'let sides = if lod >= 3 {'
+        Prueba = "ca02_the_near_pipe_wall_is_lit_radially_and_its_joints_flat"
+        Destino = "respaldo_visual"
+        Que = "la pared del tubo cercano vuelve a la normal de su cara (VR-04, CA-02)"
+    }
+    @{
+        Nombre = "tapa-de-barra-con-normal-radial"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'mesh\.tri\(centro, p0, p1, m\);'
+        Reemplazo = 'mesh.round_tri([centro, p0, p1], [p0, p0, p1].map(|q| [0, 1, 2].map(|k| q[k] - centro[k])), m);'
+        Prueba = "ca02_the_round_fallback_pieces_are_lit_radially_and_their_caps_flat"
+        Destino = "respaldo_visual"
+        Que = "la tapa de una barra recibe normales radiales y pierde su arista viva (VR-04, CA-02)"
+    }
+    @{
+        Nombre = "escena-sin-normal-por-esquina"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'match &t\.round \{'
+        Reemplazo = 'match &None::<crate::parts::RoundCorners> {'
+        Prueba = "ca02_the"
+        Destino = "respaldo_visual"
+        Que = "la escena ignora la normal de cada esquina de una pared redonda (VR-04, CA-02)"
+    }
+    @{
+        Nombre = "pared-interior-iluminada-por-dentro"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'if towards_face < 0\.0 \{'
+        Reemplazo = 'if false && towards_face < 0.0 {'
+        Prueba = "ca02_the_round_fallback_pieces_are_lit_radially_and_their_caps_flat"
+        Destino = "respaldo_visual"
+        Que = "la normal de una pared interior mira hacia dentro del sólido, al revés de su cara (VR-04, CA-02)"
     }
     @{
         Nombre = "modelo-caja-sin-girar"
@@ -4235,7 +4726,7 @@ $mutaciones = @(
     @{
         Nombre = "unidad-de-cadena-sin-partes"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'if let Some\(Geometry::Unit\(build\)\) = geometry \{\s*return build\(n, lod\);\s*\}'
+        Patron = 'if let Some\(Geometry::Unit\(build\)\) = geometry \{[^}]*\}\)\s*\.collect\(\);\s*\}'
         Reemplazo = ''
         Prueba = "the_chain_units_are_built_by_their_own_parts"
         Que = "dibujar las unidades de la cadena con la pieza de respaldo y no con sus partes (F15-04)"
@@ -4439,8 +4930,8 @@ $mutaciones = @(
     @{
         Nombre = "llave-recorta-tubo"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = 'Some\(Family::Fitting \| Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0'
-        Reemplazo = 'Some(Family::Fitting | Family::Valve | Family::Hydrant) => 0.0'
+        Patron = 'Some\(Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0'
+        Reemplazo = 'Some(Family::Valve | Family::Hydrant) => 0.0'
         Destino = "piezas_de_respaldo"
         Prueba = "a_pipe_runs_to_the_centre_of_a_cock"
         Que = "parar el tubo antes del centro de una llave de paso (RD-M10b)"
@@ -5279,6 +5770,7 @@ $mutaciones = @(
         Archivo = "crates/redes-app/src/review_view.rs"
         Patron = 'let reach = radius \+ pipe_reach\(radius\);'
         Reemplazo = 'let reach = radius + PIPE_REACH_BEYOND_PIECE_M;'
+        Todas = $true
         Prueba = "a_buried_valve_fills_its_review_view"
         Paquete = "redes-app"
         Que = "mostrar 4 m de tubo a cada lado de una válvula pequeña (F18-22b)"
@@ -5351,6 +5843,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/view.rs"
         Patron = '\|\| !layers\.filter\.admits_link\(l\)'
         Reemplazo = ''
+        Todas = $true
         Prueba = "the_review_filter_hides_what_it_leaves_out"
         Paquete = "redes-core"
         Que = "dibujar como línea lejana los tramos que el filtro deja fuera (F18-01)"
@@ -5396,6 +5889,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/data/familias.json"
         Patron = '"etiqueta": "Número entradas"'
         Reemplazo = '"etiqueta": "Numero entradas"'
+        Todas = $true
         Prueba = "no_label_of_the_registry_writes_a_known_word_without_its_accent"
         Paquete = "redes-core"
         Que = "volver a rotular el registro sin tilde (F18-03e)"
@@ -7877,6 +8371,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/library_element.rs"
         Patron = '\(length - 1\.0\)\.abs\(\) > AXIS_LENGTH_TOLERANCE'
         Reemplazo = 'false'
+        Todas = $true
         Prueba = "library_element::tests::a_bad_connection_is_named"
         Que = "aceptar una conexion con eje no unitario (F25-01)"
     },
@@ -9958,6 +10453,7 @@ $mutaciones = @(
         Archivo = "crates/redes-app/src/main.rs"
         Patron = 'if self\.rescue_pending\(\) \{'
         Reemplazo = 'if false {'
+        Todas = $true
         Prueba = "ca04_a_current_rescue_is_offered_and_the_review_waits"
         Paquete = "redes-app"
         Que = "guardar responde antes de elegir qué hacer con el rescate (C5, CA-04, D148)"
@@ -10318,6 +10814,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/view.rs"
         Patron = '\(q\.z - zr\) \* k \+ zr\]'
         Reemplazo = '(q.z - zr) * k.min(1.0) + zr]'
+        Todas = $true
         Destino = "escena"
         Prueba = "ca10_"
         Que = "elegir sin la exageracion vertical del dibujo (vista de cerca, CA-10)"
@@ -10732,6 +11229,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/inspector_values.rs"
         Patron = '\.rev\(\)\r?\n\s+\.filter\(\|e\| is_about'
         Reemplazo = '.filter(|e| is_about'
+        Todas = $true
         Prueba = "the_history_of_an_object_is_its_review_changes_newest_first"
         Que = "el historial del objeto sale de la mas vieja a la mas nueva (Paridad CLI-app 02)"
     },
@@ -11709,6 +12207,293 @@ $1to: end_code(p, l.from),'
         Reemplazo = 'crate::family_sheet::topic_sheets(dir, family, &declared)'
         Prueba = "the_card_reads_its_sheets_from_the_storage"
         Que = "la ficha lee las fichas de tema del disco y no del puerto (Paridad CLI-app, revisar r1 obs. 2)"
+    },
+    @{
+        Nombre = "valvula-en-quiebre-vuelve-a-no-evaluable"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'if let Some\(kink\) = crate::routing::straight_piece_kink\(p, &turn, &verdict\) \{'
+        Reemplazo = 'if let Some(kink) = crate::routing::straight_piece_kink(p, &turn, &verdict).filter(|_| false) {'
+        Prueba = "ca10_validar_gives_a_notice_on_vl108_and_vl109_not_an_unevaluable_turn"
+        Destino = "respaldo_visual"
+        Que = "la válvula en un quiebre sin codo vuelve a no evaluable (VR-06, CA-10, D150)"
+    },
+    @{
+        Nombre = "valvula-en-quiebre-vuelve-a-no-evaluable-cli"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'if let Some\(kink\) = crate::routing::straight_piece_kink\(p, &turn, &verdict\) \{'
+        Reemplazo = 'if let Some(kink) = crate::routing::straight_piece_kink(p, &turn, &verdict).filter(|_| false) {'
+        Prueba = "ca10_validar_gives_the_valve_notice_on_the_unbaked_and_the_versioned_chain"
+        Paquete = "redes-cli"
+        Destino = "respaldo_visual"
+        Que = "redes validar vuelve a dar no evaluable en VL-108 y VL-109 (VR-06, CA-10, D150)"
+    },
+    @{
+        Nombre = "aviso-de-valvula-aunque-el-catalogo-juzgue"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'let Verdict::NotEvaluable\(missing\) = verdict else \{\s+return None;\s+\};'
+        Reemplazo = 'let missing = format!("{verdict:?}");'
+        Prueba = "ca11_a_turn_the_catalogue_judges_or_away_from_a_valve_keeps_todays_finding"
+        Destino = "trazado"
+        Que = "el aviso de la válvula se da también cuando el catálogo juzga el giro (VR-06, CA-11, D-1 a)"
+    },
+    @{
+        Nombre = "tramo-de-costado-es-el-alineado"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = '\.filter\(\|l\| !along_the_axis\(l\)\)'
+        Reemplazo = '.filter(|l| along_the_axis(l))'
+        Prueba = "ca10_the_chain_kinks_at_vl108_and_vl109_with_one_pipe_from_the_side"
+        Destino = "respaldo_visual"
+        Que = "el tramo de costado es el alineado con el cuerpo de la válvula (VR-06, CA-10)"
+    },
+    @{
+        Nombre = "fuente-de-la-valvula-del-catalogo"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'finding\.threshold_source = threshold_source::STRAIGHT_PIECE_TURN\.to_string\(\);'
+        Reemplazo = 'finding.threshold_source = threshold_source::CATALOGUE_LIMIT.to_string();'
+        Prueba = "ca10_a_valve_turn_the_catalogue_cannot_judge_is_a_notice_with_its_own_source"
+        Destino = "trazado"
+        Que = "la fuente del umbral del aviso de la válvula vuelve a la del catálogo (VR-06, CA-10, D-1 a)"
+    },
+    @{
+        Nombre = "fuente-de-la-valvula-pisada"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = '\.filter\(\|h\| h\.threshold_source\.is_empty\(\)\)'
+        Reemplazo = '.filter(|_| true)'
+        Prueba = "ca10_a_valve_turn_the_catalogue_cannot_judge_is_a_notice_with_its_own_source"
+        Destino = "trazado"
+        Que = "la fuente propia del aviso de la válvula se pisa con la de la regla (VR-06, CA-10, D28)"
+    },
+    @{
+        Nombre = "nota-de-costado-ausente"
+        Archivo = "crates/redes-core/src/validar/element.rs"
+        Patron = 'notes\.extend\(straight_piece_kink_note\(p, n\)\);'
+        Reemplazo = 'notes.extend(straight_piece_kink_note(p, n).filter(|_| false));'
+        Prueba = "ca13_the_drawing_notes_of_vl108_name_the_pipe_from_the_side"
+        Destino = "respaldo_visual"
+        Que = "la nota de dibujo de la válvula en un quiebre no nombra el tramo de costado (VR-06, CA-13, D154)"
+    },
+    @{
+        Nombre = "marca-en-el-tubo-alineado"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'for &l in &kink\.side_links \{'
+        Reemplazo = 'for &l in &kink.links {'
+        Prueba = "ca12_the_gpu_scene_tints_the_side_pipe_amber_and_only_it"
+        Destino = "respaldo_visual"
+        Que = "la marca ámbar cae también en el tubo alineado con la válvula (VR-06, CA-12)"
+    },
+    @{
+        Nombre = "marca-en-el-otro-extremo"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'at_its_end: l\.to == kink\.valve\.id,'
+        Reemplazo = 'at_its_end: l.to != kink.valve.id,'
+        Prueba = "ca12_the_gpu_scene_tints_the_side_pipe_amber_and_only_it"
+        Destino = "respaldo_visual"
+        Que = "la marca ámbar cae en el tramo del extremo lejano a la válvula (VR-06, CA-12)"
+    },
+    @{
+        Nombre = "marca-fuera-de-la-gpu"
+        Archivo = "crates/redes-core/src/gltf.rs"
+        Patron = 'colour: if marked\.marks\(i\) \{'
+        Reemplazo = 'colour: if false && marked.marks(i) {'
+        Prueba = "ca12_the_gpu_scene_tints_the_side_pipe_amber_and_only_it"
+        Destino = "respaldo_visual"
+        Que = "la escena GPU no tiñe el tramo marcado (VR-06, CA-12)"
+    },
+    @{
+        Nombre = "marca-gana-a-la-seleccion"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let \[cr, cg, cb\] = selected_line_colour\(sel, base\);'
+        Reemplazo = 'let [cr, cg, cb] = if amber { base } else { selected_line_colour(sel, base) };'
+        Prueba = "ca12_the_painter_tints_the_side_pipe_the_selection_wins_and_a_layer_off_has_no_mark"
+        Destino = "respaldo_visual"
+        Que = "el ámbar de la marca gana al color de selección en el pintor (VR-06, CA-12, plan Dudas 1)"
+    },
+    @{
+        Nombre = "marca-con-la-capa-apagada"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'layers\.shows_network_of\(&l\.family\)\s+&& layers\.filter\.admits_link\(l\)\s+&& !pipes'
+        Reemplazo = 'layers.filter.admits_link(l) && !pipes'
+        Prueba = "ca12_the_painter_tints_the_side_pipe_the_selection_wins_and_a_layer_off_has_no_mark"
+        Destino = "respaldo_visual"
+        Que = "se marca el tubo de costado con su capa apagada (VR-06, CA-12)"
+    },
+    @{
+        Nombre = "marca-sin-clave-en-el-arbol"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = '\.children\(side_pipe_mark::marks\(s\)\);'
+        Reemplazo = '.children(side_pipe_mark::marks(s).into_iter().take(0));'
+        Prueba = "ca14_the_side_pipe_mark_has_its_row_and_the_note_is_objeto_ver"
+        Paquete = "redes-app"
+        Que = "la ventana no nombra la marca ámbar en su árbol (VR-06, CA-14, D154)"
+    },
+    @{
+        Nombre = "reja-recorte-de-pozo"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = 'Some\(Family::Screen\) => \{\s*screen_channel_mouth_m\(n, connected_pipes\(p, n\), pipe_direction_at\(link, n\.id\)\)\s*\.unwrap_or_else\(chamber_edge\)\s*\}'
+        Reemplazo = 'Some(Family::Screen) => chamber_edge(),'
+        Destino = "reja_en_su_canal"
+        Prueba = "ca16_the_collectors_of_the_fallback_screen_end_at_its_channel"
+        Que = "los colectores de la reja de respaldo vuelven a cortarse a 0,75 m, como en un pozo (VR-07, CA-16)"
+    },
+    @{
+        Nombre = "reja-barras-paralelas-al-eje"
+        Archivo = "crates/redes-core/src/parts_cadena.rs"
+        Patron = 'barras\.extend\(barra\(pie, cabeza, 0\.02, 5, HIERRO\)\);'
+        Reemplazo = 'barras.extend(barra([-1.0, y, 0.6], [1.0, y, 0.6], 0.02, 5, HIERRO));'
+        Prueba = "ca15_the_fallback_screen_stands_across_its_channel_leaning_downstream"
+        Que = "las barras de la reja de respaldo corren a lo largo del canal y no atravesadas al flujo (VR-07, CA-15)"
+    },
+    @{
+        Nombre = "reja-inclinacion-al-reves"
+        Archivo = "crates/redes-core/src/parts_cadena.rs"
+        Patron = 'let along = \|z: f32\| -run \* 0\.5 \+ run \* z / alto;'
+        Reemplazo = 'let along = |z: f32| run * 0.5 - run * z / alto;'
+        Prueba = "ca15_the_fallback_screen_stands_across_its_channel_leaning_downstream"
+        Que = "las barras de la reja de respaldo se inclinan aguas arriba, al reves que la receta (VR-07, CA-15)"
+    },
+    @{
+        Nombre = "reja-canal-sin-girar"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'mesh: turned\(part\.mesh, pipes\.turn\),'
+        Reemplazo = 'mesh: part.mesh,'
+        Destino = "reja_en_su_canal"
+        Prueba = "ca15_the_channel_of_the_fallback_screen_runs_along_its_outlet"
+        Que = "el canal de la reja de respaldo no gira hacia sus colectores (VR-07, CA-15)"
+    },
+    @{
+        Nombre = "reja-nota-sin-proporcion"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '"ancho de \{\}, proporción de dibujo: \{\}"'
+        Reemplazo = '"ancho de {}: {}"'
+        Destino = "reja_en_su_canal"
+        Prueba = "ca17_"
+        Que = "la nota del ancho de la reja de respaldo no dice que es proporcion de dibujo (VR-07, CA-17)"
+    }
+    @{
+        Nombre = "quiebre-de-pendiente-de-costado"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'links\.into_iter\(\)\.filter\(\|l\| !along_the_axis\(l\)\)\.collect\(\)'
+        Reemplazo = '{ let side: Vec<&''a Link> = links.into_iter().filter(|l| !along_the_axis(l)).collect(); if side.is_empty() { links.to_vec() } else { side } }'
+        Prueba = "ca10_a_valve_where_only_the_slope_breaks_has_no_pipe_from_the_side"
+        Destino = "trazado"
+        Que = "un quiebre solo de pendiente en una válvula vuelve a decir que los dos tramos entran de costado (VR-06, ADV-T1-02)"
+    },
+    @{
+        Nombre = "quiebre-de-pendiente-dice-de-costado"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'if kink\.is_slope_break\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "ca10_a_valve_where_only_the_slope_breaks_has_no_pipe_from_the_side"
+        Destino = "trazado"
+        Que = "el aviso de una válvula en un quiebre solo de pendiente dice «entra de costado» (VR-06, ADV-T1-02)"
+    },
+    @{
+        Nombre = "marca-en-tramo-de-largo-cero"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'last: self\.last\.then\(\|\| runs\.rev\(\)\.find\(has_length\)\)\.flatten\(\),'
+        Reemplazo = 'last: self.last.then(|| runs.last()).flatten(),'
+        Prueba = "ca12_with_a_vertex_repeated_at_the_valve_the_amber_goes_on_the_stretch_that_is_seen"
+        Destino = "trazado"
+        Que = "con un vértice repetido en la boca de la válvula el ámbar cae en el tramo de 0 m (VR-06, ADV-T1-04)"
+    },
+    @{
+        Nombre = "adv-marca-en-tubo-horneado"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '\s+&& !pipes\.by_link\.contains_key\(&l\.id\)'
+        Reemplazo = ''
+        Prueba = "ca12_a_side_pipe_laid_with_a_baked_segment_carries_no_amber"
+        Destino = "respaldo_visual"
+        Que = "un tubo de costado con pieza horneada lleva la marca ámbar (VR-06, CA-12, ADV-T1-07)"
+    },
+    @{
+        Nombre = "adv-gris-gana-al-ambar"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let base = if amber \{\s+crate::routing::SIDE_PIPE_AMBER\s+\} else if grey \{\s+COLOR_SIN_DATO'
+        Reemplazo = 'let base = if grey { COLOR_SIN_DATO } else if amber { crate::routing::SIDE_PIPE_AMBER'
+        Prueba = "ca12_the_amber_wins_over_the_grey_of_a_side_pipe_without_heights"
+        Destino = "respaldo_visual"
+        Que = "en el pintor el gris de un tubo sin cotas gana al ámbar de la marca (VR-06, CA-12, ADV-T1-07)"
+    },
+    @{
+        Nombre = "reja-nota-aguas-abajo-al-reves"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '\.is_some_and\(\|mouth\| along \* mouth > bars_downstream_edge_m\)'
+        Reemplazo = '.is_some_and(|mouth| along * mouth < -bars_downstream_edge_m)'
+        Prueba = "ca17_"
+        Destino = "reja_en_su_canal"
+        Que = "la reja nombra el colector que entra aguas arriba de las barras y calla el que entra aguas abajo (VR-07, ADV-T1-06)"
+    }
+    @{
+        Nombre = "reja-nota-aguas-abajo-fuera-de-objeto-ver"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '\.is_some_and\(\|mouth\| along \* mouth > bars_downstream_edge_m\)'
+        Reemplazo = '.is_some_and(|mouth| along * mouth > f64::INFINITY)'
+        Prueba = "ca17_objeto_ver_says_cl307_reaches_the_channel_downstream_of_the_bars"
+        Paquete = "redes-cli"
+        Destino = "reja_en_su_canal"
+        Que = "redes objeto ver no dice que CL-307 entra aguas abajo de la reja (VR-07, ADV-T1-06, D154)"
+    }
+    @{
+        Nombre = "valvula-con-tres-tramos-juzgada"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'let \[a, b\] = links\.as_slice\(\) else \{'
+        Reemplazo = 'let [a, b, ..] = links.as_slice() else {'
+        Prueba = "a_valve_with_one_or_three_pipes_is_not_judged"
+        Destino = "trazado"
+        Que = "una válvula con tres tramos se juzga por los dos primeros y da el aviso de D150 (VR-06, FIA, revisar r1 obs. 2)"
+    }
+    @{
+        Nombre = "marca-en-tramo-de-largo-cero-al-salir"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'first: self\.first\.then\(\|\| runs\.clone\(\)\.find\(has_length\)\)\.flatten\(\),'
+        Reemplazo = 'first: self.first.then(|| runs.clone().next()).flatten(),'
+        Prueba = "ca12_with_a_vertex_repeated_at_the_start_of_a_side_pipe_the_amber_goes_on_the_stretch_that_is_seen"
+        Destino = "trazado"
+        Que = "con un vértice repetido al salir de la válvula el ámbar cae en el tramo de 0 m (VR-06, ADV-T1-04, revisar r1 obs. 2)"
+    }
+    @{
+        Nombre = "giro-nan-en-la-valvula"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'if !turn\.angle_deg\.is_finite\(\) \{\s+return None;\s+\}'
+        Reemplazo = ''
+        Prueba = "a_valve_turn_measured_with_a_nan_height_stays_not_evaluable"
+        Destino = "trazado"
+        Que = "un giro de NaN grados en una válvula da el aviso de D150 en vez de no evaluable (VR-06, FIA-08 de r0, revisar r1 obs. 2)"
+    }
+    @{
+        Nombre = "costado-con-vertice-repetido"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'let d = \[leg\.away\.x - leg\.vertex\.x, leg\.away\.y - leg\.vertex\.y, 0\.0\];'
+        Reemplazo = 'let _ = leg; let d = crate::piece_inputs::pipe_direction_at(l, valve.id).map_or([f64::NAN; 3], |d| [d[0], d[1], 0.0]);'
+        Prueba = "ca10_a_slope_break_with_a_vertex_repeated_at_the_valve_has_no_pipe_from_the_side"
+        Destino = "trazado"
+        Que = "el tramo alineado con un vértice repetido en la válvula sale de costado y en ámbar (VR-06, revisar r1 obs. 1)"
+    }
+    @{
+        Nombre = "reja-largo-por-omision"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'pub fn screen_channel_with\(n: &Node, length_m: Option<f64>\) -> ScreenChannel \{'
+        Reemplazo = 'pub fn screen_channel_with(n: &Node, length_m: Option<f64>) -> ScreenChannel { let length_m = length_m.or(Some(0.0));'
+        Prueba = "a_recipe_without_the_channel_length_draws_no_channel_and_says_why"
+        Destino = "reja_en_su_canal"
+        Que = "sin el largo del canal en la receta la reja dibuja y anota un canal de 0 m (VR-07, revisar r1 B3)"
+    }
+    @{
+        Nombre = "reja-canal-de-cero"
+        Archivo = "crates/redes-core/src/parts_cadena.rs"
+        Patron = 'let canal = screen\.length_m\.map\(\|largo\| \{'
+        Reemplazo = 'let canal = Some(screen.length_m.unwrap_or(0.0)).map(|largo| {'
+        Prueba = "a_screen_without_the_channel_length_draws_its_frame_and_bars_without_a_channel"
+        Que = "sin el largo del canal la reja dibuja losa y muros de 0 m (VR-07, revisar r1 B3)"
+    }
+    @{
+        Nombre = "ambar-distinto-del-aviso"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'pub const SIDE_PIPE_AMBER: \[f32; 3\] = \[0\.867, 0\.496, 0\.084\];'
+        Reemplazo = 'pub const SIDE_PIPE_AMBER: [f32; 3] = [0.867, 0.596, 0.084];'
+        Prueba = "the_amber_of_the_mark_is_the_warning_colour_of_the_app"
+        Paquete = "redes-app"
+        Que = "el ámbar de la marca se aparta del color de aviso de la app (VR-06, revisar r1 obs. 5)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
@@ -11719,6 +12504,13 @@ if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo }))
 $sobrevivieron = @()
 $noRestaurados = @()
 $aplicables = 0
+
+# Las pruebas corren con cargo-nextest (cada binario en paralelo y falla al primer rojo); sin él, con
+# cargo test. Las doc-tests no cuentan: ningún filtro de una mutación nombra una.
+$usarNextest = [bool](Get-Command cargo-nextest -ErrorAction SilentlyContinue)
+if (-not $usarNextest -and -not $Comprobar) {
+    Write-Host "aviso: cargo-nextest no está instalado (cargo install cargo-nextest --locked); las mutaciones corren con cargo test, más lento" -ForegroundColor Yellow
+}
 
 for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
     $m = $mutaciones[$indice]
@@ -11745,7 +12537,18 @@ for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
         continue
     }
     $original = $fuente.Text
-    $mutado = [regex]::Replace($original, $m.Patron, $m.Reemplazo, 1)
+    # Sensible a mayusculas y una sola aparicion. `[regex]::Replace(texto, patron, reemplazo, 1)` tomaba
+    # el 1 por RegexOptions.IgnoreCase y cambiaba todas las apariciones (retro 17/12). Un patron que
+    # aparece varias veces falla en vez de mutar la primera: cual es la primera cambia cuando alguien
+    # edita el archivo, y la mutacion pasaria a otro sitio sin que nadie lo vea.
+    $apariciones = [regex]::Matches($original, $m.Patron).Count
+    if ($apariciones -gt 1 -and -not $m.Todas) {
+        Write-Host "   $($m.Nombre): el patron aparece $apariciones veces en $($m.Archivo); hazlo unico o declara Todas = `$true si la mutacion es cambiarlas todas." -ForegroundColor Yellow
+        $sobrevivieron += "$($m.Nombre) (no aplicable: el patron aparece $apariciones veces)"
+        continue
+    }
+    $cuantas = if ($m.Todas) { -1 } else { 1 }
+    $mutado = [regex]::new($m.Patron).Replace($original, $m.Reemplazo, $cuantas)
     if ($mutado -eq $original) {
         Write-Host "   $($m.Nombre): no se pudo aplicar (el patron ya no esta en $($m.Archivo))." -ForegroundColor Yellow
         $sobrevivieron += "$($m.Nombre) (no aplicable)"
@@ -11768,19 +12571,44 @@ for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
         # unitarias en su binario, así que no necesita `Destino`.
         $paquete = "redes-core"
         if ($m.Paquete) { $paquete = $m.Paquete }
-        $salida = (& cargo test -p $paquete @destino $m.Prueba 2>&1 | Out-String)
+        # nextest: 0 todas pasan, 4 ningún filtro casa (--no-tests=fail), 100 alguna falla.
+        if ($usarNextest) {
+            $salida = (& cargo nextest run -p $paquete @destino --no-tests=fail $m.Prueba 2>&1 | Out-String)
+            $codigo = $LASTEXITCODE
+            $ningunaCasa = $codigo -eq 4
+            $pasa = $codigo -eq 0
+            $falla = $codigo -eq 100
+        }
+        else {
+            $salida = (& cargo test -p $paquete @destino $m.Prueba 2>&1 | Out-String)
+            $ningunaCasa = $salida -match "test result: ok" -and $salida -notmatch "running [1-9]"
+            $pasa = $salida -match "test result: ok"
+            $falla = $salida -match "test result: FAILED|error: test failed"
+        }
+        # Un mutante que no compila no lo tumbo ninguna prueba: antes contaba como detectado
+        # (`inspector-peso-despiece-oculto` tras quitar `WeightLine` de la fachada, retro 17/12).
+        if ($salida -match 'error\[E\d{4}\]|error: could not compile') {
+            Write-Host "   NO COMPILA: el mutante no llega a las pruebas; reescribe el reemplazo para que compile" -ForegroundColor Red
+            $primerError = ($salida -split "`n" | Where-Object { $_ -match '^error' } | Select-Object -First 1)
+            if ($primerError) { Write-Host "   $($primerError.Trim())" -ForegroundColor Red }
+            $sobrevivieron += "$($m.Nombre) (no compila)"
+        }
         # Un filtro que no casa con ninguna prueba también da "test result: ok. 0 passed": pasó
         # con `registro-acceso-siempre-editable` cuando RD-M9 renombró su prueba (F15-03).
-        if ($salida -match "test result: ok" -and $salida -notmatch "running [1-9]") {
+        elseif ($ningunaCasa) {
             Write-Host "   NINGUNA PRUEBA casa con el filtro '$($m.Prueba)': renombrada o borrada" -ForegroundColor Red
             $sobrevivieron += "$($m.Nombre) (no aplicable: ninguna prueba casa con '$($m.Prueba)')"
         }
-        elseif ($salida -match "test result: ok") {
+        elseif ($pasa) {
             Write-Host "   SOBREVIVIO: la suite pasa con el codigo roto ($($m.Prueba))" -ForegroundColor Red
             $sobrevivieron += $m.Nombre
         }
-        else {
+        elseif ($falla) {
             Write-Host "   Detectada por $($m.Prueba)" -ForegroundColor Green
+        }
+        else {
+            Write-Host "   SIN VEREDICTO: cargo termino sin resultado de pruebas" -ForegroundColor Red
+            $sobrevivieron += "$($m.Nombre) (sin veredicto de cargo)"
         }
     }
     finally {

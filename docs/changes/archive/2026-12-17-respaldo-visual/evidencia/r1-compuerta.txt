@@ -1,0 +1,10 @@
+== documentos.py tests --base main (436c6c92)
+documentos en orden
+== regresion.py diff --base main --spec (436c6c92)
+la sección 'Tests existentes que cambian' de docs/changes/2026-12-17-respaldo-visual/spec.md cambió después de aprobarse: un cambio a esa lista vuelve a la puerta 1
+REGRESIÓN: 1 problema(s). Arréglalo o lístalo con motivo en la spec, sección 'Tests existentes que cambian'.
+(el único aviso es la sección «Tests existentes que cambian» ratificada por Jonnathan el 18/12)
+== reproducción de bloqueantes (git grep)
+crates/redes-core/src/piece_inputs.rs:951:    LazyLock::new(|| recipe_unsourced_shape_m(SCREEN_RECIPE, SCREEN_CHANNEL_SHAPE).unwrap_or(0.0));
+crates/redes-core/src/piece_inputs.rs:1447:            "radio de curvatura de dibujo {drawn} ({proportion}): sin radio de curvatura declarado"
+crates/redes-core/src/piece_inputs.rs:1457:                    "el declarado ({}) es menor que el radio exterior dibujado del codo ({})",

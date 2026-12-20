@@ -136,7 +136,12 @@ que genera la pieza de una familia (D14, D15).
 clave. Un dato que falta no se rellena (D16).
 
 **Pieza**: modelo `.glb` horneado o propio. **Pieza de respaldo**: geometría paramétrica de `parts.rs`
-cuando falta el modelo; dibuja solo lo declarado (D36).
+cuando falta el modelo; dibuja solo lo declarado (D36). Sus proporciones son de dibujo, no dato: el
+codo, la tee, la cruz, la reducción y la unión tienen una boca por pata, algo más gruesa que el tubo
+que llega, y el tubo termina en ella (VR-05); a la válvula, la llave y el hidrante el tubo llega al centro.
+El codo es curvo: un sector de toro del ángulo declarado con su `radio_curvatura` o, sin él, 1 DN rotulado
+en las notas, y una embocadura corta hasta cada boca. La junta del tubo de respaldo es un anillo corto
+coaxial con el tubo, nunca una caja alineada con el mundo; `redes exportar blender` no los dibuja.
 _Evitar_: «modelo» como sinónimo de elemento.
 
 **Parte**: componente de una pieza (cuerpo, bonete, perno). **Subpieza**: parte con identidad propia

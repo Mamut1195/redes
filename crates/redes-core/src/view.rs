@@ -452,6 +452,7 @@ fn construir(
         k: frame.k,
         distancia: frame.distance,
         pipes,
+        side_pipe_marks: side_pipe_marks(p, layers, pipes),
     };
     paint_links(&cx, &mut canvas);
     canvas.labels.extend(selected_link_label(
@@ -1096,6 +1097,23 @@ struct Contexto<'a> {
     k: f64,
     distancia: f32,
     pipes: &'a crate::pipe_layout::PipePieces,
+    /// Worked out once per drawing, not per pipe (VR-06).
+    side_pipe_marks: crate::routing::SidePipeMarks,
+}
+
+/// The amber marks of the pipes that come into a valve from the side (VR-06, D150, D154), on the
+/// pipes `layers` shows and drawn with the fallback pipe: a baked pipe carries none. The GPU scene
+/// and the painter take them from here; the window names them in its tree.
+pub fn side_pipe_marks(
+    p: &Project,
+    layers: Layers,
+    pipes: &crate::pipe_layout::PipePieces,
+) -> crate::routing::SidePipeMarks {
+    crate::routing::SidePipeMarks::of(p, |l| {
+        layers.shows_network_of(&l.family)
+            && layers.filter.admits_link(l)
+            && !pipes.by_link.contains_key(&l.id)
+    })
 }
 
 impl Contexto<'_> {
@@ -1492,7 +1510,17 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
 
     // Los tubos se construyen en coordenadas LOCALES: con UTM en f32 el paso es ~1 m y la
     // sección colapsaría (los tubos se verían como cintas).
-    for w in traza.windows(2) {
+    let mut joints = crate::pipe_layout::ball_joint_vertices(traza).peekable();
+    // A turn whose joint the stretch coming in left undrawn: the next one draws it (ADV-04-04).
+    let mut joint_left: Option<usize> = None;
+    let marked = cx.side_pipe_marks.stretches_of(l.id).on_axis(traza);
+    for (i, w) in traza.windows(2).enumerate() {
+        // The amber of a pipe that comes into a valve from the side (VR-06); the selection's
+        // colour still wins over it.
+        let amber = marked.marks(i);
+        let joint_at_start = joint_left.take() == Some(i);
+        let ball_joint_at_end = joints.next_if_eq(&(i + 1)).is_some();
+        joint_left = ball_joint_at_end.then_some(i + 1);
         let wa = P3::new(w[0].x - cx.p.origin.x, w[0].y - cx.p.origin.y, w[0].z);
         let wb = P3::new(w[1].x - cx.p.origin.x, w[1].y - cx.p.origin.y, w[1].z);
         let a = cx.local(w[0]);
@@ -1518,8 +1546,16 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
                 continue;
             }
             let fog = fog(depth, cx.distancia);
-            let [cr, cg, cb] =
-                selected_line_colour(sel, if grey { COLOR_SIN_DATO } else { [lr, lg, lb] });
+            // The mark is drawn as on the GPU, which has no grey: over the grey of a pipe without
+            // heights too.
+            let base = if amber {
+                crate::routing::SIDE_PIPE_AMBER
+            } else if grey {
+                COLOR_SIN_DATO
+            } else {
+                [lr, lg, lb]
+            };
+            let [cr, cg, cb] = selected_line_colour(sel, base);
             out.prims.push(Prim::Line {
                 a: sa,
                 b: sb,
@@ -1550,38 +1586,58 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
         // De cerca, tubo con juntas.
         let lod = if r_px > 6.0 { 2 } else { 1 };
         let link_material = l.get("material").and_then(|v| v.as_str()).unwrap_or("");
-        let malla =
+        let mat = if amber {
+            let [r, g, b] = crate::routing::SIDE_PIPE_AMBER;
+            crate::parts::Material::new(r, g, b)
+        } else {
+            mat
+        };
+        let mut malla =
             crate::parts::tuberia_de_material(wa, wb, d_ext as f32, lod, mat, link_material);
-        for tri in &malla.tris {
-            // La malla ya está en local: se aplica solo la exageración vertical.
-            let verts = [
-                [
-                    tri.p[0][0] as f64,
-                    tri.p[0][1] as f64,
-                    (tri.p[0][2] as f64 - cx.zr) * cx.k + cx.zr,
-                ],
-                [
-                    tri.p[1][0] as f64,
-                    tri.p[1][1] as f64,
-                    (tri.p[1][2] as f64 - cx.zr) * cx.k + cx.zr,
-                ],
-                [
-                    tri.p[2][0] as f64,
-                    tri.p[2][1] as f64,
-                    (tri.p[2][2] as f64 - cx.zr) * cx.k + cx.zr,
-                ],
-            ];
-            // El corte secciona también las tuberías.
-            let (trozos, arista) = cut_or_whole(cx.section.as_ref(), verts);
-            push_cut_edge(arista, cx, out);
-            push_pipe_pieces(
-                &trozos,
-                [tri.color[0], tri.color[1], tri.color[2]],
-                sel,
-                cx,
-                out,
-            );
+        // The joint caps the mitre at a turn in front (VR-05), on its first stretch drawn as a tube.
+        if joint_at_start && t0 <= 0.0 {
+            malla.extend(crate::parts::ball_joint(wa, d_ext as f32, lod, mat));
         }
+        if ball_joint_at_end && t1 >= 1.0 {
+            malla.extend(crate::parts::ball_joint(wb, d_ext as f32, lod, mat));
+            joint_left = None;
+        }
+        push_pipe_mesh(&malla, sel, cx, out);
+    }
+}
+
+/// The triangles of a fallback pipe's tube, raised by the vertical exaggeration, cut by the
+/// section and projected; the selection's colour wins over theirs.
+fn push_pipe_mesh(malla: &crate::parts::Mesh, sel: bool, cx: &Contexto, out: &mut Salida) {
+    for tri in &malla.tris {
+        // La malla ya está en local: se aplica solo la exageración vertical.
+        let verts = [
+            [
+                tri.p[0][0] as f64,
+                tri.p[0][1] as f64,
+                (tri.p[0][2] as f64 - cx.zr) * cx.k + cx.zr,
+            ],
+            [
+                tri.p[1][0] as f64,
+                tri.p[1][1] as f64,
+                (tri.p[1][2] as f64 - cx.zr) * cx.k + cx.zr,
+            ],
+            [
+                tri.p[2][0] as f64,
+                tri.p[2][1] as f64,
+                (tri.p[2][2] as f64 - cx.zr) * cx.k + cx.zr,
+            ],
+        ];
+        // El corte secciona también las tuberías.
+        let (trozos, arista) = cut_or_whole(cx.section.as_ref(), verts);
+        push_cut_edge(arista, cx, out);
+        push_pipe_pieces(
+            &trozos,
+            [tri.color[0], tri.color[1], tri.color[2]],
+            sel,
+            cx,
+            out,
+        );
     }
 }
 
@@ -2621,7 +2677,14 @@ fn pieza_partes(
     }
     let geometry = geometry_of(n);
     if let Some(Geometry::Unit(build)) = geometry {
-        return build(n, lod);
+        // Only a screen's channel turns with its pipes (VR-07): the other units have no turn.
+        return build(n, lod)
+            .into_iter()
+            .map(|part| pt::Parte {
+                nombre: part.nombre,
+                mesh: turned(part.mesh, pipes.turn),
+            })
+            .collect();
     }
     let dn = inputs::drawing_dn(n, pipes).map(|(dn, _)| dn);
     if inputs::is_dn_sized(&n.family) && dn.is_none() {
@@ -2702,7 +2765,14 @@ fn in_line_parts(
         Some(Family::Cock) => pt::valvula_partes(dn, "compuerta", lod),
         _ => vec![pt::Parte {
             nombre: "pieza",
-            mesh: pt::accesorio(&n.ty, dn, branches as f32, lod),
+            mesh: pt::accesorio(
+                &n.ty,
+                dn,
+                branches as f32,
+                inputs::declared_bend_radius_m(n),
+                pipes.widest_drawn_pipe_m(),
+                lod,
+            ),
         }],
     };
     parts
@@ -3289,6 +3359,101 @@ mod tests {
             .filter(|prim| matches!(prim, Prim::Poly { .. }))
             .count();
         assert!(tube_faces > 0, "the pipe vanished up close");
+    }
+
+    /// The triangles of the level-2 ball joint at the inner vertex `i` of `code`'s drawn axis that
+    /// the painter paints where they project, seen from 3 m at `azimuth`; and how many it has.
+    fn painted_joint_triangles(p: &Project, code: &str, i: usize, azimuth: f32) -> (usize, usize) {
+        let l = p.link_by_code(code).unwrap();
+        let mut axis = Vec::new();
+        crate::pipe_layout::drawn_axis(p, l, &Default::default(), &mut axis);
+        let at = P3::new(axis[i].x - p.origin.x, axis[i].y - p.origin.y, axis[i].z);
+        let cam = Camera {
+            viewport: [742.0, 714.0],
+            target: [at.x, at.y, at.z],
+            distance: 3.0,
+            elevation: 30.0,
+            azimuth,
+            z_scale: 1.0,
+            ..Camera::default()
+        };
+        let only_water = Layers {
+            terreno: false,
+            alcantarillado: false,
+            comunes: false,
+            agua: true,
+            nodos: false,
+            edificios: false,
+            filter: Default::default(),
+        };
+        let scene = build(p, &cam, only_water, None);
+        let polys: Vec<&Vec<[f32; 2]>> = scene
+            .prims
+            .iter()
+            .filter_map(|prim| match prim {
+                Prim::Poly { pts, .. } => Some(pts),
+                _ => None,
+            })
+            .collect();
+        let pr = cam.proyector();
+        let gray = crate::parts::Material::new(0.5, 0.5, 0.5);
+        let joint = crate::parts::ball_joint(at, l.diametro_exterior_m() as f32, 2, gray);
+        assert!(!joint.is_empty(), "no joint to look for");
+        let painted = joint
+            .tris
+            .iter()
+            .filter(|t| {
+                let corners = t.p.map(|v| pr.proyectar(v.map(f64::from)).map(|(s, _)| s));
+                let [Some(a), Some(b), Some(c)] = corners else {
+                    return false;
+                };
+                let want = expand([a, b, c], 0.35);
+                polys.iter().any(|pts| {
+                    pts.len() == 3
+                        && (0..3).all(|k| {
+                            (pts[k][0] - want[k][0]).abs() < 0.01
+                                && (pts[k][1] - want[k][1]).abs() < 0.01
+                        })
+                })
+            })
+            .count();
+        (painted, joint.len())
+    }
+
+    /// CA-07: up close, the painter caps the turn of TB-003 with the ball joint of its outer
+    /// diameter centred on the vertex: every triangle of the joint is painted where it projects.
+    #[test]
+    fn the_painter_caps_the_turn_of_a_pipe_with_its_ball_joint() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        let l = p.link_by_code("TB-003").unwrap();
+        let mut axis = Vec::new();
+        crate::pipe_layout::drawn_axis(&p, l, &Default::default(), &mut axis);
+        let i = crate::pipe_layout::ball_joint_vertices(&axis)
+            .next()
+            .expect("a turn");
+        let (painted, joint) = painted_joint_triangles(&p, "TB-003", i, Camera::default().azimuth);
+        assert_eq!(painted, joint, "joint triangles painted");
+    }
+
+    /// ADV-04-04: the ball joint is painted whichever of the two stretches at the turn is drawn as
+    /// a tube: here the one coming in is 300 m long and, seen from 3 m off its end, a line.
+    #[test]
+    fn the_painter_caps_a_turn_reached_by_a_stretch_drawn_as_a_line() {
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        let l = p
+            .links
+            .iter_mut()
+            .find(|l| l.code == "TB-003")
+            .expect("TB-003");
+        let start = l.path[0];
+        let (c, s) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+        let long = P3::new(start.x + 300.0, start.y, start.z);
+        let bent = P3::new(long.x + 6.0 * c, long.y + 6.0 * s, start.z);
+        l.path = vec![start, long, bent, P3::new(bent.x + 6.0, bent.y, start.z)];
+        for azimuth in [30.0, 120.0, 210.0, 300.0] {
+            let (painted, joint) = painted_joint_triangles(&p, "TB-003", 1, azimuth);
+            assert_eq!(painted, joint, "azimuth {azimuth}: joint triangles painted");
+        }
     }
 
     /// Council of 01/12 on F20-06: the exact stretch kept in front of the near plane, for both

@@ -1,0 +1,4 @@
+# Compilación en tandas, ticket 02 (docs/changes/2026-12-18-compilacion-en-tandas): rust-lld, que trae
+# la cadena de Rust, enlaza los binarios de prueba más rápido que link.exe de MSVC.
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"

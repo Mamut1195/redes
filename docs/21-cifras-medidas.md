@@ -1503,6 +1503,41 @@ con la densidad, 26,78 ms.
 de ×8 de punta a punta y de más de ×150 después de abrir. La densidad recorre los puntos una vez y con
 5 M ocupa la cuarta parte de los 100 ms.
 
+### 4.45 Respaldo visual con 20 000 tramos (VR-04…VR-07, CA-04, D151, 19/12/2026)
+
+Release, Windows 11 de 16 hilos, RTX 3060 Laptop (Dx12). «Antes»: `main` medido en el ticket 01
+(`docs/changes/archive/2026-12-17-respaldo-visual/evidencia/01-antes.md`); «después»: `cambio/respaldo-visual`
+en `06fe4793` con todo el cambio (`evidencia/08-cierre.md`). Red en peine del banco (§4.3).
+
+**Escena GPU** (`cargo test --release -p redes-core --test banco -- --nocapture --test-threads=1`):
+
+| Medida | Antes | Después | Umbral |
+|---|---:|---:|---|
+| Armar la escena de 20k tramos (`malla3d`) | 196,9 ms (una corrida) | 400,4–415,8 ms (tres corridas) | < 1 000 ms |
+| Escena GPU | 42,7 MB | 42,7 MB | 512 MB |
+| Bytes por objeto | 2 216,2 | 2 215,4 | < 4 000 |
+| Escena GPU de 5k tramos | 11,0 MB | 11,0 MB | — |
+
+**Primer cuadro** de `redes-app --snap <png> --scene iso` sobre la red de 20 000 tramos
+(`redes-app --banco-terreno generar --puntos 1000`, `redes proyecto nuevo`, `redes importar plan`;
+órdenes completas en la evidencia), cinco corridas alternadas de `main` (`5baf4f05`) y de la rama el
+mismo día: mediana 2 446,06 ms en `main` y 2 659,78 ms en la rama, **+8,7 %** (tope de CA-04: +20 %).
+
+**Lectura.** El nivel cercano de celda (D151) no pesa en la escena de lejos: los MB y los bytes por
+objeto quedan como en `main`, y el primer cuadro sube menos de la mitad del tope. Armar la escena
+tarda el doble que en el ticket 01 (otro día, una corrida) y sigue a 2,5 veces del umbral.
+
+**Qué ticket lo sube** (ronda 1 de revisar, `evidencia/revisar-r1-dat-ren.md`, «REN · qué ticket
+sube armar la escena»: el banco de cada commit, cinco rondas alternadas). Mediana en la misma serie
+contra `main`: 200,1 ms en `main` y 405,2 ms en la rama (×2,02); por commits, ×1,38 al cerrar el
+ticket 01 (nivel cercano por celda), ×1,71 tras el 04 (dentro del ruido frente al 01, ×1,36–1,71 en
+las dos series) y ×2,07 al cerrar el 09 (juntas en anillo de 48 triángulos); la tanda 1 y el cierre
+no suben nada. Los dos escalones están en `Builder::count_near_cells` (`scene3d.rs`): al armar la
+escena dibuja la malla cercana de cada tramo solo para contar sus triángulos por celda y la suelta,
+y el 09 sube cada junta de 10 a 48 triángulos dentro de esa malla. La memoria de GPU no cambia,
+porque esa malla no se sube al cargar. Sigue dentro del tope de CA-04 (1 000 ms); contar por
+fórmula sin armar la malla queda en el backlog (VR).
+
 ## 5. Pruebas
 
 | Suite | Pruebas |
